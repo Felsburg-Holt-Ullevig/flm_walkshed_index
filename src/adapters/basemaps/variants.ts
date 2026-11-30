@@ -40,6 +40,7 @@ const OTHER_PUBLIC_LANDS =
 /** Walking focus: park fill, water, trail green, and how far rail is lightened. */
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
+const LAND_GREY = '#F0F0F0';
 const TRAIL_GREEN = { r: 27, g: 127, b: 59, a: 1 };
 const RAIL_LIGHTEN = 0.7;
 /** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
@@ -160,7 +161,7 @@ const RULES: Record<BasemapVariant, VariantRules> = {
   // Muted, except trails, parks and water, which keep colour. Parks use one flat green, trails are
   // drawn solid, green and wide (easing off when zoomed in) and rail is pale and faded.
   walking: {
-    background: '#E8E8E8',
+    background: LAND_GREY,
     recolor: (c, key, layer) => {
       if (onIcon(layer)) return c;
       const source = String(layer['source-layer']);
@@ -172,7 +173,9 @@ const RULES: Record<BasemapVariant, VariantRules> = {
         return c;
       }
       if (WATER.test(source)) {
-        if (key === 'fill-color' || key === 'line-color')
+        // Dams, weirs, locks and spillways are structures, so they keep their pale grey.
+        const structure = String(layer.id).includes('Dam, Weir, Lock, or Spillway');
+        if (!structure && (key === 'fill-color' || key === 'line-color'))
           return { ...(parseColor(WATER_BLUE) as Rgba), a: c.a };
         return isText(key) ? c : mix(c, WHITE, 0.35);
       }

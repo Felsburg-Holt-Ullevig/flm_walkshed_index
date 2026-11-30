@@ -33,6 +33,10 @@ function stateStyle(): BasemapStyle {
           ],
         },
       }),
+      layer('NHD Waterbodies/Dam, Weir, Lock, or Spillway', 'fill', 'NHD Waterbodies', {
+        'fill-color': '#D9E3E6',
+        'fill-outline-color': '#A6B0B3',
+      }),
       layer('stream', 'line', 'NHD Flowlines', { 'line-color': '#1464C3', 'line-width': 1.6 }),
       layer(
         'water-label',
@@ -120,6 +124,7 @@ describe('styleVariant', () => {
     expect(ids(styleVariant(stateStyle(), 'minimal'))).toEqual([
       'park',
       'lake',
+      'NHD Waterbodies/Dam, Weir, Lock, or Spillway',
       'stream',
       'water-label',
       'road',
@@ -129,11 +134,11 @@ describe('styleVariant', () => {
     ]);
   });
 
-  it('walking uses a #E8E8E8 background and one flat green for every park', () => {
+  it('walking uses a #F0F0F0 background and one flat green for every park', () => {
     const result = styleVariant(stateStyle(), 'walking');
     expect(result.layers[0]).toMatchObject({
       type: 'background',
-      paint: { 'background-color': '#E8E8E8' },
+      paint: { 'background-color': '#F0F0F0' },
     });
     for (const id of ['park', 'state-park']) {
       const paint = byId(result, id)?.paint ?? {};
@@ -173,6 +178,9 @@ describe('styleVariant', () => {
   it('walking draws water fills and lines #AADAFF and keeps water labels readable', () => {
     const result = styleVariant(stateStyle(), 'walking');
     expect(byId(result, 'lake')?.paint['fill-color']).toBe('rgb(170, 218, 255)'); // #AADAFF
+    // Dams and spillways stay pale grey (their layer ID, not their tile layer, identifies them).
+    const dam = byId(result, 'NHD Waterbodies/Dam, Weir, Lock, or Spillway');
+    expect(dam?.paint['fill-color']).toBe('rgb(230, 237, 239)'); // #D9E3E6 eased 35% towards white
     expect(byId(result, 'stream')?.paint['line-color']).toBe('rgb(170, 218, 255)');
     expect(byId(result, 'water-label')?.paint).toEqual({
       'text-color': 'rgb(0, 77, 168)',
