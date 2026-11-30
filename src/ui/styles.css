@@ -154,6 +154,67 @@ input[type="radio"] {
   font-weight: bold;
 }
 
+/* Place search */
+
+.place-search {
+  position: relative;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.place-search label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: bold;
+}
+.place-search input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  font: inherit;
+}
+.place-search [role="listbox"] {
+  position: absolute;
+  z-index: 5;
+  left: 1rem;
+  right: 1rem;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+}
+.place-search [role="option"] {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+.place-search [role="option"]:hover {
+  background: var(--surface-muted);
+}
+.place-search [role="option"][aria-selected="true"] {
+  background: var(--cdot-dark-blue);
+  color: #fff;
+}
+.option-kind {
+  flex: none;
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Locations */
 
 .locations {

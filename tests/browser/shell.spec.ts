@@ -119,8 +119,8 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
     await expect(page.getByRole('radio', { name: /^Muted/ })).toBeHidden();
     const box = await mapArea(page).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThan(300);
-    // The map follows the header and the Locations controls.
-    expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(450);
+    // The map follows the header, place search and Locations controls.
+    expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(500);
     await page.getByText('Map options', { exact: true }).click();
     await expect(page.getByRole('radio', { name: /^Muted/ })).toBeVisible();
     expect(

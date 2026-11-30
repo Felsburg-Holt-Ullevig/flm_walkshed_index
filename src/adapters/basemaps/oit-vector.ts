@@ -52,7 +52,7 @@ function resolveTemplate(relative: string, styleUrl: string, field: string): str
 export const LINE_LABEL_OFFSET_EMS = 0.8;
 
 /**
- * The published style centres street names on the road line. A label halo covers the road
+ * The published style centers street names on the road line. A label halo covers the road
  * beneath each letter but not beneath spaces, so a short piece of road shows between words and
  * reads as a dot. Moving plain text labels just off the line, as the service's own image
  * rendering does, removes the artefact. Shield labels (with an icon) and layers that already

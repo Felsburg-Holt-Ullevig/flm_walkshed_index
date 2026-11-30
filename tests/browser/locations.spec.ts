@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await ready(page);
 });
 
-test('adds locations on the map and at the centre, and keeps them after reload', async ({
+test('adds locations on the map and at the center, and keeps them after reload', async ({
   page,
 }) => {
   const add = page.getByRole('button', { name: 'Add on map' });
@@ -29,7 +29,7 @@ test('adds locations on the map and at the centre, and keeps them after reload',
   await map.click({ position: { x: 700, y: 200 } });
   await expect(items(page)).toHaveCount(2);
 
-  await page.getByRole('button', { name: 'Add at centre' }).click();
+  await page.getByRole('button', { name: 'Add at center' }).click();
   await expect(items(page)).toHaveCount(3);
   await expect(page.getByRole('heading', { name: /Locations/ })).toContainText('3 of 100');
   await page.screenshot({ path: 'data/staging/prototype/locations-desktop.png' });
@@ -41,13 +41,13 @@ test('adds locations on the map and at the centre, and keeps them after reload',
 });
 
 test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add at centre' }).click();
+  await page.getByRole('button', { name: 'Add at center' }).click();
   const row = items(page).first();
   await expect(row).toHaveAttribute('data-selected', 'true');
   const coords = row.locator('.location-coords');
   const start = await coords.textContent();
 
-  // Drag the marker from the map centre.
+  // Drag the marker from the map center.
   const box = await page.locator('.maplibregl-canvas').boundingBox();
   if (!box) throw Error('no map');
   const cx = box.x + box.width / 2;
@@ -88,9 +88,9 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
 });
 
 test('clears all locations with an undo offer', async ({ page }) => {
-  const centre = page.getByRole('button', { name: 'Add at centre' });
-  await centre.click();
-  await centre.click();
+  const center = page.getByRole('button', { name: 'Add at center' });
+  await center.click();
+  await center.click();
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(items(page)).toHaveCount(0);
   const status = page.getByRole('status');
@@ -103,7 +103,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await ready(page);
-  await page.getByRole('button', { name: 'Add at centre' }).focus();
+  await page.getByRole('button', { name: 'Add at center' }).focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await expect(items(page)).toHaveCount(2);
@@ -114,4 +114,29 @@ test('works from the keyboard and at phone width', async ({ page }) => {
     true,
   );
   await page.screenshot({ path: 'data/staging/prototype/locations-390.png', fullPage: true });
+});
+
+test('searches shipped place names and user locations', async ({ page }) => {
+  const search = page.getByRole('combobox', { name: 'Search places' });
+  await search.fill('golde');
+  const options = page.getByRole('option');
+  await expect(options.first()).toContainText('Golden');
+  await expect(search).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(search).toHaveAttribute('aria-expanded', 'false');
+  const status = page.getByRole('status');
+  await expect(status).toContainText('Showing Golden.');
+  await status.getByRole('button', { name: 'Add location here' }).click();
+  await expect(items(page)).toHaveCount(1);
+
+  await search.fill('location 1');
+  await expect(options.first()).toContainText('Your location');
+  await options.first().click();
+  await expect(items(page).first()).toHaveAttribute('data-selected', 'true');
+
+  await search.fill('zzzz');
+  await expect(page.getByText('No matching places.')).toBeAttached();
+  await page.screenshot({ path: 'data/staging/prototype/search-desktop.png' });
 });

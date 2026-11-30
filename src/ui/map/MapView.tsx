@@ -52,7 +52,8 @@ export interface LocationInteraction {
 
 export interface MapController {
   center: () => { lng: number; lat: number };
-  flyTo: (lng: number, lat: number) => void;
+  /** Without a zoom, zooms in to at least street level. */
+  flyTo: (lng: number, lat: number, zoom?: number) => void;
 }
 
 /** Opening view: downtown Denver at a station-area scale. */
@@ -145,8 +146,11 @@ export function MapView({
           lat: center?.lat ?? INITIAL_VIEW.center[1],
         };
       },
-      flyTo: (lng, lat) =>
-        mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current.getZoom(), 15) }),
+      flyTo: (lng, lat, zoom) =>
+        mapRef.current?.flyTo({
+          center: [lng, lat],
+          zoom: zoom ?? Math.max(mapRef.current.getZoom(), 15),
+        }),
     };
     return () => {
       controller.current = null;

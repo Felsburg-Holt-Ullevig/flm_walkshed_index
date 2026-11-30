@@ -95,7 +95,7 @@ describe('adaptEsriVectorStyle', () => {
       layers: [
         ...input.layers,
         lineLabel({}, 'street'),
-        lineLabel({ 'symbol-placement': 'line-center' }, 'centre'),
+        lineLabel({ 'symbol-placement': 'line-center' }, 'center'),
         lineLabel({ 'icon-image': 'shield' }, 'shield'),
         lineLabel({ 'text-offset': [0, 1] }, 'already-offset'),
       ],
@@ -110,7 +110,7 @@ describe('adaptEsriVectorStyle', () => {
       'basemap/Water': undefined,
       'basemap/Roads/label': undefined,
       'basemap/street': [0, -LINE_LABEL_OFFSET_EMS],
-      'basemap/centre': [0, -LINE_LABEL_OFFSET_EMS],
+      'basemap/center': [0, -LINE_LABEL_OFFSET_EMS],
       'basemap/shield': undefined,
       'basemap/already-offset': [0, 1],
     });

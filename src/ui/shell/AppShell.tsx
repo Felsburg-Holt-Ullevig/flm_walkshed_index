@@ -16,8 +16,10 @@ import {
   basemapParam,
   labelsFromAddress,
   localGlyphsUrl,
+  placeLabelsUrl,
   prefetchBasemap,
 } from '../../adapters/basemaps/registry';
+import { loadPlaceIndex } from '../../adapters/places-index';
 import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
 import {
   initialState,
@@ -27,9 +29,11 @@ import {
   redoChange,
   undoChange,
 } from '../../domain/locations';
+import { type Place, zoomFor } from '../../domain/place-search';
 import { LocationsPanel } from '../locations/LocationsPanel';
 import { locationsOverlay } from '../locations/overlay';
 import type { BasemapState, LocationInteraction, MapController } from '../map/MapView';
+import { PlaceSearch } from '../search/PlaceSearch';
 
 // The map engine is the largest dependency; loading it separately lets the page shell render first.
 const MapView = lazy(() =>
@@ -77,7 +81,7 @@ function isTextField(target: EventTarget | null): boolean {
 
 interface Notice {
   text: string;
-  undo?: boolean;
+  action?: { label: string; run: () => void };
 }
 
 export function AppShell() {
@@ -176,6 +180,48 @@ export function AppShell() {
     [locations, selectedId, addMode, add],
   );
 
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [placesError, setPlacesError] = useState<string | null>(null);
+  const loadPlaces = useCallback(() => {
+    loadPlaceIndex(placeLabelsUrl()).then(
+      (loaded) => {
+        setPlaces(loaded);
+        setPlacesError(null);
+      },
+      (error: unknown) => setPlacesError(error instanceof Error ? error.message : String(error)),
+    );
+  }, []);
+  const searchable = useMemo<Place[]>(
+    () => [
+      ...locations.map((location) => ({
+        name: location.name,
+        kind: 'location' as const,
+        tier: 0,
+        lng: location.lng,
+        lat: location.lat,
+        locationId: location.id,
+      })),
+      ...places,
+    ],
+    [locations, places],
+  );
+  const choosePlace = useCallback(
+    (place: Place) => {
+      controller.current?.flyTo(place.lng, place.lat, zoomFor(place));
+      setAddMode(false);
+      if (place.locationId) {
+        setSelectedId(place.locationId);
+        setNotice(null);
+        return;
+      }
+      setNotice({
+        text: `Showing ${place.name}.`,
+        action: { label: 'Add location here', run: () => add(place.lng, place.lat) },
+      });
+    },
+    [add],
+  );
+
   const shownNotice: Notice | null = addMode
     ? { text: 'Click the map to add a location. Press Esc to stop.' }
     : notice;
@@ -191,6 +237,12 @@ export function AppShell() {
       </header>
       <main className="app-body">
         <aside id="panel" className="panel" aria-label="Locations and map options" tabIndex={-1}>
+          <PlaceSearch
+            places={searchable}
+            error={placesError}
+            onFocus={loadPlaces}
+            onChoose={choosePlace}
+          />
           <LocationsPanel
             locations={locations}
             selectedId={selectedId}
@@ -198,9 +250,9 @@ export function AppShell() {
             undoChange={undoChange(history)}
             redoChange={redoChange(history)}
             onToggleAddMode={toggleAddMode}
-            onAddAtCentre={() => {
-              const centre = controller.current?.center();
-              if (centre) add(centre.lng, centre.lat);
+            onAddAtCenter={() => {
+              const center = controller.current?.center();
+              if (center) add(center.lng, center.lat);
             }}
             onSelect={setSelectedId}
             onZoomTo={(location: Location) => controller.current?.flyTo(location.lng, location.lat)}
@@ -214,7 +266,7 @@ export function AppShell() {
               setAddMode(false);
               setNotice({
                 text: `Cleared ${count} ${count === 1 ? 'location' : 'locations'}.`,
-                undo: true,
+                action: { label: 'Undo', run: undo },
               });
             }}
           />
@@ -274,9 +326,9 @@ export function AppShell() {
             {shownNotice ? (
               <>
                 {shownNotice.text}
-                {shownNotice.undo && (
-                  <button type="button" className="notice-action" onClick={undo}>
-                    Undo
+                {shownNotice.action && (
+                  <button type="button" className="notice-action" onClick={shownNotice.action.run}>
+                    {shownNotice.action.label}
                   </button>
                 )}
               </>

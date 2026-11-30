@@ -29,6 +29,10 @@ function appUrl(path: string): string {
   return new URL(`${import.meta.env.BASE_URL}${path}`, window.location.href).href;
 }
 
+export function placeLabelsUrl(): string {
+  return appUrl('data/place-labels.geojson');
+}
+
 export function localGlyphsUrl(): string {
   // Appended after resolving, because URL parsing would percent-encode the template braces.
   return `${appUrl('fonts/')}{fontstack}/{range}.pbf`;
@@ -48,9 +52,7 @@ async function loadVector(
     localGlyphs: localGlyphsUrl(),
   });
   // Labels first, so each style also recolours the place-name layers the preset adds.
-  return restyle(
-    applyLabelPreset(style, labels, { placesUrl: appUrl('data/place-labels.geojson') }),
-  );
+  return restyle(applyLabelPreset(style, labels, { placesUrl: placeLabelsUrl() }));
 }
 
 /** A restyled version of the state vector basemap (see variants.ts). */

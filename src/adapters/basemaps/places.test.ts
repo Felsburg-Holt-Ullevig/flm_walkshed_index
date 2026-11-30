@@ -30,7 +30,7 @@ describe('place-label file', () => {
       expect(drawn).toContain(`${properties.kind}/${properties.tier}`);
   });
 
-  it('places city labels at their centres, not at arbitrary interior points', () => {
+  it('places city labels at their centers, not at arbitrary interior points', () => {
     const at = (name: string) =>
       file.features.find((f) => f.properties.name === name && f.properties.kind === 'municipality')
         ?.geometry.coordinates ?? [0, 0];
@@ -38,7 +38,7 @@ describe('place-label file', () => {
       Math.hypot(((lon ?? 0) - (lon2 ?? 0)) * 85.3, ((lat ?? 0) - (lat2 ?? 0)) * 111);
     // Denver's Civic Center; the Census internal point was about 9 km east, near the airport arm.
     expect(km(at('Denver'), [-104.99, 39.739])).toBeLessThan(2);
-    // West of Aurora's eastern plains, near its original town centre along Colfax.
+    // West of Aurora's eastern plains, near its original town center along Colfax.
     expect(at('Aurora')[0]).toBeLessThan(-104.8);
   });
 
