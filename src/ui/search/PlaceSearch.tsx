@@ -1,0 +1,119 @@
+import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { kindLabel, MIN_QUERY_LENGTH, type Place, searchPlaces } from '../../domain/place-search';
+
+interface PlaceSearchProps {
+  places: readonly Place[];
+  /** Set when the place names could not be loaded. */
+  error: string | null;
+  onFocus: () => void;
+  onChoose: (place: Place) => void;
+}
+
+/** ARIA 1.2 combobox with a list box of results. */
+export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchProps) {
+  const id = useId();
+  const listId = `${id}-list`;
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const results = useMemo(() => searchPlaces(places, query), [places, query]);
+  const searching = query.trim().length >= MIN_QUERY_LENGTH;
+  const expanded = open && searching;
+
+  const choose = (place: Place) => {
+    setQuery(place.name);
+    setOpen(false);
+    onChoose(place);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!searching || results.length === 0) return;
+      event.preventDefault();
+      setOpen(true);
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      // Moves through the results and back to the input (-1) at either end.
+      setActive((index) => {
+        const next = index + step;
+        if (next >= results.length) return -1;
+        return next < -1 ? results.length - 1 : next;
+      });
+    } else if (event.key === 'Enter') {
+      const place = results[active] ?? (results.length > 0 ? results[0] : undefined);
+      if (expanded && place) {
+        event.preventDefault();
+        choose(place);
+      }
+    } else if (event.key === 'Escape') {
+      if (expanded) {
+        event.stopPropagation();
+        setOpen(false);
+      } else setQuery('');
+    }
+  };
+
+  let summary = '';
+  if (error) summary = `Place search unavailable (${error}).`;
+  else if (searching && open)
+    summary =
+      results.length === 0
+        ? 'No matching places.'
+        : `${results.length} ${results.length === 1 ? 'result' : 'results'}.`;
+
+  return (
+    <div className="place-search">
+      <label htmlFor={`${id}-input`}>Search places</label>
+      <input
+        id={`${id}-input`}
+        type="search"
+        role="combobox"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="Town, neighborhood or location"
+        aria-autocomplete="list"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        aria-activedescendant={expanded && active >= 0 ? `${id}-option-${active}` : undefined}
+        value={query}
+        onFocus={() => {
+          onFocus();
+          setOpen(true);
+        }}
+        onBlur={() => setOpen(false)}
+        onChange={(event) => {
+          setQuery(event.currentTarget.value);
+          setActive(-1);
+          setOpen(true);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      <div
+        id={listId}
+        role="listbox"
+        aria-label="Places"
+        hidden={!expanded || results.length === 0}
+      >
+        {results.map((place, index) => (
+          // biome-ignore lint/a11y/useKeyWithClickEvents: chosen from the input with arrow keys and Enter.
+          // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the input (aria-activedescendant).
+          <div
+            key={`${place.kind}:${place.locationId ?? place.name}:${place.lng}`}
+            id={`${id}-option-${index}`}
+            role="option"
+            aria-selected={index === active}
+            // Keeps focus in the input so the list does not close before the click lands.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => choose(place)}
+          >
+            <span className="option-name">{place.name}</span>
+            <span className="option-kind">{kindLabel(place.kind)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="visually-hidden" aria-live="polite">
+        {summary}
+      </p>
+      {error && <p className="hint">{summary}</p>}
+    </div>
+  );
+}
