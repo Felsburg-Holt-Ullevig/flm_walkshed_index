@@ -8,7 +8,6 @@ interface LocationsPanelProps {
   undoChange: string | undefined;
   redoChange: string | undefined;
   onToggleAddMode: () => void;
-  onAddAtCenter: () => void;
   onSelect: (id: string | null) => void;
   onZoomTo: (location: Location) => void;
   onEdit: (id: string, name: string, lng: number, lat: number) => void;
@@ -114,9 +113,6 @@ export function LocationsPanel(props: LocationsPanelProps) {
           onClick={props.onToggleAddMode}
         >
           Add on map
-        </button>
-        <button type="button" disabled={full} onClick={props.onAddAtCenter}>
-          Add at center
         </button>
       </div>
       <div className="button-row">

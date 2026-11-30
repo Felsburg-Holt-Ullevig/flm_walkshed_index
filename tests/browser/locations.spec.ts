@@ -5,6 +5,13 @@ const items = (page: Page) => page.locator('.location-list li');
 const ready = (page: Page) =>
   expect(page.locator('.map-area')).toHaveAttribute('data-basemap-state', 'ready');
 
+/** Adds a location by clicking the map in add mode, then leaves add mode. */
+async function addOnMap(page: Page, x: number, y: number) {
+  await page.getByRole('button', { name: 'Add on map' }).click();
+  await page.locator('.maplibregl-canvas').click({ position: { x, y } });
+  await page.keyboard.press('Escape');
+}
+
 test.beforeEach(async ({ page }) => {
   await stubServices(page);
   await page.setViewportSize({ width: 1366, height: 800 });
@@ -14,9 +21,7 @@ test.beforeEach(async ({ page }) => {
   await ready(page);
 });
 
-test('adds locations on the map and at the center, and keeps them after reload', async ({
-  page,
-}) => {
+test('adds locations on the map and keeps them after reload', async ({ page }) => {
   const add = page.getByRole('button', { name: 'Add on map' });
   await add.click();
   await expect(add).toHaveAttribute('aria-pressed', 'true');
@@ -29,7 +34,7 @@ test('adds locations on the map and at the center, and keeps them after reload',
   await map.click({ position: { x: 700, y: 200 } });
   await expect(items(page)).toHaveCount(2);
 
-  await page.getByRole('button', { name: 'Add at center' }).click();
+  await addOnMap(page, 600, 250);
   await expect(items(page)).toHaveCount(3);
   await expect(page.getByRole('heading', { name: /Locations/ })).toContainText('3 of 100');
   await page.screenshot({ path: 'data/staging/prototype/locations-desktop.png' });
@@ -41,18 +46,24 @@ test('adds locations on the map and at the center, and keeps them after reload',
 });
 
 test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add at center' }).click();
+  const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+  if (!canvas) throw Error('no map');
+  await addOnMap(page, canvas.width / 2, canvas.height / 2);
   const row = items(page).first();
   await expect(row).toHaveAttribute('data-selected', 'true');
   const coords = row.locator('.location-coords');
   const start = await coords.textContent();
 
-  // Drag the marker from the map center.
-  const box = await page.locator('.maplibregl-canvas').boundingBox();
-  if (!box) throw Error('no map');
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  await page.mouse.move(cx, cy);
+  // Drag the marker from where it was placed, the middle of the map.
+  const cx = canvas.x + canvas.width / 2;
+  const cy = canvas.y + canvas.height / 2;
+  // The map draws a new marker a moment after it is added; the pointer shows a grab cursor over
+  // it once it can be dragged.
+  await expect(async () => {
+    await page.mouse.move(cx + 3, cy);
+    await page.mouse.move(cx, cy);
+    expect(await page.locator('.maplibregl-canvas').evaluate((el) => el.style.cursor)).toBe('grab');
+  }).toPass();
   await page.mouse.down();
   await page.mouse.move(cx + 60, cy + 40, { steps: 5 });
   await page.mouse.up();
@@ -88,9 +99,8 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
 });
 
 test('clears all locations with an undo offer', async ({ page }) => {
-  const center = page.getByRole('button', { name: 'Add at center' });
-  await center.click();
-  await center.click();
+  await addOnMap(page, 400, 300);
+  await addOnMap(page, 700, 300);
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(items(page)).toHaveCount(0);
   const status = page.getByRole('status');
@@ -103,10 +113,18 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await ready(page);
-  await page.getByRole('button', { name: 'Add at center' }).focus();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
-  await expect(items(page)).toHaveCount(2);
+  // Without a pointer, a location is added by finding a place and accepting the offer to add one.
+  const search = page.getByRole('combobox', { name: 'Search places' });
+  const offer = page.getByRole('status').getByRole('button', { name: 'Add location here' });
+  for (let count = 1; count <= 2; count++) {
+    await search.fill('golde');
+    // Place names load on first focus, so wait for a result before choosing it.
+    await expect(page.getByRole('option').first()).toContainText('Golden');
+    await page.keyboard.press('Enter');
+    await offer.focus();
+    await page.keyboard.press('Enter');
+    await expect(items(page)).toHaveCount(count);
+  }
   await items(page).first().getByRole('button').first().focus();
   await page.keyboard.press('Enter');
   await expect(items(page).first()).toHaveAttribute('data-selected', 'true');

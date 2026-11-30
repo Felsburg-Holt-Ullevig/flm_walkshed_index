@@ -243,10 +243,6 @@ export function AppShell() {
             undoChange={undoChange(history)}
             redoChange={redoChange(history)}
             onToggleAddMode={toggleAddMode}
-            onAddAtCenter={() => {
-              const center = controller.current?.center();
-              if (center) add(center.lng, center.lat);
-            }}
             onSelect={setSelectedId}
             onZoomTo={(location: Location) => controller.current?.flyTo(location.lng, location.lat)}
             onEdit={(id, name, lng, lat) => dispatch({ type: 'edit', id, name, lng, lat })}
