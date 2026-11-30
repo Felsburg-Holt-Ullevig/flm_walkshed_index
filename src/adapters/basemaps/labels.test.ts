@@ -38,7 +38,10 @@ function style(): BasemapStyle {
       }),
       label('park', 'Denver Parks/label', { minzoom: 13.6 }),
       label('local', 'Local Roads/label', { minzoom: 15.85 }),
-      label('major', 'Major Roads/label', { minzoom: 12.85 }),
+      label('major', 'Major Roads/label', {
+        minzoom: 12.85,
+        paint: { 'text-halo-width': 1.33333 },
+      }),
       label('county', 'ColoradoCensusCounties/label', { minzoom: 8 }),
       label('trail', 'COTREX/label', { minzoom: 15.85 }),
     ] as LayerSpecification[],
@@ -74,7 +77,7 @@ describe('applyLabelPreset', () => {
     expect(find(result, 'local').filter).toEqual(['!in', '_name', 'Private Rd']);
   });
 
-  it('sizes major roads larger and bold, with wider spacing and thinner halos', () => {
+  it('sizes major roads larger and bold, with wider spacing and no halo', () => {
     const result = applyLabelPreset(style(), 'walkshed');
     const major = find(result, 'major');
     expect(major.layout?.['text-font']).toEqual([LOCAL_FONT_BOLD]);
@@ -88,7 +91,8 @@ describe('applyLabelPreset', () => {
       14,
     ]);
     expect(major.layout?.['symbol-spacing']).toBe(700);
-    expect(find(result, 'local').paint?.['text-halo-width']).toBe(1.5);
+    expect(major.paint?.['text-halo-width']).toBe(0);
+    expect(find(result, 'local').paint?.['text-halo-width']).toBe(0);
     expect(find(result, 'local').layout?.['text-font']).toBeUndefined();
   });
 
@@ -125,9 +129,14 @@ describe('applyLabelPreset', () => {
     expect(applyLabelPreset(input, 'walkshed').layers.map((layer) => layer.id)).toContain('cities');
   });
 
+  it('keeps a thin halo on trail names, which sit on the trail line', () => {
+    const trail = find(applyLabelPreset(style(), 'walkshed'), 'trail');
+    expect(trail.paint?.['text-halo-width']).toBe(1.5);
+  });
+
   it('keeps a halo width a style set deliberately', () => {
     const input = style();
-    (find(input, 'local').paint as Record<string, unknown>)['text-halo-width'] = 2;
-    expect(find(applyLabelPreset(input, 'walkshed'), 'local').paint?.['text-halo-width']).toBe(2);
+    (find(input, 'trail').paint as Record<string, unknown>)['text-halo-width'] = 2;
+    expect(find(applyLabelPreset(input, 'walkshed'), 'trail').paint?.['text-halo-width']).toBe(2);
   });
 });

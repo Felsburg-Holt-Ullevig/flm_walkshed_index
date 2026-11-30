@@ -53,10 +53,14 @@ function withoutNames(filter: unknown): unknown {
   return filter === undefined ? exclude : ['all', filter, exclude];
 }
 
-/** Halo width: CDOT's 2.7 px halos are thinned; widths set by a style (such as 2) are kept. */
-function halo(layer: Layer): void {
-  const width = layer.paint?.['text-halo-width'];
-  if (typeof width === 'number' && width > 2.5 && layer.paint) layer.paint['text-halo-width'] = 1.5;
+/**
+ * Thins CDOT's 2.7 px halos to `width`; widths set by a style (such as 2) are kept. Trail names sit
+ * on their trail and keep a thin halo to clear the line beneath the letters.
+ */
+function thinHalo(layer: Layer, width: number): void {
+  const current = layer.paint?.['text-halo-width'];
+  if (typeof current === 'number' && current > 2.5 && layer.paint)
+    layer.paint['text-halo-width'] = width;
 }
 
 function roadLabel(layer: Layer, sizes: [number, number], spacing: number, bold: boolean): void {
@@ -69,7 +73,8 @@ function roadLabel(layer: Layer, sizes: [number, number], spacing: number, bold:
   layout['text-padding'] = 4;
   layout['text-max-angle'] = 30;
   if (bold) layout['text-font'] = [LOCAL_FONT_BOLD];
-  halo(layer);
+  // Road names are drawn beside their road (see oit-vector.ts), so they need no halo to clear it.
+  if (layer.paint) layer.paint['text-halo-width'] = 0;
 }
 
 function adjust(layer: Layer, source: string): void {
@@ -87,7 +92,7 @@ function adjust(layer: Layer, source: string): void {
       return;
     case 'COTREX/label':
       layer.minzoom = 14;
-      halo(layer);
+      thinHalo(layer, 1.5);
       return;
   }
   if (REGIONAL.test(source)) layer.maxzoom = Math.min(layer.maxzoom ?? 24, 12);

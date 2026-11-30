@@ -165,7 +165,11 @@ const RULES: Record<BasemapVariant, VariantRules> = {
     recolor: (c, key, layer) => {
       if (onIcon(layer)) return c;
       const source = String(layer['source-layer']);
-      if (TRAILS.test(source)) return isText(key) ? rgb(20, 90, 45, c.a) : TRAIL_GREEN;
+      if (TRAILS.test(source)) {
+        if (isText(key)) return rgb(20, 90, 45, c.a);
+        // A label halo keeps its light colour; only the trail line itself is green.
+        return isHalo(key) ? c : TRAIL_GREEN;
+      }
       if (PARKS.test(source)) {
         const park = parseColor(PARK_GREEN) as Rgba;
         if (key === 'fill-color') return park;

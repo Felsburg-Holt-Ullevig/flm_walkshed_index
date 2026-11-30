@@ -40,6 +40,7 @@ A walkshed label preset (default; `?labels=original` disables it):
 - bold and larger major road names;
 - wider label spacing and padding;
 - placeholder names ("Private Rd") hidden;
+- no halo on road names, which are drawn beside their road; a thin halo (1.5 px) remains on trail names, which sit on the trail line, and on park, water and place names;
 - regional names hidden above zoom 12;
 - collision priority, from highest: shields, major roads, place names, trails and parks, neighbourhoods, local roads, water and regional names.
 

@@ -24,6 +24,13 @@ function stateStyle(): BasemapStyle {
         'line-width': 1,
         'line-dasharray': [2, 2],
       }),
+      layer(
+        'trail-label',
+        'symbol',
+        'COTREX/label',
+        { 'text-color': '#000000', 'text-halo-color': '#FFFFFF' },
+        { 'text-field': '{_name}' },
+      ),
       layer('trail-stops', 'line', 'COTREX', {
         'line-color': '#806A59',
         'line-width': {
@@ -164,6 +171,11 @@ describe('styleVariant', () => {
         'rgb(95, 165, 118)',
       ],
       'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.8, 17, 1.2],
+    });
+    // Trail names are dark green with a light halo, not a green halo.
+    expect(byId(result, 'trail-label')?.paint).toEqual({
+      'text-color': 'rgb(20, 90, 45)',
+      'text-halo-color': 'rgb(255, 255, 255)',
     });
     // A width already written as zoom stops is scaled without easing.
     expect(byId(result, 'trail-stops')?.paint['line-width']).toEqual({
