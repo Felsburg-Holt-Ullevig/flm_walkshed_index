@@ -112,21 +112,22 @@ button {
 
 /* Form controls */
 
-input[type="checkbox"],
-input[type="radio"] {
+input[type="checkbox"] {
   width: 1.25rem;
   height: 1.25rem;
   margin: 0.1rem 0 0;
   flex: none;
   accent-color: var(--cdot-dark-blue);
 }
-.check,
-.radio {
+.check {
   display: flex;
   gap: 0.6rem;
   align-items: flex-start;
   padding: 0.35rem 0;
   cursor: pointer;
+}
+.panel-options .panel-content {
+  padding-top: 0.5rem;
 }
 .panel-options summary {
   position: sticky;
@@ -138,16 +139,6 @@ input[type="radio"] {
   font-size: 1.125rem;
   font-weight: bold;
   cursor: pointer;
-}
-.basemap-choice {
-  margin: 0;
-  padding: 1rem;
-  border: 0;
-}
-.basemap-choice legend {
-  padding: 0;
-  margin-bottom: 0.25rem;
-  font-weight: bold;
 }
 
 /* Place search: sits at the right of the header; results drop down over the map. */
