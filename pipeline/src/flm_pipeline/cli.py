@@ -662,8 +662,11 @@ def main(argv: list[str] | None = None) -> int:
         graph_parser.add_argument("--extraction", type=Path, required=True)
         graph_parser.add_argument("--classification", type=Path, required=True)
         graph_parser.add_argument("--policy-config", type=Path, default=Path("pipeline/config/pedestrian-policy.example.toml"))
+        graph_parser.add_argument("--resume-from", type=Path, help="Verified graph JSONL checkpoint from an earlier run")
         if graph_command == "graph":
             graph_parser.add_argument("--output-root", type=Path)
+            graph_parser.add_argument("--timeout-seconds", type=int, default=1200)
+            graph_parser.add_argument("--rss-limit-gib", type=int, default=4)
         else:
             graph_parser.add_argument("--stage", type=Path, required=True)
             graph_parser.add_argument("--result", type=Path, required=True)
@@ -728,10 +731,11 @@ def main(argv: list[str] | None = None) -> int:
             from .graph import build_graph, run_graph
 
             if args.command == "_graph-worker":
-                report = build_graph(args.extraction, args.classification, args.policy_config, args.stage, lambda message: print(message, flush=True))
+                report = build_graph(args.extraction, args.classification, args.policy_config, args.stage, lambda message: print(message, flush=True), resume_from=args.resume_from)
                 _write_json(args.result, report)
                 return 0
-            code, report = run_graph(args.extraction, args.classification, args.policy_config, args.output_root)
+            code, report = run_graph(args.extraction, args.classification, args.policy_config, args.output_root,
+                                     args.timeout_seconds, args.rss_limit_gib * 1024**3, resume_from=args.resume_from)
         elif args.command == "classify":
             from .classification import run_classification
 

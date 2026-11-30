@@ -12,6 +12,7 @@ from shapely.geometry import LineString, Point
 
 from .classification import _hash_file, _jsonl
 from .cli import _promote_directory
+from .gpkg_readback import read_fid_batch
 
 CRS = "EPSG:4326"
 FILENAME = "larimer_pedestrian_network.gpkg"
@@ -69,7 +70,7 @@ def _verify_layer(path, layer, rows, geometry_type, expected_count):
         raise ValueError(f"CRS, geometry type, or count mismatch for {layer}")
     offset = 0
     for batch in batched(rows, BATCH_SIZE):
-        actual_rows = read_dataframe(path, layer=layer, skip_features=offset, max_features=len(batch))
+        actual_rows = read_fid_batch(path, layer, offset, len(batch))
         # The GIS reader can represent a NULL text field as pandas NaN.
         records = actual_rows.astype(object).where(actual_rows.notna(), None).to_dict("records")
         for actual, expected in zip(records, batch, strict=True):
