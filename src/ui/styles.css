@@ -78,13 +78,6 @@ body {
   font-size: 1.25rem;
   line-height: 1.2;
 }
-.app-tag {
-  margin: 0;
-  padding: 0.1rem 0.6rem;
-  border: 1px solid #fff;
-  border-radius: 999px;
-  font-size: 0.8125rem;
-}
 .app-body {
   flex: 1;
   min-height: 0;

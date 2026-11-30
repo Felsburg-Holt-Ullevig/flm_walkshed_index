@@ -232,8 +232,7 @@ export function AppShell() {
         Skip to locations
       </a>
       <header className="app-header">
-        <h1>FLM Walkshed Index</h1>
-        <p className="app-tag">Development prototype</p>
+        <h1>First/Last Mile Walkshed Index</h1>
       </header>
       <main className="app-body">
         <aside id="panel" className="panel" aria-label="Locations and map options" tabIndex={-1}>

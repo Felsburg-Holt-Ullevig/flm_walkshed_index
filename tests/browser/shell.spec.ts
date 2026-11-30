@@ -11,7 +11,9 @@ test('shows the shell and the default muted basemap', async ({ page }) => {
   const requested = await stubServices(page);
   await page.setViewportSize({ width: 1366, height: 800 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('FLM Walkshed Index');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'First/Last Mile Walkshed Index',
+  );
   await expect(page.getByRole('group', { name: 'Basemap style' })).toBeVisible();
   await expect(page.getByRole('radio', { name: /^Muted/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeChecked();
