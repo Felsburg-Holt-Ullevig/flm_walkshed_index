@@ -37,8 +37,9 @@ const TRAILS = /^COTREX/;
 const OTHER_PUBLIC_LANDS =
   /^(National Wilderness Areas|BLM Lands|National Grasslands|US Fish and Wildlife Lands|BLM Wilderness Study Areas|State Wildlife Areas|National Forests|National Parks)(\/label)?$/;
 
-/** Walking focus: park fill, trail green, and how far rail is lightened. */
+/** Walking focus: park fill, water, trail green, and how far rail is lightened. */
 const PARK_GREEN = '#C3ECB2';
+const WATER_BLUE = '#AADAFF';
 const TRAIL_GREEN = { r: 27, g: 127, b: 59, a: 1 };
 const RAIL_LIGHTEN = 0.7;
 /** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
@@ -170,7 +171,11 @@ const RULES: Record<BasemapVariant, VariantRules> = {
         if (key === 'fill-outline-color') return mix(park, rgb(0, 0, 0), 0.2);
         return c;
       }
-      if (WATER.test(source)) return isText(key) ? c : mix(c, WHITE, 0.35);
+      if (WATER.test(source)) {
+        if (key === 'fill-color' || key === 'line-color')
+          return { ...(parseColor(WATER_BLUE) as Rgba), a: c.a };
+        return isText(key) ? c : mix(c, WHITE, 0.35);
+      }
       if (source === 'Rail Lines') return muted(c, key, RAIL_LIGHTEN);
       return muted(c, key, 0.4);
     },

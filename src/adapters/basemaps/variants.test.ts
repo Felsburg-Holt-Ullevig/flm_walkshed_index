@@ -33,6 +33,14 @@ function stateStyle(): BasemapStyle {
           ],
         },
       }),
+      layer('stream', 'line', 'NHD Flowlines', { 'line-color': '#1464C3', 'line-width': 1.6 }),
+      layer(
+        'water-label',
+        'symbol',
+        'NHD Waterbodies/label',
+        { 'text-color': '#004DA8', 'text-halo-color': '#FFFFFF' },
+        { 'text-field': '{_name}' },
+      ),
       layer('road', 'line', 'Local Roads', { 'line-color': '#B09881' }),
       layer('city', 'fill', 'Municipal Boundaries', {
         'fill-color': 'rgba(178,178,178,0.2)',
@@ -112,6 +120,8 @@ describe('styleVariant', () => {
     expect(ids(styleVariant(stateStyle(), 'minimal'))).toEqual([
       'park',
       'lake',
+      'stream',
+      'water-label',
       'road',
       'state-park',
       'road-label',
@@ -158,6 +168,16 @@ describe('styleVariant', () => {
       ],
     });
     expect(byId(result, 'road')?.paint['line-color']).toMatch(/^rgb\((\d+), \1, \1\)$/);
+  });
+
+  it('walking draws water fills and lines #AADAFF and keeps water labels readable', () => {
+    const result = styleVariant(stateStyle(), 'walking');
+    expect(byId(result, 'lake')?.paint['fill-color']).toBe('rgb(170, 218, 255)'); // #AADAFF
+    expect(byId(result, 'stream')?.paint['line-color']).toBe('rgb(170, 218, 255)');
+    expect(byId(result, 'water-label')?.paint).toEqual({
+      'text-color': 'rgb(0, 77, 168)',
+      'text-halo-color': 'rgb(255, 255, 255)',
+    });
   });
 
   it('walking draws all rail as a pale line with faded ties, lighter than roads', () => {

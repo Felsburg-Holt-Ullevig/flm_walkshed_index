@@ -29,7 +29,7 @@ Every style is a rewrite of the published style as it loads, keyed to tile data 
 - dark;
 - high contrast;
 - minimal;
-- walking focus, limited to trails, parks and water because the tiles have no pedestrian infrastructure. Background `#E8E8E8` and every park filled `#C3ECB2`; the city-limit fill is made transparent so city land and parks show those exact colours. Trails are solid green and wide at overview zooms, narrowing and lightening between zoom 15 and 17. Rail is a pale grey with faded ties. The rail tile layer has no attributes, so light rail, commuter rail and freight cannot be told apart and all rail is treated alike;
+- walking focus, limited to trails, parks and water because the tiles have no pedestrian infrastructure. Background `#E8E8E8` and every park filled `#C3ECB2` and every water fill and line `#AADAFF` (pattern fills such as wetland and ice keep their sprite images); the city-limit fill is made transparent so city land and parks show those exact colours. Trails are solid green and wide at overview zooms, narrowing and lightening between zoom 15 and 17. Rail is a pale grey with faded ties. The rail tile layer has no attributes, so light rail, commuter rail and freight cannot be told apart and all rail is treated alike;
 - tinted.
 
 The published style, the dynamic map service and a plain background remain available. `?basemap=` selects a style, and the panel records the choice in the address.
