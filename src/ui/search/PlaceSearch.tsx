@@ -62,14 +62,16 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
 
   return (
     <div className="place-search">
-      <label htmlFor={`${id}-input`}>Search places</label>
+      <label className="visually-hidden" htmlFor={`${id}-input`}>
+        Search places
+      </label>
       <input
         id={`${id}-input`}
         type="search"
         role="combobox"
         autoComplete="off"
         spellCheck={false}
-        placeholder="Town, neighborhood or location"
+        placeholder="Search places"
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={listId}
@@ -113,7 +115,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
       <p className="visually-hidden" aria-live="polite">
         {summary}
       </p>
-      {error && <p className="hint">{summary}</p>}
+      {error && <p className="search-error">{summary}</p>}
     </div>
   );
 }

@@ -233,15 +233,15 @@ export function AppShell() {
       </a>
       <header className="app-header">
         <h1>First/Last Mile Walkshed Index</h1>
+        <PlaceSearch
+          places={searchable}
+          error={placesError}
+          onFocus={loadPlaces}
+          onChoose={choosePlace}
+        />
       </header>
       <main className="app-body">
         <aside id="panel" className="panel" aria-label="Locations and map options" tabIndex={-1}>
-          <PlaceSearch
-            places={searchable}
-            error={placesError}
-            onFocus={loadPlaces}
-            onChoose={choosePlace}
-          />
           <LocationsPanel
             locations={locations}
             selectedId={selectedId}

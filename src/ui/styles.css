@@ -72,6 +72,9 @@ body {
   background: var(--cdot-dark-blue);
   color: #fff;
   border-bottom: 4px solid var(--cdot-orange);
+  /* Keeps the search results above the map. */
+  position: relative;
+  z-index: 20;
 }
 .app-header h1 {
   margin: 0;
@@ -147,37 +150,52 @@ input[type="radio"] {
   font-weight: bold;
 }
 
-/* Place search */
+/* Place search: sits at the right of the header; results drop down over the map. */
 
 .place-search {
   position: relative;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--border);
-}
-.place-search label {
-  display: block;
-  margin-bottom: 0.25rem;
-  font-weight: bold;
+  margin-left: auto;
+  flex: 0 1 22rem;
+  min-width: 12rem;
 }
 .place-search input {
   width: 100%;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.6rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.6rem;
   border: 1px solid var(--control-border);
   border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
+}
+/* The default dark blue outline would vanish against the header. */
+.place-search input:focus-visible {
+  outline-color: #fff;
 }
 .place-search [role="listbox"] {
   position: absolute;
   z-index: 5;
-  left: 1rem;
-  right: 1rem;
+  left: 0;
+  right: 0;
   margin: 0.25rem 0 0;
   padding: 0.25rem 0;
   border: 1px solid var(--control-border);
   border-radius: 4px;
   background: var(--surface);
+  color: var(--text);
   box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+}
+.search-error {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0.25rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.875rem;
 }
 .place-search [role="option"] {
   display: flex;
@@ -390,6 +408,9 @@ li[data-selected] .location-number {
 }
 
 @media (max-width: 48rem) {
+  .place-search {
+    flex: 1 1 100%;
+  }
   .app {
     height: auto;
     min-height: 100dvh;
