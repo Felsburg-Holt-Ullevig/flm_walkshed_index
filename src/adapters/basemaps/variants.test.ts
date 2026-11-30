@@ -21,15 +21,36 @@ function stateStyle(): BasemapStyle {
       layer('lake', 'fill', 'NHD Waterbodies', { 'fill-color': '#1462C3' }),
       layer('trail', 'line', 'COTREX', {
         'line-color': '#806A59',
+        'line-width': 1,
+        'line-dasharray': [2, 2],
+      }),
+      layer('trail-stops', 'line', 'COTREX', {
+        'line-color': '#806A59',
         'line-width': {
           stops: [
             [14, 1],
             [18, 2],
           ],
         },
-        'line-dasharray': [2, 2],
       }),
       layer('road', 'line', 'Local Roads', { 'line-color': '#B09881' }),
+      layer('city', 'fill', 'Municipal Boundaries', {
+        'fill-color': 'rgba(178,178,178,0.2)',
+        'fill-outline-color': 'rgba(204,204,204,0.5)',
+      }),
+      layer('state-park', 'fill', 'State Parks', {
+        'fill-color': 'rgba(148,192,212,0.8)',
+        'fill-opacity': 0.7,
+        'fill-outline-color': '#779BAB',
+      }),
+      layer('rail', 'line', 'Rail Lines', { 'line-color': '#686868', 'line-width': 1.06667 }),
+      layer(
+        'rail-ties',
+        'symbol',
+        'Rail Lines',
+        { 'icon-color': '#000000' },
+        { 'icon-image': 'ties' },
+      ),
       layer('buildings', 'fill', 'OpenStreetMap Building Footprints', {
         'fill-color': 'rgba(204,204,204,0.4)',
       }),
@@ -92,24 +113,64 @@ describe('styleVariant', () => {
       'park',
       'lake',
       'road',
+      'state-park',
       'road-label',
       'shield',
     ]);
   });
 
-  it('walking keeps park colours and draws trails solid, green and wider', () => {
+  it('walking uses a #E8E8E8 background and one flat green for every park', () => {
     const result = styleVariant(stateStyle(), 'walking');
-    expect(byId(result, 'park')?.paint['fill-color']).toBe('rgba(215, 234, 183, 0.7)');
+    expect(result.layers[0]).toMatchObject({
+      type: 'background',
+      paint: { 'background-color': '#E8E8E8' },
+    });
+    for (const id of ['park', 'state-park']) {
+      const paint = byId(result, id)?.paint ?? {};
+      expect(paint['fill-color']).toBe('rgb(195, 236, 178)'); // #C3ECB2
+      expect(paint['fill-opacity']).toBeUndefined();
+    }
+    // The city fill would tint the background and parks; its outline stays.
+    expect(byId(result, 'city')?.paint['fill-color']).toBe('rgba(0, 0, 0, 0)');
+    expect(byId(result, 'city')?.paint['fill-outline-color']).toMatch(/^rgba\(/);
+    expect(byId(result, 'state-park')?.paint['fill-outline-color']).toBe('rgb(156, 189, 142)');
+  });
+
+  it('walking draws trails solid and green, wide at overview zooms and easing off when close', () => {
+    const result = styleVariant(stateStyle(), 'walking');
     expect(byId(result, 'trail')?.paint).toEqual({
-      'line-color': 'rgb(27, 127, 59)',
-      'line-width': {
-        stops: [
-          [14, 1.8],
-          [18, 3.6],
-        ],
-      },
+      'line-color': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        15,
+        'rgb(27, 127, 59)',
+        17,
+        'rgb(95, 165, 118)',
+      ],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.8, 17, 1.2],
+    });
+    // A width already written as zoom stops is scaled without easing.
+    expect(byId(result, 'trail-stops')?.paint['line-width']).toEqual({
+      stops: [
+        [14, 1.8],
+        [18, 3.6],
+      ],
     });
     expect(byId(result, 'road')?.paint['line-color']).toMatch(/^rgb\((\d+), \1, \1\)$/);
+  });
+
+  it('walking draws all rail as a pale line with faded ties, lighter than roads', () => {
+    const result = styleVariant(stateStyle(), 'walking');
+    const grey = (id: string) =>
+      Number(String(byId(result, id)?.paint['line-color']).match(/\d+/)?.[0]);
+    expect(grey('rail')).toBeGreaterThan(grey('road'));
+    expect(byId(result, 'rail-ties')?.paint['icon-opacity']).toBe(0.3);
+    // Muted and other styles leave rail ties at full strength.
+    expect(byId(styleVariant(stateStyle(), 'minimal'), 'rail-ties')).toBeUndefined();
+    expect(
+      byId(styleVariant(stateStyle(), 'tinted'), 'rail-ties')?.paint['icon-opacity'],
+    ).toBeUndefined();
   });
 
   it('tinted shifts greys towards blue', () => {

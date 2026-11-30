@@ -37,6 +37,19 @@ const TRAILS = /^COTREX/;
 const OTHER_PUBLIC_LANDS =
   /^(National Wilderness Areas|BLM Lands|National Grasslands|US Fish and Wildlife Lands|BLM Wilderness Study Areas|State Wildlife Areas|National Forests|National Parks)(\/label)?$/;
 
+/** Walking focus: park fill, trail green, and how far rail is lightened. */
+const PARK_GREEN = '#C3ECB2';
+const TRAIL_GREEN = { r: 27, g: 127, b: 59, a: 1 };
+const RAIL_LIGHTEN = 0.7;
+/** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
+const RAIL_TIE_OPACITY = 0.3;
+/** Trails are wider and darker at overview zooms and ease off between these zoom levels. */
+const TRAIL_EASE_FROM = 15;
+const TRAIL_EASE_TO = 17;
+const TRAIL_WIDTH_FAR = 1.8;
+const TRAIL_WIDTH_NEAR = 1.2;
+const TRAIL_LIGHTEN_NEAR = 0.3;
+
 const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 const luma = (c: Rgba) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const grey = (v: number, a: number): Rgba => ({ r: clamp(v), g: clamp(v), b: clamp(v), a });
@@ -92,6 +105,17 @@ function scaleWidth(value: unknown, factor: number): unknown {
   return value;
 }
 
+/** Zoom-interpolated value: `far` up to TRAIL_EASE_FROM, `near` from TRAIL_EASE_TO. */
+const zoomEase = (far: number | string, near: number | string) => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  TRAIL_EASE_FROM,
+  far,
+  TRAIL_EASE_TO,
+  near,
+];
+
 const RULES: Record<BasemapVariant, VariantRules> = {
   // Light features become dark and dark lines light; water stays faintly blue.
   dark: {
@@ -132,22 +156,46 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       source === 'Colorado City Point Locations',
     recolor: (c, key, layer) => (onIcon(layer) ? c : muted(c, key, 0.5)),
   },
-  // Muted, except trails, parks and water, which keep colour; trails are drawn wider and greener.
+  // Muted, except trails, parks and water, which keep colour. Parks use one flat green, trails are
+  // drawn solid, green and wide (easing off when zoomed in) and rail is pale and faded.
   walking: {
+    background: '#E8E8E8',
     recolor: (c, key, layer) => {
       if (onIcon(layer)) return c;
       const source = String(layer['source-layer']);
-      if (TRAILS.test(source)) return isText(key) ? rgb(20, 90, 45, c.a) : rgb(27, 127, 59, c.a);
-      if (PARKS.test(source)) return c;
+      if (TRAILS.test(source)) return isText(key) ? rgb(20, 90, 45, c.a) : TRAIL_GREEN;
+      if (PARKS.test(source)) {
+        const park = parseColor(PARK_GREEN) as Rgba;
+        if (key === 'fill-color') return park;
+        if (key === 'fill-outline-color') return mix(park, rgb(0, 0, 0), 0.2);
+        return c;
+      }
       if (WATER.test(source)) return isText(key) ? c : mix(c, WHITE, 0.35);
-      if (source === 'Rail Lines') return grey(luma(c) * 0.8, c.a);
+      if (source === 'Rail Lines') return muted(c, key, RAIL_LIGHTEN);
       return muted(c, key, 0.4);
     },
     adjust: (layer, source) => {
-      if (source === 'COTREX' && layer.type === 'line' && layer.paint) {
-        layer.paint['line-width'] = scaleWidth(layer.paint['line-width'] ?? 1, 1.8);
-        delete layer.paint['line-dasharray'];
+      const paint = layer.paint;
+      if (!paint) return;
+      if (source === 'COTREX' && layer.type === 'line') {
+        const width = paint['line-width'] ?? 1;
+        paint['line-width'] =
+          typeof width === 'number'
+            ? zoomEase(width * TRAIL_WIDTH_FAR, width * TRAIL_WIDTH_NEAR)
+            : scaleWidth(width, TRAIL_WIDTH_FAR);
+        paint['line-color'] = zoomEase(
+          format(TRAIL_GREEN),
+          format(mix(TRAIL_GREEN, WHITE, TRAIL_LIGHTEN_NEAR)),
+        );
+        delete paint['line-dasharray'];
       }
+      // The faint city fill would tint the background and parks inside city limits; its outline stays.
+      if (source === 'Municipal Boundaries' && layer.type === 'fill')
+        paint['fill-color'] = 'rgba(0, 0, 0, 0)';
+      // A fill opacity would blend the park green into the colour beneath it.
+      if (layer.type === 'fill' && PARKS.test(source)) delete paint['fill-opacity'];
+      if (source === 'Rail Lines' && layer.type === 'symbol')
+        paint['icon-opacity'] = RAIL_TIE_OPACITY;
     },
   },
   // The muted greys shifted towards a pale blue drawn from the CDOT dark blue.
