@@ -51,7 +51,6 @@ export interface LocationInteraction {
 }
 
 export interface MapController {
-  center: () => { lng: number; lat: number };
   /** Without a zoom, zooms in to at least street level. */
   flyTo: (lng: number, lat: number, zoom?: number) => void;
 }
@@ -139,13 +138,6 @@ export function MapView({
   useEffect(() => {
     if (!controller) return;
     controller.current = {
-      center: () => {
-        const center = mapRef.current?.getCenter();
-        return {
-          lng: center?.lng ?? INITIAL_VIEW.center[0],
-          lat: center?.lat ?? INITIAL_VIEW.center[1],
-        };
-      },
       flyTo: (lng, lat, zoom) =>
         mapRef.current?.flyTo({
           center: [lng, lat],

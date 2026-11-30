@@ -5,7 +5,7 @@ import { stubServices, VECTOR_HOST } from './stubs';
 const mapArea = (page: Page) => page.locator('.map-area');
 const status = (page: Page) => page.getByRole('status');
 
-test('shows the shell and the default muted basemap', async ({ page }) => {
+test('shows the shell with the Walking focus basemap and no style switcher', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const requested = await stubServices(page);
@@ -14,13 +14,13 @@ test('shows the shell and the default muted basemap', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'First/Last Mile Walkshed Index',
   );
-  await expect(page.getByRole('group', { name: 'Basemap style' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: /^Muted/ })).toBeChecked();
+  await expect(page.getByRole('group', { name: 'Basemap style' })).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeChecked();
   await expect(page.getByText(/^Build /)).toBeVisible();
-  await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-muted');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-walking');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
-  await expect(status(page)).toHaveText('Basemap style loaded: Muted.');
+  await expect(status(page)).toHaveText('Basemap style loaded: Walking focus.');
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('U.S. Census Bureau');
   expect(new Set(requested)).toEqual(new Set([VECTOR_HOST]));
@@ -34,26 +34,34 @@ test('shows the shell and the default muted basemap', async ({ page }) => {
   await page.screenshot({ path: 'data/staging/prototype/shell-desktop.png' });
 });
 
-test('switches basemap styles and labels, and records them in the address', async ({ page }) => {
+test('takes the basemap style from the address and records the label choice in it', async ({
+  page,
+}) => {
   await stubServices(page);
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
   const canvas = page.locator('.maplibregl-canvas');
-  const muted = await canvas.screenshot();
+  const walking = await canvas.screenshot();
 
-  await page.getByRole('radio', { name: /^Dark/ }).check();
+  await page.goto('/?basemap=dark');
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-dark');
   await expect(status(page)).toHaveText('Basemap style loaded: Dark.');
-  await expect(page).toHaveURL(/basemap=dark/);
-  await expect.poll(async () => (await canvas.screenshot()).equals(muted)).toBe(false);
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
+  await expect.poll(async () => (await canvas.screenshot()).equals(walking)).toBe(false);
 
+  // An unrecognised style name falls back to the default.
+  await page.goto('/?basemap=nonsense');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-walking');
+
+  await page.goto('/?basemap=dark');
   await page.getByRole('checkbox', { name: /Walkshed labels/ }).uncheck();
   await expect(page).toHaveURL(/labels=original/);
+  await expect(page).toHaveURL(/basemap=dark/);
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
 
   // A shared link reopens the same choices.
   await page.reload();
-  await expect(page.getByRole('radio', { name: /^Dark/ })).toBeChecked();
+  await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-dark');
   await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).not.toBeChecked();
 });
 
@@ -63,7 +71,9 @@ test('loads the map engine and its worker from a subdirectory', async ({ page })
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
 });
 
-test('offers alternatives when the basemap is unavailable', async ({ page }) => {
+test('reports an unavailable basemap and still opens the other styles from the address', async ({
+  page,
+}) => {
   await stubServices(page, { style: 'unavailable' });
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'unavailable');
@@ -71,11 +81,11 @@ test('offers alternatives when the basemap is unavailable', async ({ page }) => 
     'Basemap unavailable (fetch_failed: vector basemap style returned HTTP 503)',
   );
 
-  await page.getByRole('radio', { name: /^No basemap/ }).check();
+  await page.goto('/?basemap=none');
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'none');
   await expect(status(page)).toHaveText('No basemap selected.');
 
-  await page.getByRole('radio', { name: /^Map server images/ }).check();
+  await page.goto('/?basemap=images');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
 });
 
@@ -86,7 +96,7 @@ test('reports basemap tiles that fail to load', async ({ page }) => {
   await expect(status(page)).toContainText('did not load');
 });
 
-test('supports keyboard use of the panel and basemap choice', async ({ page }) => {
+test('supports keyboard use of the panel and label option', async ({ page }) => {
   await stubServices(page);
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
@@ -97,11 +107,6 @@ test('supports keyboard use of the panel and basemap choice', async ({ page }) =
   await expect(skip).toBeInViewport();
   await page.keyboard.press('Enter');
   await expect(page.locator('#panel')).toBeFocused();
-
-  await page.getByRole('radio', { name: /^Muted/ }).focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-dark');
-  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
 
   await page.getByRole('checkbox', { name: /Walkshed labels/ }).focus();
   await page.keyboard.press('Space');
@@ -118,13 +123,13 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     // The options start collapsed on narrow screens so the map is visible without scrolling.
-    await expect(page.getByRole('radio', { name: /^Muted/ })).toBeHidden();
+    await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeHidden();
     const box = await mapArea(page).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThan(300);
     // The map follows the header, place search and Locations controls.
     expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(500);
     await page.getByText('Map options', { exact: true }).click();
-    await expect(page.getByRole('radio', { name: /^Muted/ })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);

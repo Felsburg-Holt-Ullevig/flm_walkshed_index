@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 test.skip(!process.env.FLM_LIVE_SERVICES, 'Set FLM_LIVE_SERVICES=1 to contact live services.');
 
 for (const [basemap, param] of [
+  ['oit-vector-walking', 'walking'],
   ['oit-vector-muted', 'muted'],
   ['oit-vector', 'standard'],
   ['oit-raster', 'images'],

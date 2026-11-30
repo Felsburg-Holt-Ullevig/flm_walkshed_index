@@ -25,14 +25,14 @@ The OIT vector basemap adopted in [decision 0014](0014-map-renderer-and-provisio
 
 **Styles**
 Every style is a rewrite of the published style as it loads, keyed to tile data layers (`source-layer`) rather than layer IDs:
-- muted (default);
+- muted;
 - dark;
 - high contrast;
 - minimal;
-- walking focus, limited to trails, parks and water because the tiles have no pedestrian infrastructure;
+- walking focus (default), limited to trails, parks and water because the tiles have no pedestrian infrastructure. Background `#F0F0F0`, every park filled `#C3ECB2` and every water fill and line `#AADAFF`. Pattern fills such as wetland and ice keep their sprite images, and dams, weirs, locks and spillways stay pale grey; the city-limit fill is made transparent so city land and parks show those exact colours. Trails are solid green and wide at overview zooms, narrowing and lightening between zoom 15 and 17. Rail is a pale grey with faded ties. The rail tile layer has no attributes, so light rail, commuter rail and freight cannot be told apart and all rail is treated alike;
 - tinted.
 
-The published style, the dynamic map service and a plain background remain available. `?basemap=` selects a style, and the panel records the choice in the address.
+The published style, the dynamic map service and a plain background remain available. `?basemap=` selects a style. The application offers no style switcher; a style is chosen only by editing the address, and an unrecognised name opens the default.
 
 **Labels**
 A walkshed label preset (default; `?labels=original` disables it):
@@ -40,6 +40,7 @@ A walkshed label preset (default; `?labels=original` disables it):
 - bold and larger major road names;
 - wider label spacing and padding;
 - placeholder names ("Private Rd") hidden;
+- no halo on road names, which are drawn beside their road; a thin halo (1.5 px) remains on trail names, which sit on the trail line, and on park, water and place names;
 - regional names hidden above zoom 12;
 - collision priority, from highest: shields, major roads, place names, trails and parks, neighbourhoods, local roads, water and regional names.
 
