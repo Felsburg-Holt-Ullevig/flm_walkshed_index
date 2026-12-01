@@ -166,9 +166,9 @@ describe('styleVariant', () => {
         ['linear'],
         ['zoom'],
         15,
-        'rgb(27, 127, 59)',
+        'rgb(95, 175, 112)',
         17,
-        'rgb(95, 165, 118)',
+        'rgb(143, 199, 155)',
       ],
       'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.8, 17, 1.2],
     });
