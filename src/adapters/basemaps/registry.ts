@@ -98,7 +98,7 @@ export const BASEMAPS: readonly BasemapDefinition[] = [
   },
 ];
 
-export const DEFAULT_BASEMAP_ID: BasemapId = 'oit-vector-muted';
+export const DEFAULT_BASEMAP_ID: BasemapId = 'oit-vector-walking';
 
 export const DEFAULT_LABEL_PRESET: LabelPreset = 'walkshed';
 

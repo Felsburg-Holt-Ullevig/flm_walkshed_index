@@ -10,10 +10,8 @@ import {
 } from 'react';
 import type { BasemapId } from '../../adapters/basemaps/basemap';
 import {
-  BASEMAPS,
   basemapById,
   basemapFromAddress,
-  basemapParam,
   labelsFromAddress,
   localGlyphsUrl,
   placeLabelsUrl,
@@ -86,15 +84,11 @@ interface Notice {
 
 export function AppShell() {
   const [startOpen] = useState(() => !isNarrow());
-  // Starts from the address (e.g. ?basemap=dark) so a chosen look can be shared as a link.
-  const [basemapId, setBasemapId] = useState(() => basemapFromAddress(window.location.search));
+  // The basemap style comes from the address (e.g. ?basemap=dark) and otherwise the default. The
+  // page offers no control to change it.
+  const [basemapId] = useState(() => basemapFromAddress(window.location.search));
   const [labels, setLabels] = useState(() => labelsFromAddress(window.location.search));
   const [notice, setNotice] = useState<Notice | null>(null);
-  const chooseBasemap = useCallback((id: BasemapId) => {
-    setBasemapId(id);
-    setNotice(null);
-    setAddressParam('basemap', basemapParam(id));
-  }, []);
   const chooseLabels = useCallback((walkshed: boolean) => {
     setLabels(walkshed ? 'walkshed' : 'original');
     setAddressParam('labels', walkshed ? null : 'original');
@@ -233,15 +227,15 @@ export function AppShell() {
       </a>
       <header className="app-header">
         <h1>First/Last Mile Walkshed Index</h1>
+        <PlaceSearch
+          places={searchable}
+          error={placesError}
+          onFocus={loadPlaces}
+          onChoose={choosePlace}
+        />
       </header>
       <main className="app-body">
         <aside id="panel" className="panel" aria-label="Locations and map options" tabIndex={-1}>
-          <PlaceSearch
-            places={searchable}
-            error={placesError}
-            onFocus={loadPlaces}
-            onChoose={choosePlace}
-          />
           <LocationsPanel
             locations={locations}
             selectedId={selectedId}
@@ -249,10 +243,6 @@ export function AppShell() {
             undoChange={undoChange(history)}
             redoChange={redoChange(history)}
             onToggleAddMode={toggleAddMode}
-            onAddAtCenter={() => {
-              const center = controller.current?.center();
-              if (center) add(center.lng, center.lat);
-            }}
             onSelect={setSelectedId}
             onZoomTo={(location: Location) => controller.current?.flyTo(location.lng, location.lat)}
             onEdit={(id, name, lng, lat) => dispatch({ type: 'edit', id, name, lng, lat })}
@@ -277,21 +267,6 @@ export function AppShell() {
           {/* Narrow screens stack the panel above the map, so the options start collapsed there. */}
           <details className="panel-options" open={startOpen}>
             <summary>Map options</summary>
-            <fieldset className="basemap-choice">
-              <legend>Basemap style</legend>
-              {BASEMAPS.map((basemap) => (
-                <label key={basemap.id} className="radio">
-                  <input
-                    type="radio"
-                    name="basemap"
-                    value={basemap.id}
-                    checked={basemap.id === basemapId}
-                    onChange={() => chooseBasemap(basemap.id)}
-                  />
-                  <span>{basemap.label}</span>
-                </label>
-              ))}
-            </fieldset>
             <div className="panel-content">
               <label className="check">
                 <input
