@@ -43,13 +43,31 @@ A nonempty graph is `incomplete_unknown_policy` and analytical promotion is `blo
 
 All layers store EPSG:4326 coordinates. `routing_nodes` stores node ID and lon/lat as Points. `routing_arcs` stores directed edge/candidate/source IDs, endpoints, direction, sequence, length in feet and base seconds as LineStrings oriented in travel direction. `candidate_audit` includes every source candidate, source-ordered geometry, eligibility, direction, sequence, length, and compact JSON text reason/warning arrays. Zero-length audit lines remain evidence and are never routing arcs. Use `relations-audit.jsonl` and the pinned canonical source files to inspect full tags and relation membership.
 
-The adapter writes in batches of 10,000 and independently reopens all records. It compares counts, CRS, every stored field, string IDs, and every coordinate against JSONL. Empty layers are explicit. The structural validator independently reopens JSONL and verifies unique nodes/candidates, endpoint resolution, node/arc geometry, geodesic length, cost, allowed directions, exact arc membership/order and absence of unused graph nodes. Candidate replay against source policy is a separate construction check.
+The adapter writes in batches of 10,000 and independently reopens all records. Indexed feature-ID ranges are read in ascending order and checked for gaps. It compares counts, CRS, every stored field, string IDs, and every coordinate against JSONL. Empty layers are explicit. The structural validator independently reopens JSONL and verifies unique nodes/candidates, endpoint resolution, node/arc geometry, geodesic length, cost, allowed directions, exact arc membership/order and absence of unused graph nodes. Candidate replay against source policy is a separate construction check.
 
 ## Execution and failure behavior
 
 `graph` runs its worker under the existing process-tree supervisor with a 1,200-second deadline and 4-GiB sampled RSS limit. RSS is sampled once per second, not an exact peak. Build, JSONL validation, GeoPackage writing and reopening run inside that worker. Parent promotion and final report I/O are outside the measurement. The Python `build_graph` function is a staged implementation API for tests; it does not independently supervise or promote.
 
 Each invocation writes to a unique ignored staging directory. The parent requires successful worker completion and resource checks before promoting a validated candidate directory. It verifies promoted file hashes and writes `run-report.json` last. A directory without that report is incomplete and must not be consumed. A failed worker leaves its logs and a failure report in staging. Existing runs and raw inputs are never overwritten. No automatic retry of analytical failures occurs. The existing bounded Windows sharing-lock retry is used only for directory promotion.
+
+### Timing and restart
+
+Set `--timeout-seconds` or `--rss-limit-gib` to override the worker defaults
+for a run. Completed phase timings appear in the worker log and in
+`phase_seconds` in the successful report. The worker reports input preflight,
+assembly, structural validation, checkpoint I/O, each GIS layer write and
+read-back, and final hashes separately.
+
+After source replay, structural reconciliation, and input re-verification, the
+worker atomically saves `candidate/graph-jsonl-checkpoint.json`. For a GIS-stage
+timeout, repeat the original graph command with the same inputs, configuration,
+and implementation and add `--resume-from <absolute-path-to-checkpoint>`.
+Use only markers produced by a trusted local run. The worker checks the marker's
+source, policy, and code identities and copies and verifies all four JSONL
+files by size and SHA-256 in fresh staging. It builds and fully reopens a new
+GeoPackage before promotion. Existing staging files remain untouched. A
+timeout before the marker was written requires normal graph assembly.
 
 Task 3.4 reviews comparison scenarios, component structure, named source differences and Gate 3. Task 4 defines and verifies station traversal. Task 5 defines cross-language schemas and a browser loader.
 

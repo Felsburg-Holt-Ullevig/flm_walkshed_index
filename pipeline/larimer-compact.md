@@ -101,3 +101,19 @@ pieces and full way-tag JSON.
 The hosted ArcGIS round trip was set aside. Walkshed polygons have yet to be
 recomputed against this export. Statewide methodology and data publication
 are separate decisions.
+
+Both the inclusive and compact exports reopen every feature with indexed feature-ID ranges. Verification compares the saved geometry and attributes to the expected records, including missing OSM tag values.
+
+## Compaction memory profile
+
+Input features are read in feature-ID order in bounded batches. The compactor
+keeps a single network and uses the same supplied coverage boundary throughout.
+Node and deletion features are streamed at write time. Edges from one source
+way share its original tag values until output rows are written. The build report's
+`phase_profile` records each phase's elapsed seconds and RSS at its end, plus
+the process's cumulative peak working set when the operating system reports it
+(currently on Windows). These values also appear in the run log.
+
+The global edge, chain and spatial indexes still reside in memory. Measure a
+bounded input and compare its output against the same-input baseline before
+using the implementation for significantly larger runs.

@@ -259,6 +259,29 @@ def test_failed_worker_never_promotes(tmp_path, monkeypatch):
     assert Path(report["staging_directory"], "run-report.json").exists()
 
 
+def test_custom_graph_resource_limits_are_forwarded(tmp_path, monkeypatch):
+    import flm_pipeline.cli as cli
+    captured = {}
+
+    def failed_worker(command, cwd, log_path, timeout_seconds, rss_limit):
+        captured["limits"] = (timeout_seconds, rss_limit)
+        return {"exit_code": 1, "failure_reason": "test stop", "child_cleanup_complete": True}
+
+    monkeypatch.setattr(cli, "_supervise", failed_worker)
+    output = tmp_path / "output"
+    code, _ = run_graph(
+        tmp_path,
+        tmp_path,
+        POLICY,
+        output,
+        timeout_seconds=9000,
+        rss_limit_bytes=12 * 1024**3,
+    )
+    assert code == 1
+    assert captured["limits"] == (9000, 12 * 1024**3)
+    assert not output.exists()
+
+
 def test_raw_destination_rejected(tmp_path):
     with pytest.raises(GraphError, match="outside data/raw"):
         run_graph(tmp_path, tmp_path, POLICY, ROOT / "data/raw/graph")
@@ -284,3 +307,55 @@ def test_kerb_preserves_shared_junction_and_incident_segments(tmp_path):
     assert all(a["from_node_id"] != "4" for a in arcs if a["way_id"] == "10")
     candidates = read_rows(stage / "segments.jsonl")
     assert all("B_KERB_PASS" in s["reason_codes"] for s in candidates if "2" in {s["from_node_id"], s["to_node_id"]})
+
+
+def test_resume_after_gis_failure_checks_checkpoint(tmp_path, monkeypatch):
+    from flm_pipeline import graph
+
+    extraction, classification = source_fixture(tmp_path)
+    first = tmp_path / "interrupted"
+    inspect = graph._inspect_gpkg
+
+    def interrupted(*args, **kwargs):
+        raise GraphError("simulated GIS interruption")
+
+    monkeypatch.setattr(graph, "_inspect_gpkg", interrupted)
+    with pytest.raises(GraphError, match="simulated GIS interruption"):
+        build_graph(extraction, classification, POLICY, first)
+    marker = first / graph.CHECKPOINT
+    assert marker.is_file()
+    monkeypatch.setattr(graph, "_inspect_gpkg", inspect)
+    destination = tmp_path / "resumed"
+    report = build_graph(extraction, classification, POLICY, destination, resume_from=marker)
+    assert report["resumed_from_checkpoint"] == str(marker)
+    assert "assembly" not in report["phase_seconds"]
+    assert {"checkpoint_restore", "routing_arcs_write", "routing_arcs_readback"} <= report["phase_seconds"].keys()
+    assert all(report["checks"].values())
+    assert (destination / "segments.jsonl").read_bytes() == (first / "segments.jsonl").read_bytes()
+    with pytest.raises(GraphError, match="policy/config mismatch|provenance mismatch"):
+        build_graph(extraction, classification, INCLUSIVE_POLICY, tmp_path / "wrong-policy", resume_from=marker)
+    with (first / "segments.jsonl").open("ab") as stream:
+        stream.write(b"corruption")
+    with pytest.raises(GraphError, match="checkpoint file mismatch"):
+        build_graph(extraction, classification, POLICY, tmp_path / "corrupt", resume_from=marker)
+
+
+def test_indexed_readback_rejects_fid_gap(tmp_path):
+    from contextlib import closing
+    import sqlite3
+    from flm_pipeline.gpkg_readback import read_fid_batch
+
+    extraction, classification = source_fixture(tmp_path)
+    stage = tmp_path / "indexed"
+    build_graph(extraction, classification, POLICY, stage)
+    path = stage / "routing.gpkg"
+    with closing(sqlite3.connect(path)) as connection, connection:
+        # An ordinary table isolates the ID check from GPKG spatial triggers.
+        connection.execute("CREATE TABLE ids (fid INTEGER PRIMARY KEY, value TEXT)")
+        connection.executemany("INSERT INTO ids VALUES (?, ?)", [(1, None), (3, "")])
+    frame = read_fid_batch(path, "ids", 2, 1)
+    assert list(frame.index) == [3]
+    assert frame.iloc[0]["value"] == ""
+    assert read_fid_batch(path, "ids", 0, 1).iloc[0]["value"] is None
+    with pytest.raises(ValueError, match="Missing or unexpected feature IDs"):
+        read_fid_batch(path, "ids", 0, 2)

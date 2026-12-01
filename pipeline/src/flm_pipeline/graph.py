@@ -8,6 +8,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import time
 import uuid
@@ -23,6 +24,8 @@ from .pedestrian_config import load_pedestrian_settings
 from .pedestrian_policy import evaluate_node, evaluate_way
 
 
+CHECKPOINT = "graph-jsonl-checkpoint.json"
+GRAPH_JSONL = ("nodes.jsonl", "segments.jsonl", "arcs.jsonl", "relations-audit.jsonl")
 GRAPH_VERSION = "experimental-routing-graph-1"
 ROOT = Path(__file__).resolve().parents[3]
 GEOD = Geod(ellps="WGS84")
@@ -96,8 +99,10 @@ def _expected_arcs(segment):
     return rows
 
 
-def _inspect_gpkg(directory, write):
+def _inspect_gpkg(directory, write, record_phase=None):
     """Bounded batches, then independently reopen every GIS record and geometry."""
+    from .gpkg_readback import read_fid_batch
+
     import geopandas as gpd
     import pandas as pd
     import pyogrio
@@ -128,6 +133,7 @@ def _inspect_gpkg(directory, write):
                 return Point(row["lon"], row["lat"])
             return LineString(row["coordinates"])
 
+        started = time.monotonic()
         if write:
             first = True
             for batch in batches():
@@ -137,11 +143,17 @@ def _inspect_gpkg(directory, write):
             if first:
                 frame = gpd.GeoDataFrame({**{key: pd.Series(dtype="str") for key in text_fields}, **{key: pd.Series(dtype="float64") for key in numeric_fields}}, geometry=gpd.GeoSeries([], crs="EPSG:4326"))
                 pyogrio.write_dataframe(frame, path, layer=layer, driver="GPKG", geometry_type="Point" if layer == "routing_nodes" else "LineString")
-        info = pyogrio.read_info(path, layer=layer)
+        if write and record_phase:
+            record_phase(f"{layer}_write", started)
+        started = time.monotonic()
+        info = pyogrio.read_info(path, layer=layer, force_feature_count=True)
         _require(info["crs"] == "EPSG:4326", f"GIS CRS mismatch: {layer}")
         offset = 0
         for batch in batches():
-            frame = pyogrio.read_dataframe(path, layer=layer, skip_features=offset, max_features=len(batch))
+            try:
+                frame = read_fid_batch(path, layer, offset, len(batch))
+            except ValueError as error:
+                raise GraphError(str(error)) from error
             _require(len(frame) == len(batch), f"GIS row count mismatch: {layer}")
             for actual, expected in zip(frame.to_dict("records"), batch, strict=True):
                 for key, value in fields(expected).items():
@@ -149,6 +161,8 @@ def _inspect_gpkg(directory, write):
                 _require(list(actual["geometry"].coords) == list(geometry(expected).coords), f"GIS geometry mismatch: {layer}")
             offset += len(batch)
         _require(info["features"] == offset, f"GIS total count mismatch: {layer}")
+        if record_phase:
+            record_phase(f"{layer}_readback", started)
 
 
 def validate_graph(directory, speed_mph):
@@ -206,13 +220,20 @@ def validate_graph(directory, speed_mph):
         connection.close()
 
 
-def build_graph(extraction_path, classification_path, policy_config_path, stage, progress=None):
+def build_graph(extraction_path, classification_path, policy_config_path, stage, progress=None, resume_from=None):
     """Build and verify a staged product. Only the supervised parent may promote it."""
     extraction = Path(extraction_path).resolve()
     classification = Path(classification_path).resolve()
     stage = Path(stage)
     stage.mkdir(parents=True, exist_ok=False)
     started = time.monotonic()
+    timings = {}
+
+    def record_phase(name, phase_start):
+        timings[name] = round(time.monotonic() - phase_start, 3)
+        if progress:
+            progress(f"{name}: {timings[name]:.3f} seconds")
+
     identity = code_identity()
     settings = load_pedestrian_settings(policy_config_path)
     authority = ROOT / settings.rule_authority
@@ -230,84 +251,143 @@ def build_graph(extraction_path, classification_path, policy_config_path, stage,
         path = classification / name
         _require(path.stat().st_size == item["bytes"] and _hash_file(path) == item["sha256"], f"Classification output hash mismatch: {name}")
         classification_hashes[name] = item["sha256"]
-    connection = sqlite3.connect(stage / "index.sqlite")
-    connection.execute("CREATE TABLE nodes(id TEXT PRIMARY KEY, lon REAL, lat REAL, tags TEXT, used INTEGER DEFAULT 0)")
-    connection.execute("CREATE TABLE geometry(a TEXT,b TEXT, PRIMARY KEY(a,b))")
-    duplicate_count = 0
-    status = Counter()
-    lengths = Counter()
-    arc_count = 0
-    try:
-        for _, row in _jsonl(extraction / "nodes.jsonl", "source node"):
-            _length([[row["lon"], row["lat"]], [row["lon"], row["lat"]]])
-            connection.execute("INSERT INTO nodes(id,lon,lat,tags) VALUES (?,?,?,?)", (row["osm_id"], row["lon"], row["lat"], json.dumps(row["tags"])))
-        connection.commit()
-        candidates = (row for _, row in _jsonl(classification / "candidates-classified.jsonl", "classification candidate"))
-        with (stage / "segments.jsonl").open("wb") as segments, (stage / "arcs.jsonl").open("wb") as arcs:
-            for way_number, (_, way) in enumerate(_jsonl(extraction / "ways.jsonl", "source way"), 1):
-                refs = way["node_refs"]
-                evaluation = evaluate_way(way["osm_id"], refs, way["tags"], policy_profile=settings.policy_profile)
-                nodes = {}
-                for ref in set(refs):
-                    record = connection.execute("SELECT lon,lat,tags FROM nodes WHERE id=?", (ref,)).fetchone()
-                    _require(record is not None, f"Missing source node {ref}")
-                    nodes[ref] = record
-                node_results = {ref: evaluate_node(ref, json.loads(row[2]), policy_profile=settings.policy_profile) for ref, row in nodes.items()}
-                for sequence in range(len(refs) - 1):
-                    expected = _candidate_record(way["osm_id"], sequence, refs, evaluation, node_results)
-                    candidate = next(candidates, None)
-                    _require(candidate == expected, "Classification candidate disagrees with source and accepted policy")
-                    coords = [list(nodes[ref][:2]) for ref in refs[sequence:sequence + 2]]
-                    length_ft = _length(coords)
-                    if length_ft == 0 or refs[sequence] == refs[sequence + 1]:
-                        candidate.update(eligibility="exclude", direction="none")
-                        if "G_ZERO_LENGTH" not in candidate["reason_codes"]:
-                            candidate["reason_codes"].append("G_ZERO_LENGTH")
-                    # Geometry coincidence is evidence only; IDs never merge.
-                    geometry_key = sorted(_json_bytes(xy).decode() for xy in coords)
-                    inserted = connection.execute("INSERT OR IGNORE INTO geometry VALUES (?,?)", geometry_key).rowcount
-                    if not inserted:
-                        duplicate_count += 1
-                        candidate["warnings"].append("W_DUPLICATE_GEOMETRY")
-                    candidate.update(coordinates=coords, length_ft=length_ft, geometry_check="pass", routing_ready=candidate["eligibility"] == "include",
-                                     base_seconds=base_seconds(length_ft, settings.speed_mph) if candidate["eligibility"] == "include" else None)
-                    segments.write(_json_bytes(candidate) + b"\n")
-                    status[candidate["eligibility"]] += 1
-                    lengths[candidate["eligibility"]] += length_ft
-                    for arc in _expected_arcs(candidate):
-                        arcs.write(_json_bytes(arc) + b"\n")
-                        arc_count += 1
-                    if candidate["eligibility"] == "include":
-                        connection.executemany("UPDATE nodes SET used=1 WHERE id=?", [(ref,) for ref in refs[sequence:sequence + 2]])
-                if way_number % 10000 == 0:
-                    connection.commit()
-                    if progress:
-                        progress(f"Assembled {way_number:,} ways; {arc_count:,} directed arcs")
-            _require(next(candidates, None) is None, "Classification contains extra candidates")
-        connection.commit()
-        with (stage / "nodes.jsonl").open("wb") as stream:
-            for node_id, lon, lat in connection.execute("SELECT id,lon,lat FROM nodes WHERE used=1 ORDER BY length(id),id"):
-                stream.write(_json_bytes({"node_id": node_id, "lon": lon, "lat": lat}) + b"\n")
-    finally:
-        connection.close()
-    (stage / "index.sqlite").unlink()
-    relation_counts = Counter()
-    with (stage / "relations-audit.jsonl").open("wb") as stream:
-        for _, row in _jsonl(extraction / "relations.jsonl", "source relation"):
-            audit = relation_audit(row)
-            stream.write(_json_bytes(audit) + b"\n")
-            relation_counts["retained"] += 1
-            relation_counts["unsupported"] += audit["unsupported"]
-            relation_counts["unresolved_members"] += audit["unresolved_members"]
-    counts = validate_graph(stage, settings.speed_mph)
-    _require(counts["candidates"] == report["counts"]["ordered_pair_candidates"] and counts["directed_arcs"] == arc_count, "Graph/source count reconciliation failed")
+    provenance = {
+        "implementation_identity": identity,
+        "policy_config_sha256": settings.config_sha256,
+        "rule_authority_sha256": authority_hash,
+        "extraction": str(extraction),
+        "extraction_hashes": extraction_hashes,
+        "classification": str(classification),
+        "classification_hashes": classification_hashes,
+    }
+    record_phase("input_preflight", started)
+
+    def verify_inputs():
+        for directory, hashes in ((extraction, extraction_hashes), (classification, classification_hashes)):
+            for name, digest in hashes.items():
+                _require(_hash_file(directory / name) == digest, "Input changed during graph construction")
+        _require(code_identity() == identity and _hash_file(authority) == authority_hash
+                 and _hash_file(settings.config_path) == settings.config_sha256,
+                 "Implementation or policy changed during graph construction")
+
+    phase_start = time.monotonic()
+    if resume_from is None:
+        connection = sqlite3.connect(stage / "index.sqlite")
+        connection.execute("CREATE TABLE nodes(id TEXT PRIMARY KEY, lon REAL, lat REAL, tags TEXT, used INTEGER DEFAULT 0)")
+        connection.execute("CREATE TABLE geometry(a TEXT,b TEXT, PRIMARY KEY(a,b))")
+        duplicate_count = 0
+        status = Counter()
+        lengths = Counter()
+        arc_count = 0
+        try:
+            for _, row in _jsonl(extraction / "nodes.jsonl", "source node"):
+                _length([[row["lon"], row["lat"]], [row["lon"], row["lat"]]])
+                connection.execute("INSERT INTO nodes(id,lon,lat,tags) VALUES (?,?,?,?)", (row["osm_id"], row["lon"], row["lat"], json.dumps(row["tags"])))
+            connection.commit()
+            candidates = (row for _, row in _jsonl(classification / "candidates-classified.jsonl", "classification candidate"))
+            with (stage / "segments.jsonl").open("wb") as segments, (stage / "arcs.jsonl").open("wb") as arcs:
+                for way_number, (_, way) in enumerate(_jsonl(extraction / "ways.jsonl", "source way"), 1):
+                    refs = way["node_refs"]
+                    evaluation = evaluate_way(way["osm_id"], refs, way["tags"], policy_profile=settings.policy_profile)
+                    nodes = {}
+                    for ref in set(refs):
+                        record = connection.execute("SELECT lon,lat,tags FROM nodes WHERE id=?", (ref,)).fetchone()
+                        _require(record is not None, f"Missing source node {ref}")
+                        nodes[ref] = record
+                    node_results = {ref: evaluate_node(ref, json.loads(row[2]), policy_profile=settings.policy_profile) for ref, row in nodes.items()}
+                    for sequence in range(len(refs) - 1):
+                        expected = _candidate_record(way["osm_id"], sequence, refs, evaluation, node_results)
+                        candidate = next(candidates, None)
+                        _require(candidate == expected, "Classification candidate disagrees with source and accepted policy")
+                        coords = [list(nodes[ref][:2]) for ref in refs[sequence:sequence + 2]]
+                        length_ft = _length(coords)
+                        if length_ft == 0 or refs[sequence] == refs[sequence + 1]:
+                            candidate.update(eligibility="exclude", direction="none")
+                            if "G_ZERO_LENGTH" not in candidate["reason_codes"]:
+                                candidate["reason_codes"].append("G_ZERO_LENGTH")
+                        # Geometry coincidence is evidence only; IDs never merge.
+                        geometry_key = sorted(_json_bytes(xy).decode() for xy in coords)
+                        inserted = connection.execute("INSERT OR IGNORE INTO geometry VALUES (?,?)", geometry_key).rowcount
+                        if not inserted:
+                            duplicate_count += 1
+                            candidate["warnings"].append("W_DUPLICATE_GEOMETRY")
+                        candidate.update(coordinates=coords, length_ft=length_ft, geometry_check="pass", routing_ready=candidate["eligibility"] == "include",
+                                         base_seconds=base_seconds(length_ft, settings.speed_mph) if candidate["eligibility"] == "include" else None)
+                        segments.write(_json_bytes(candidate) + b"\n")
+                        status[candidate["eligibility"]] += 1
+                        lengths[candidate["eligibility"]] += length_ft
+                        for arc in _expected_arcs(candidate):
+                            arcs.write(_json_bytes(arc) + b"\n")
+                            arc_count += 1
+                        if candidate["eligibility"] == "include":
+                            connection.executemany("UPDATE nodes SET used=1 WHERE id=?", [(ref,) for ref in refs[sequence:sequence + 2]])
+                    if way_number % 10000 == 0:
+                        connection.commit()
+                        if progress:
+                            progress(f"Assembled {way_number:,} ways; {arc_count:,} directed arcs")
+                _require(next(candidates, None) is None, "Classification contains extra candidates")
+            connection.commit()
+            with (stage / "nodes.jsonl").open("wb") as stream:
+                for node_id, lon, lat in connection.execute("SELECT id,lon,lat FROM nodes WHERE used=1 ORDER BY length(id),id"):
+                    stream.write(_json_bytes({"node_id": node_id, "lon": lon, "lat": lat}) + b"\n")
+        finally:
+            connection.close()
+        (stage / "index.sqlite").unlink()
+        relation_counts = Counter()
+        with (stage / "relations-audit.jsonl").open("wb") as stream:
+            for _, row in _jsonl(extraction / "relations.jsonl", "source relation"):
+                audit = relation_audit(row)
+                stream.write(_json_bytes(audit) + b"\n")
+                relation_counts["retained"] += 1
+                relation_counts["unsupported"] += audit["unsupported"]
+                relation_counts["unresolved_members"] += audit["unresolved_members"]
+        record_phase("assembly", phase_start)
+        phase_start = time.monotonic()
+        counts = validate_graph(stage, settings.speed_mph)
+        _require(counts["candidates"] == report["counts"]["ordered_pair_candidates"] and counts["directed_arcs"] == arc_count, "Graph/source count reconciliation failed")
+        record_phase("structural_validation", phase_start)
+        phase_start = time.monotonic()
+        verify_inputs()
+        files = {name: {"bytes": (stage / name).stat().st_size, "sha256": _hash_file(stage / name)}
+                 for name in GRAPH_JSONL}
+        checkpoint = {"version": 1, "provenance": provenance, "files": files,
+                      "counts": counts, "duplicate_count": duplicate_count,
+                      "lengths": dict(lengths), "relation_counts": dict(relation_counts)}
+    else:
+        marker = Path(resume_from).resolve()
+        checkpoint = _load_object(marker, "graph JSONL checkpoint")
+        _require(checkpoint.get("version") == 1 and checkpoint.get("provenance") == provenance,
+                 "Graph checkpoint provenance mismatch")
+        _require(set(checkpoint["files"]) == set(GRAPH_JSONL), "Incomplete graph checkpoint")
+        for name in GRAPH_JSONL:
+            source = marker.parent / name
+            destination = stage / name
+            shutil.copyfile(source, destination)
+            item = checkpoint["files"][name]
+            _require(destination.stat().st_size == item["bytes"] and _hash_file(destination) == item["sha256"],
+                     f"Graph checkpoint file mismatch: {name}")
+        counts = checkpoint["counts"]
+        status = Counter(counts["candidates_by_eligibility"])
+        arc_count = counts["directed_arcs"]
+        duplicate_count = checkpoint["duplicate_count"]
+        lengths = checkpoint["lengths"]
+        relation_counts = Counter(checkpoint["relation_counts"])
+    temporary = stage / (CHECKPOINT + ".tmp")
+    _write_json(temporary, checkpoint)
+    os.replace(temporary, stage / CHECKPOINT)
+    record_phase("checkpoint_restore" if resume_from is not None else "checkpoint_write", phase_start)
     if progress:
-        progress("Writing and reopening routing GeoPackage")
-    _inspect_gpkg(stage, write=True)
-    for directory, hashes in ((extraction, extraction_hashes), (classification, classification_hashes)):
-        for name, digest in hashes.items():
-            _require(_hash_file(directory / name) == digest, "Input changed during graph construction")
-    _require(code_identity() == identity and _hash_file(authority) == authority_hash and _hash_file(settings.config_path) == settings.config_sha256, "Implementation or policy changed during graph construction")
+        progress(f"Writing and reopening routing GeoPackage from checkpoint {stage / CHECKPOINT}")
+    _inspect_gpkg(stage, write=True, record_phase=record_phase)
+    phase_start = time.monotonic()
+    verify_inputs()
+    record_phase("final_input_hashes", phase_start)
+    phase_start = time.monotonic()
+    output_files = dict(checkpoint["files"])
+    for name in (CHECKPOINT, "routing.gpkg"):
+        path = stage / name
+        output_files[name] = {"bytes": path.stat().st_size, "sha256": _hash_file(path)}
+    record_phase("output_hashes", phase_start)
     incomplete = status["unknown"] > 0 or relation_counts["unsupported"] > 0
     graph_status = "incomplete_unknown_policy" if incomplete else "experimental_graph_complete"
     if not arc_count:
@@ -328,7 +408,9 @@ def build_graph(extraction_path, classification_path, policy_config_path, stage,
         "implementation_identity": identity,
         "checks": {"source_classification_replayed": True, "input_hashes_verified_before_after": True,
                    "structural_validation": True, "gpkg_all_records_reopened": True, "counts_reconciled": True},
-        "output_files": {p.name: {"bytes": p.stat().st_size, "sha256": _hash_file(p)} for p in sorted(stage.iterdir()) if p.is_file()},
+        "output_files": output_files,
+        "phase_seconds": timings,
+        "resumed_from_checkpoint": str(Path(resume_from).resolve()) if resume_from is not None else None,
         "duration_seconds": round(time.monotonic() - started, 3),
         "limitations": ["Experimental distance-derived base times; no crossing, slope, stair or turn delays.",
                         "Unknown segments omitted; unsupported walking restrictions block analytical promotion.",
@@ -338,11 +420,13 @@ def build_graph(extraction_path, classification_path, policy_config_path, stage,
     }
 
 
-def run_graph(extraction, classification, policy_config, output_root=None):
-    """Supervise graph worker under the accepted 20-minute/4-GiB limits."""
+def run_graph(extraction, classification, policy_config, output_root=None, timeout_seconds=1200, rss_limit_bytes=4 * 1024**3, resume_from=None):
+    """Supervise graph worker under explicit per-run time and RSS limits."""
     import sys
     from .cli import _supervise, _promote_directory
 
+    _require(isinstance(timeout_seconds, int) and timeout_seconds > 0, "Graph timeout must be a positive integer")
+    _require(isinstance(rss_limit_bytes, int) and rss_limit_bytes > 0, "Graph RSS limit must be a positive integer")
     output = Path(output_root).resolve() if output_root else ROOT / "data/generated/prototype/routing-graph"
     _require(output.is_relative_to(ROOT) and not output.is_relative_to(ROOT / "data/raw"), "Graph output must stay in repository outside data/raw")
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
@@ -352,7 +436,9 @@ def run_graph(extraction, classification, policy_config, output_root=None):
     result = stage / "worker-result.json"
     command = [sys.executable, "-m", "flm_pipeline", "_graph-worker", "--extraction", str(Path(extraction).resolve()),
                "--classification", str(Path(classification).resolve()), "--policy-config", str(Path(policy_config).resolve()), "--stage", str(candidate), "--result", str(result)]
-    supervised = _supervise(command, ROOT, stage / "worker.log", 1200, 4 * 1024**3)
+    if resume_from is not None:
+        command.extend(["--resume-from", str(Path(resume_from).resolve())])
+    supervised = _supervise(command, ROOT, stage / "worker.log", timeout_seconds, rss_limit_bytes)
     if supervised["exit_code"] != 0 or supervised.get("failure_reason") or not supervised.get("child_cleanup_complete", False) or not result.exists():
         failure = {"status": "fail", "supervision": supervised, "staging_directory": str(stage)}
         _write_json(stage / "run-report.json", failure)
