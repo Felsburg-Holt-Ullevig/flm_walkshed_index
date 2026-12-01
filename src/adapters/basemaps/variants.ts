@@ -41,7 +41,7 @@ const OTHER_PUBLIC_LANDS =
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
 const LAND_GREY = '#F0F0F0';
-const TRAIL_GREEN = { r: 27, g: 127, b: 59, a: 1 };
+const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
 const RAIL_LIGHTEN = 0.7;
 /** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
 const RAIL_TIE_OPACITY = 0.3;
