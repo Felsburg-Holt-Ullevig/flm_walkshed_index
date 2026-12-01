@@ -10,9 +10,11 @@ from collections import Counter, defaultdict, deque
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import time
 from typing import Any, Collection, Iterable
 
 import geopandas as gpd
+import psutil
 from pyogrio import read_dataframe, read_info
 from shapely.geometry import LineString, Point, box, mapping
 from shapely.ops import transform
@@ -20,7 +22,7 @@ from shapely.strtree import STRtree
 from pyproj import Transformer
 
 from .classification import _hash_file
-from .larimer_export import CRS, _verify_layer, _write_layer
+from .larimer_export import BATCH_SIZE, CRS, _verify_layer, _write_layer
 
 COMPACT_FILENAME = "larimer_pedestrian_network_compact.gpkg"
 REMOVED_FILENAME = "removed-fragments.jsonl"
@@ -36,15 +38,17 @@ AUDIT_WAY_TAGS = (
     "bridge", "tunnel", "layer", "designation", "tracktype", "trail_visibility", "maxspeed",
     "barrier", "kerb", "ramp", "segregated", "covered",
 )
+_TAG_COLUMNS = {key.replace(":", "_"): key for key in AUDIT_WAY_TAGS}
 _TO_METERS = Transformer.from_crs(CRS, "EPSG:26913", always_xy=True).transform
 _TO_WGS84 = Transformer.from_crs("EPSG:26913", CRS, always_xy=True).transform
 
 
-@dataclass
+@dataclass(slots=True)
 class _Edge:
     row: dict[str, Any]
     geom: LineString
     original_geom: LineString
+    osm_tags: tuple[str | None, ...] = ()
 
     @property
     def edge_id(self) -> str:
@@ -63,22 +67,39 @@ def _direction_reversed(value: Any) -> Any:
     return value
 
 
-def _edge_key(row: dict[str, Any]) -> tuple[Any, ...]:
+def _edge_key(edge: _Edge) -> tuple[Any, ...]:
+    row = edge.row
     ignored = {"segment_id", "way_id", "from_node_id", "to_node_id", "length_ft", "geometry"}
-    return tuple((key, row.get(key)) for key in sorted(row) if key not in ignored)
+    attributes = tuple(
+        (key, row[key]) for key in sorted(row)
+        if key not in ignored and not (edge.osm_tags and key in _TAG_COLUMNS)
+    )
+    return attributes, edge.osm_tags
+
+
+def _layer_rows(path: Path, layer: str):
+    # Keyset pagination allows gaps while retaining the source feature order.
+    fid = 0
+    while True:
+        sql = f'SELECT * FROM "{layer}" WHERE fid > {fid} ORDER BY fid LIMIT {BATCH_SIZE}'
+        frame = read_dataframe(path, sql=sql, sql_dialect="SQLITE", fid_as_index=True)
+        if frame.empty:
+            return
+        yield from frame.itertuples(index=False)
+        fid = int(frame.index[-1])
+        del frame
 
 
 def _edge_rows(path: Path) -> tuple[list[_Edge], dict[str, Point]]:
     info = read_info(path, layer="pedestrian_edges", force_feature_count=True)
     if info["crs"] != CRS or info["geometry_type"] != "LineString":
         raise ValueError("pedestrian_edges must be EPSG:4326 LineStrings")
-    frame = read_dataframe(path, layer="pedestrian_edges")
-    nodes_frame = read_dataframe(path, layer="pedestrian_nodes")
-    if nodes_frame.crs is None or str(nodes_frame.crs).upper() != CRS:
+    nodes_info = read_info(path, layer="pedestrian_nodes")
+    if nodes_info["crs"] != CRS:
         raise ValueError("pedestrian_nodes must be EPSG:4326")
-    nodes = {str(row.node_id): row.geometry for row in nodes_frame.itertuples(index=False)}
+    nodes = {str(row.node_id): row.geometry for row in _layer_rows(path, "pedestrian_nodes")}
     edges: list[_Edge] = []
-    for row in frame.itertuples(index=False):
+    for row in _layer_rows(path, "pedestrian_edges"):
         data = {key: (None if value is None or (isinstance(value, float) and value != value) else value) for key, value in row._asdict().items() if key != "geometry"}
         data["segment_id"] = str(data["segment_id"])
         data["from_node_id"] = str(data["from_node_id"])
@@ -310,7 +331,7 @@ def _build_chains(edges: list[_Edge], removed: set[int]) -> list[list[tuple[int,
 
     def can_continue(node: str, incoming: _Edge) -> bool:
         candidates = [i for i in adjacency.get(node, []) if i not in removed and edges[i].edge_id != incoming.edge_id]
-        return len(candidates) == 1 and _edge_key(edges[candidates[0]].row) == _edge_key(incoming.row)
+        return len(candidates) == 1 and _edge_key(edges[candidates[0]]) == _edge_key(incoming)
 
     used: set[int] = set()
     chains: list[list[tuple[int, bool]]] = []
@@ -342,7 +363,7 @@ def _build_chains(edges: list[_Edge], removed: set[int]) -> list[list[tuple[int,
             if len(adjacency.get(next_node, [])) != 2:
                 break
             candidates = [i for i in adjacency.get(next_node, []) if i not in used and i not in removed]
-            if len(candidates) != 1 or _edge_key(edges[candidates[0]].row) != _edge_key(current.row):
+            if len(candidates) != 1 or _edge_key(edges[candidates[0]]) != _edge_key(current):
                 break
             current_index, current_node = candidates[0], next_node
         chains.append(chain)
@@ -372,8 +393,27 @@ def compact_network(
         osm_extraction is None or osm_classification is None or boundary_bbox is None
     ):
         raise ValueError("Vehicle-access pruning requires the OSM extraction, classification, and boundary")
+    process = psutil.Process()
+    phase_started = time.monotonic()
+    phases = {}
+
+    def record_phase(name):
+        nonlocal phase_started
+        now = time.monotonic()
+        memory = process.memory_info()
+        phases[name] = {
+            "seconds": round(now - phase_started, 3),
+            "rss_bytes_at_end": memory.rss,
+            "process_peak_rss_bytes_to_date": getattr(memory, "peak_wset", None),
+        }
+        print(f"{name}: {phases[name]}", flush=True)
+        phase_started = now
+
     source_hash = _hash_file(source)
+    record_phase("source_hash")
     edges, nodes = _edge_rows(source)
+    input_edges, input_nodes = len(edges), len(nodes)
+    record_phase("load_inputs")
     boundary = _boundary_from_bbox(boundary_bbox)
     actions: dict[int, str] = {}
     protected_nodes: set[str] = set()
@@ -381,7 +421,6 @@ def compact_network(
     if osm_extraction is not None and osm_classification is not None:
         core = transform(_TO_WGS84, boundary.buffer(-BOUNDARY_MARGIN_FEET * 0.3048))
         actions, protected_nodes, protected_ways = _vehicle_access_pruning(edges, core, osm_extraction, osm_classification)
-    ledger: list[dict[str, Any]] = []
     pruned_components = 0
     for component in _component_members(edges):
         if not _component_is_prunable(edges, component, boundary):
@@ -397,28 +436,28 @@ def compact_network(
             pruned_components += 1
             actions.update(dict.fromkeys(remaining, "pruned_service_component"))
 
+    del protected_nodes, protected_ways
+    record_phase("pruning")
     removed = set(actions)
-    retained_tag_columns = {key.replace(":", "_"): key for key in AUDIT_WAY_TAGS} if retain_osm_tags else {}
+    retained_tag_columns = _TAG_COLUMNS if retain_osm_tags else {}
     if retained_tag_columns and osm_extraction is not None:
-        way_tags = {way["osm_id"]: way["tags"] for way in _rows(osm_extraction / "ways.jsonl")}
+        way_tags = {
+            way["osm_id"]: tuple(way["tags"].get(key) for key in retained_tag_columns.values())
+            for way in _rows(osm_extraction / "ways.jsonl")
+        }
         for index, edge in enumerate(edges):
             if index not in removed:
-                tags = way_tags[edge.row["way_id"]]
-                edge.row.update({column: tags.get(key) for column, key in retained_tag_columns.items()})
+                edge.osm_tags = way_tags[edge.row["way_id"]]
+        del way_tags
+    record_phase("tag_attachment")
     count_by_action = Counter(actions.values())
     length_by_action: dict[str, float] = defaultdict(float)
-    for index, action in sorted(actions.items()):
-        edge = edges[index]
-        length = edge.row["length_ft"]
-        length_by_action[action] += length
-        ledger.append({
-            "segment_id": edge.edge_id,
-            "way_id": str(edge.row["way_id"]),
-            "action": action,
-            "geometry": mapping(edge.original_geom),
-            "length_ft": length,
-        })
+    for index in sorted(actions):
+        length_by_action[actions[index]] += edges[index].row["length_ft"]
 
+    # Store the output ID once per merged source fragment. Build audit records
+    # only as they are written, while the original geometries are still present.
+    merged_into: list[str | None] = [None] * input_edges
     tree = STRtree([edge.original_geom for edge in edges])
     chains = _build_chains(edges, removed)
     prepared: list[tuple[list[tuple[int, bool]], LineString]] = []
@@ -431,13 +470,16 @@ def compact_network(
             if output_direction != first_direction:
                 chain = [(index, not reverse) for index, reverse in reversed(chain)]
         prepared.append((chain, _chain_geometry([(edges[index], reverse) for index, reverse in chain])))
-    chain_tree = STRtree([raw for _, raw in prepared])
+    del chains
     raw_chains = [raw for _, raw in prepared]
+    chain_tree = STRtree(raw_chains)
+    record_phase("chain_and_index_construction")
     output_edges: list[dict[str, Any]] = []
     simplified_count = 0
     reverted_count = 0
     merged_count = 0
     accepted: dict[int, LineString] = {}
+    nullable_columns = {"name", "sidewalk", "sidewalk_left", "sidewalk_right", "sidewalk_both"} | retained_tag_columns.keys()
     for chain_index, (chain, raw) in enumerate(prepared):
         chain_indices = {index for index, _ in chain}
         geom, simplified, attempted = _simplify_without_crossings(raw, chain_indices, edges, tree, chain_index, raw_chains, chain_tree, accepted)
@@ -448,6 +490,7 @@ def compact_network(
         source_ids = [edges[index].edge_id for index, _ in chain]
         source_way_ids = list(dict.fromkeys(str(edges[index].row["way_id"]) for index, _ in chain))
         row = dict(first.row)
+        row.update(zip(retained_tag_columns, first.osm_tags, strict=True))
         row["segment_id"] = source_ids[0] if len(chain) == 1 else "compact/" + source_ids[0]
         row["from_node_id"] = first.row["to_node_id"] if chain[0][1] else first.row["from_node_id"]
         row["to_node_id"] = edges[chain[-1][0]].row["from_node_id"] if chain[-1][1] else edges[chain[-1][0]].row["to_node_id"]
@@ -457,44 +500,82 @@ def compact_network(
         row["source_segment_ids"] = json.dumps(source_ids, separators=(",", ":"))
         row["source_way_ids"] = json.dumps(source_way_ids, separators=(",", ":"))
         row["geometry"] = geom
-        output_edges.append(row)
+        output_edges.append({key: value for key, value in row.items() if value is not None or key in nullable_columns})
         if len(chain) > 1:
             merged_count += len(chain)
             for index, _ in chain:
-                edge = edges[index]
-                ledger.append({"segment_id": edge.edge_id, "action": "merged", "output_segment_id": row["segment_id"], "geometry": mapping(edge.original_geom), "length_ft": edge.row["length_ft"]})
+                merged_into[index] = row["segment_id"]
 
-    output_node_ids = {row["from_node_id"] for row in output_edges} | {row["to_node_id"] for row in output_edges}
-    output_nodes = [{"node_id": node_id, "geometry": nodes[node_id]} for node_id in sorted(output_node_ids)]
-    nullable_columns = {"name", "sidewalk", "sidewalk_left", "sidewalk_right", "sidewalk_both"} | retained_tag_columns.keys()
-    output_edges = [{key: value for key, value in row.items() if value is not None or key in nullable_columns} for row in output_edges]
+    record_phase("simplification")
+    del tree, chain_tree, raw_chains, prepared, accepted
+    output_node_ids = sorted({node_id for row in output_edges for node_id in (row["from_node_id"], row["to_node_id"])})
+
+    def output_nodes():
+        for node_id in output_node_ids:
+            yield {"node_id": node_id, "geometry": nodes[node_id]}
+
     destination.parent.mkdir(parents=True, exist_ok=True)
     staging = destination.parent / ("." + destination.name + ".staging")
     if staging.exists():
         raise FileExistsError(staging)
     staging.mkdir()
+    def audit_record(index):
+        edge = edges[index]
+        if index in actions:
+            return {
+                "segment_id": edge.edge_id,
+                "way_id": str(edge.row["way_id"]),
+                "action": actions[index],
+                "geometry": mapping(edge.original_geom),
+                "length_ft": edge.row["length_ft"],
+            }
+        return {
+            "segment_id": edge.edge_id,
+            "action": "merged",
+            "output_segment_id": merged_into[index],
+            "geometry": mapping(edge.original_geom),
+            "length_ft": edge.row["length_ft"],
+        }
+
     try:
+        with (staging / PRUNED_GEOJSON_FILENAME).open("w", encoding="utf-8") as stream:
+            stream.write('{"type":"FeatureCollection","features":[')
+            for position, index in enumerate(sorted(actions)):
+                if position:
+                    stream.write(",")
+                item = audit_record(index)
+                feature = {"type": "Feature", "geometry": item["geometry"],
+                           "properties": {key: value for key, value in item.items() if key != "geometry"}}
+                stream.write(json.dumps(feature, separators=(",", ":")))
+            stream.write("]}\n")
+        audit_indices = sorted(
+            (index for index, output in enumerate(merged_into) if output is not None or index in actions),
+            key=lambda index: edges[index].edge_id,
+        )
+        with (staging / REMOVED_FILENAME).open("w", encoding="utf-8") as stream:
+            for index in audit_indices:
+                stream.write(json.dumps(audit_record(index), ensure_ascii=False, separators=(",", ":")) + "\n")
+        ledger_count = len(audit_indices)
+        del audit_indices, merged_into, edges, actions
+        record_phase("audit_write")
         gpkg = staging / COMPACT_FILENAME
         _write_layer(gpkg, "pedestrian_edges", iter(output_edges))
-        _write_layer(gpkg, "pedestrian_nodes", iter(output_nodes))
+        _write_layer(gpkg, "pedestrian_nodes", output_nodes())
+        record_phase("geopackage_write")
         _verify_layer(gpkg, "pedestrian_edges", output_edges, "LineString", len(output_edges))
-        _verify_layer(gpkg, "pedestrian_nodes", output_nodes, "Point", len(output_nodes))
-        with (staging / REMOVED_FILENAME).open("w", encoding="utf-8") as stream:
-            for item in sorted(ledger, key=lambda value: value["segment_id"]):
-                stream.write(json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n")
-        deleted_features = [
-            {"type": "Feature", "geometry": item["geometry"], "properties": {key: value for key, value in item.items() if key != "geometry"}}
-            for item in ledger[:len(removed)]
-        ]
-        with (staging / PRUNED_GEOJSON_FILENAME).open("w", encoding="utf-8") as stream:
-            json.dump({"type": "FeatureCollection", "features": deleted_features}, stream, separators=(",", ":"))
-            stream.write("\n")
+        _verify_layer(gpkg, "pedestrian_nodes", output_nodes(), "Point", len(output_node_ids))
+        record_phase("geopackage_readback")
+        output_edge_count = len(output_edges)
+        del output_edges, nodes
         if _hash_file(source) != source_hash:
             raise ValueError("Input GeoPackage changed during compaction")
+        gpkg_hash = _hash_file(gpkg)
+        record_phase("final_hashes")
         report = {
+            "phase_profile": phases,
             "status": "pass",
             "source": {"path": str(source.resolve()), "sha256": source_hash, "bytes": source.stat().st_size},
-            "output": {"path": str((destination / COMPACT_FILENAME).resolve()), "bytes": gpkg.stat().st_size, "sha256": _hash_file(gpkg), "layer_counts": {"pedestrian_edges": len(output_edges), "pedestrian_nodes": len(output_nodes)}},
+            "output": {"path": str((destination / COMPACT_FILENAME).resolve()), "bytes": gpkg.stat().st_size, "sha256": gpkg_hash, "layer_counts": {"pedestrian_edges": output_edge_count, "pedestrian_nodes": len(output_node_ids)}},
             "simplification": {"tolerance_ft": SIMPLIFICATION_FEET, "merged_source_edges": merged_count, "simplified_chains": simplified_count, "crossing_reverted_chains": reverted_count},
             "original_osm_tag_columns": retained_tag_columns,
             "pruning": {
@@ -505,7 +586,7 @@ def compact_network(
                 "osm_extraction": str(osm_extraction.resolve()) if osm_extraction is not None else None,
                 "osm_classification": str(osm_classification.resolve()) if osm_classification is not None else None,
             },
-            "counts": {"input_edges": len(edges), "output_edges": len(output_edges), "input_nodes": len(nodes), "output_nodes": len(output_nodes), "ledger_fragments": len(ledger)},
+            "counts": {"input_edges": input_edges, "output_edges": output_edge_count, "input_nodes": input_nodes, "output_nodes": len(output_node_ids), "ledger_fragments": ledger_count},
             "checks": {"source_hash_before_equals_after": True, "all_output_layers_reopened": True, "lengths_are_source_sums": True, "original_preserved": True},
         }
         (staging / REPORT_FILENAME).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
