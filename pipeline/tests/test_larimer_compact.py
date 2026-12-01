@@ -5,6 +5,7 @@ from pandas import isna
 from pyogrio import read_dataframe
 from shapely.geometry import LineString, Point, box
 
+from flm_pipeline import larimer_compact
 from flm_pipeline.larimer_compact import COMPACT_FILENAME, _Edge, _vehicle_access_pruning, compact_network
 from flm_pipeline.larimer_export import _write_layer
 
@@ -31,7 +32,8 @@ def _input(path):
     _write_layer(path, "pedestrian_nodes", nodes)
 
 
-def test_merges_across_way_boundary_and_prunes_conservative_service_component(tmp_path):
+def test_merges_across_input_batches_and_prunes_conservative_service_component(tmp_path, monkeypatch):
+    monkeypatch.setattr(larimer_compact, "BATCH_SIZE", 1)
     source = tmp_path / "inclusive.gpkg"
     _input(source)
     before = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -46,6 +48,7 @@ def test_merges_across_way_boundary_and_prunes_conservative_service_component(tm
     assert edges.loc["compact/e1", "from_node_id"] == "a" and edges.loc["compact/e1", "to_node_id"] == "c"
     assert "e3" in edges.index and "e4" not in edges.index
     assert report["checks"]["source_hash_before_equals_after"] is True
+    assert {"load_inputs", "pruning", "simplification", "geopackage_readback", "audit_write"} <= report["phase_profile"].keys()
 
 
 def test_one_way_orientation_is_preserved_when_chain_is_reversed(tmp_path):
