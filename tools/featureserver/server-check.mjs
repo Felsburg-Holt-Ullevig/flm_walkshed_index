@@ -14,9 +14,9 @@
 // USAGE
 //   node tools/featureserver/server-check.mjs
 //
-// Needs python3 on PATH and no npm packages. Exits 0 when every check passes,
-// 1 otherwise. The last line is "PASS — n/n checks passed" or
-// "FAIL — k/n checks passed".
+// Needs Python 3.9 or newer (`python3`, or `python` on Windows; set PYTHON to
+// override) and no npm packages. Exits 0 when every check passes, 1 otherwise.
+// The last line is "PASS — n/n checks passed" or "FAIL — k/n checks passed".
 
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -31,6 +31,7 @@ const FIXTURE_SCRIPT = path.join(ROOT, 'tools', 'featureserver', 'make_fixture.p
 const SERVER_SCRIPT = path.join(ROOT, 'tools', 'featureserver', 'gpkg_featureserver.py');
 const SERVICE_PATH = '/arcgis/rest/services/edges_net/FeatureServer';
 const TOTAL = 20;
+const PYTHON = process.env.PYTHON ?? (process.platform === 'win32' ? 'python' : 'python3');
 
 // BOX_A covers fids 1-16 and 18; BOX_B overlaps fid 18's bounding box but not its line.
 const BOX_A = [-105.0011, 39.9989, -104.9939, 40.0031];
@@ -162,7 +163,7 @@ async function startServer(extraArgs = []) {
   const port = await freePort();
   let stderr = '';
   const proc = spawn(
-    'python3',
+    PYTHON,
     ['-I', SERVER_SCRIPT, fixture, '--port', String(port), '--quiet', ...extraArgs],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
@@ -240,7 +241,7 @@ async function runChecks() {
     same(body.geometryType, 'esriGeometryPolyline', 'geometryType');
     same(names.includes('from_node_id'), true, 'field from_node_id present');
     same(names.includes('highway'), true, 'field highway present');
-    same(byName.fid && byName.fid.type, 'esriFieldTypeOID', 'fid field type');
+    same(byName.fid?.type, 'esriFieldTypeOID', 'fid field type');
     same(body.maxRecordCount, 2000, 'maxRecordCount');
     same(names.includes('geom'), false, 'field geom absent');
   });
@@ -272,7 +273,7 @@ async function runChecks() {
       for (let i = 0; i < 3; i++) {
         same(pages[i].exceededTransferLimit, true, `page ${i + 1} top-level exceededTransferLimit`);
         same(
-          pages[i].properties && pages[i].properties.exceededTransferLimit,
+          pages[i].properties?.exceededTransferLimit,
           true,
           `page ${i + 1} properties.exceededTransferLimit`,
         );
@@ -280,7 +281,7 @@ async function runChecks() {
       same(
         [
           pages[3].exceededTransferLimit ?? null,
-          (pages[3].properties && pages[3].properties.exceededTransferLimit) ?? null,
+          pages[3].properties?.exceededTransferLimit ?? null,
         ],
         [null, null],
         'page 4 exceeded flags',
@@ -315,19 +316,19 @@ async function runChecks() {
   await check('where-error', async () => {
     const r = await getJson(query(plain.base, BOX_A, 0, { where: 'x=1' }));
     same(r.status, 200, 'HTTP status');
-    same(r.body.error && r.body.error.code, 400, 'error.code');
+    same(r.body.error?.code, 400, 'error.code');
   });
 
   await check('outfields-error', async () => {
     const r = await getJson(query(plain.base, BOX_A, 0, { outFields: 'nope' }));
     same(r.status, 200, 'HTTP status');
-    same(r.body.error && r.body.error.code, 400, 'error.code');
+    same(r.body.error?.code, 400, 'error.code');
   });
 
   await check('bad-layer', async () => {
     const r = await getJson(`${plain.base}/99?f=json`);
     same(r.status, 200, 'HTTP status');
-    same(r.body.error && r.body.error.code, 400, 'error.code');
+    same(r.body.error?.code, 400, 'error.code');
   });
 
   await check('fail-http500', async () => {
@@ -475,7 +476,7 @@ async function runChecks() {
         signal: AbortSignal.timeout(3000),
       });
       outcome = `answered with status ${r.status}`;
-    } catch (e) {
+    } catch {
       outcome = 'rejected';
     }
     same(outcome, 'rejected', `fetch to ${addr.address}:${plain.port}`);
@@ -489,7 +490,7 @@ async function runChecks() {
 
   await check('missing-file', async () => {
     const missing = path.join(dir, 'missing file.gpkg');
-    const r = spawnSync('python3', ['-I', SERVER_SCRIPT, missing], {
+    const r = spawnSync(PYTHON, ['-I', SERVER_SCRIPT, missing], {
       encoding: 'utf8',
       timeout: 10000,
     });
@@ -501,7 +502,7 @@ async function main() {
   try {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs fixture '));
     fixture = path.join(dir, 'edges net.gpkg');
-    const made = spawnSync('python3', ['-I', FIXTURE_SCRIPT, fixture], {
+    const made = spawnSync(PYTHON, ['-I', FIXTURE_SCRIPT, fixture], {
       encoding: 'utf8',
       timeout: 60000,
     });

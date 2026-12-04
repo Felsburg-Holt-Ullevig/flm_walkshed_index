@@ -16,15 +16,15 @@ service.
 Open a Command Prompt or PowerShell window in the project folder and run:
 
 ```
-py -3 tools\featureserver\gpkg_featureserver.py "C:\path with spaces\file.gpkg" --port 8085
+py -3 tools\featureserver\gpkg_featureserver.py "C:\path with spaces\file.gpkg" --port 8086 --service-name CO_pedestrian_network_compact
 ```
 
 Keep the quotes around the file path. When it starts it prints the service
 address and one address per layer, for example:
 
 ```
-Service: http://127.0.0.1:8085/arcgis/rest/services/file/FeatureServer
-Layer 0 (pedestrian_edges): http://127.0.0.1:8085/arcgis/rest/services/file/FeatureServer/0
+Service: http://127.0.0.1:8086/arcgis/rest/services/CO_pedestrian_network_compact/FeatureServer
+Layer 0 (pedestrian_edges): http://127.0.0.1:8086/arcgis/rest/services/CO_pedestrian_network_compact/FeatureServer/0
 ```
 
 Stop it with Ctrl+C. If it prints an `Error:` line and stops straight away
@@ -38,11 +38,21 @@ Paste the **Layer 0** address (the one ending in `/FeatureServer/0`), for
 example:
 
 ```
-http://127.0.0.1:8085/arcgis/rest/services/<name>/FeatureServer/0
+http://127.0.0.1:8086/arcgis/rest/services/CO_pedestrian_network_compact/FeatureServer/0
 ```
 
-`<name>` is the file name without `.gpkg`, with anything other than letters,
+The service name in the address is the `--service-name` value. Without that
+option it is the file name without `.gpkg`, with anything other than letters,
 digits and `_` replaced by `_`. Layer 0 is the first line layer.
+
+## Using it with this application
+
+1. In the project folder, run `pnpm dev` (run `pnpm install` once first).
+2. Open `http://127.0.0.1:5173/` in your browser.
+3. Open **Walksheds → Set street source…**.
+4. Paste the Layer 0 address and choose **Save**.
+
+Keep the server window open while you use the app.
 
 ## Options
 
@@ -78,7 +88,28 @@ Recent Chrome versions apply "Private Network Access" rules when a web page
 from the internet (an `https://` copy of the app) talks to a program on your
 own computer. The server sends the permission headers Chrome asks for, but if
 Chrome still blocks the requests, open the app from a local copy on your
-computer instead of the online one, or try another browser.
+computer instead of the online one, or try another browser. The development
+preview on GitHub Pages may be blocked the same way, so use `pnpm dev` (see
+"Using it with this application" above) instead.
+
+## Test fixture and checks
+
+To build a small test GeoPackage with 18 line edges:
+
+```
+python3 -I tools/featureserver/make_fixture.py <out.gpkg>
+```
+
+To run the 20 server checks, which build their own fixture in a temporary folder
+and end with `PASS — 20/20 checks passed` when all pass:
+
+```
+pnpm test:featureserver
+```
+
+`pnpm test:featureserver` uses `python3` on Linux and `python` on Windows. Set
+the `PYTHON` environment variable to use a different interpreter. On Windows,
+use `py -3` in place of `python3` in the fixture command.
 
 ## Credit
 

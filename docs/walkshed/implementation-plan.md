@@ -1363,3 +1363,23 @@ hand-off notes (exact exported names and signatures later phases depend on).
   the area formula's Earth radius; case A outline symmetric difference
   0.12 % of area, largest offset 7 m. R2 distances unchanged. Added
   `@types/geojson` 7946.0.16 (dev) to T2.1.
+- 2026-12-04 — Phase 0 (Opus). Node 24.19.0 and pnpm 11.25.0 installed in a
+  tools directory; `pnpm install --frozen-lockfile` passed. Baseline: `pnpm lint`
+  pass (exit 0; 7 warnings in `server-check.mjs` plus 4 pre-existing
+  `noDescendingSpecificity` warnings in `src/ui/styles.css`, which the plan had
+  not counted); `pnpm typecheck` pass; `pnpm test` pass (15 files, 117 tests);
+  `pnpm build` pass; `pnpm test:featureserver` equivalent pass (20/20).
+  `pnpm test:browser`: 13 passed, 4 skipped, 7 failed. The pinned Playwright
+  expects headless shell build 1255; the container's build 1243 was provided
+  through `PLAYWRIGHT_BROWSERS_PATH` with a link. The 7 failures
+  (`failure.spec.ts` ×5, `network.spec.ts` ×2) need the git-ignored synthetic
+  network package under `data/generated/`, which requires the Python 3.12
+  pipeline environment (geopandas) not available here; CI builds it. Not a
+  code failure; walkshed browser tests must not depend on that package.
+- 2026-12-04 — Phase 1, T1.1 (Haiku, high effort). No send-backs. The 7
+  warnings were 6 `useOptionalChain` and 1 unused `catch` binding; fixed in
+  the forms Biome suggests (failure-message text only can differ). README adds
+  short extra notes (keep server open, `pnpm install` first, `py -3` on
+  Windows). Review gate: `pnpm test:featureserver` → `PASS — 20/20 checks
+  passed`; `pnpm lint` exit 0, 4 warnings, none in `tools/featureserver/`.
+  `pnpm typecheck`/`test`/`build` not rerun (no TypeScript or app change).
