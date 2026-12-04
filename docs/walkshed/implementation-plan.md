@@ -1,6 +1,7 @@
 # Walkshed polygons from a FeatureServer street layer: implementation plan
 
-Status: **Ready for implementation.** Phase 0 not started.
+Status: **Implemented (phases 0–6), experimental.** Performance against a
+real street layer not yet measured (T6.3).
 Prepared: 2026-12-04. Approver: project lead (developer approval of the
 provisional settings below; see decision record 0017 to be written in T2.2).
 
@@ -1457,3 +1458,18 @@ hand-off notes (exact exported names and signatures later phases depend on).
   `role="status"`). Review gate: `pnpm lint` (4 pre-existing CSS warnings),
   `typecheck`, `test` (298 tests), `build` pass; `test:browser` 12 shell and
   locations tests pass; the 7 package-dependent failures from Phase 0 remain.
+- 2026-12-04 — Phase 6. T6.1 (Sonnet): `tests/browser/featureserver-server.ts`
+  and `walkshed.spec.ts`, 12 tests against the real local server on a fresh
+  fixture per test; service name `fixture` (from the file name). T6.2
+  (Sonnet): overview, developer guide, validation, adapter README and README.
+  No send-backs. T6.3 (Opus): `pnpm lint` (4 pre-existing CSS warnings),
+  `typecheck`, `test` (298), `build`, `test:featureserver` (20/20) pass;
+  `test:browser` 25 passed, 4 skipped, 7 failed — the same 7 that need the
+  git-ignored synthetic network package (Phase 0), not walkshed tests.
+  Desktop and 390 px screenshots inspected; 320 px checked for overflow in
+  the Phase 5 smoke test. Performance with the developer's street layer
+  (1/10/50 Denver locations, memory): not run — the statewide layer is not
+  available in this environment. Fixture-only figures: one location 1.3–4 s
+  cold (worker start, 16–23 squares from the local server), 50 locations
+  2.9 s cold. Screen-reader announcement not tested. Next: the developer's
+  manual acceptance (section 6) and real-layer timing.

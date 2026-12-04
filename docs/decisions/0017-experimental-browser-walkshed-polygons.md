@@ -61,7 +61,8 @@ Developers need to see walkshed polygons around user-placed locations before the
   - **ISC:** `quickselect`, `tinyqueue`, `internmap`
   - **Unlicense:** `robust-predicates`
   - **`(EDL-1.0 OR EPL-1.0)`:** `@turf/jsts` and `jsts`, used by `@turf/buffer`. This project uses them under EDL-1.0, a BSD-style licence.
-- Bundle effect: Turf is imported only by worker-side code. With the worker built but not yet loaded by the page, the main entry chunk is unchanged (434.87 kB, 134.44 kB gzip) and contains no Turf code. The walkshed worker built on its own is 583.92 kB minified (122.93 kB gzip), most of it the buffer operation's geometry dependencies. It is downloaded only when the page first starts the worker.
+- Bundle effect: Turf is imported only by the worker. The main entry chunk grows from 434.87 kB (134.44 kB gzip) to 452.09 kB (139.74 kB gzip) for the walkshed panel, state and worker client, and contains no Turf code. The emitted worker chunk is 414.93 kB (106.86 kB gzip), most of it the buffer operation's geometry dependencies; it is downloaded when the page first starts the worker.
+- Performance: measured only on the synthetic test fixture served locally (one location about 1.3–4 s from a cold start, 50 locations about 2.9 s). Build times and worker memory with a regional street layer have not been measured.
 
 ## Alternatives considered
 - Wait for prepared network packages and the authoritative method: delays any visual check of walkshed behaviour.
