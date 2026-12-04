@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SourceSpecification } from 'maplibre-gl';
 import type { BasemapStyle } from '../../adapters/basemaps/basemap';
 import { BACKGROUND_LAYER_ID, composeStyle, NO_OVERLAYS, type OverlayStyle } from './compose-style';
 
@@ -20,10 +21,10 @@ const vectorBasemap: BasemapStyle = {
   glyphs: 'https://x.test/{fontstack}/{range}.pbf',
 };
 
-const emptySource = {
+const emptySource: SourceSpecification = {
   type: 'geojson',
   data: { type: 'FeatureCollection', features: [] },
-} as const;
+};
 const overlays: OverlayStyle = {
   sources: { s: emptySource },
   belowLabels: [{ id: 'walkshed', type: 'fill', source: 's' }],
