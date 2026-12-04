@@ -1393,3 +1393,23 @@ hand-off notes (exact exported names and signatures later phases depend on).
   gate: `pnpm install --frozen-lockfile`, `lint` (4 pre-existing CSS
   warnings), `typecheck`, `test` (117) and `build` pass; `test:browser` not
   rerun (no app code change). No send-backs.
+- 2026-12-04 — Phase 3. T3.1–T3.4 (Haiku, high effort, in parallel), T3.5–T3.8
+  (Sonnet). Send-backs: none; orchestrator fixes: (1) T3.5 added a full
+  segment scan for limits above 0.5 km so the card's tie tests (segments
+  27 km away) could pass; removed, and the tie tests moved to ±0.0005°
+  (about 55 m) so snapping keeps the reference 3×3 cell search only.
+  (2) `compose-style.test.ts` typed its empty source explicitly: the GeoJSON
+  types now in the program reject a readonly feature array (types only).
+  (3) `shape.ts` imports `Sample` from `samples.ts`. Accepted deviations:
+  `layer.ts` skips non-line features in conversion (pages are validated
+  first); `client.ts` caches failed metadata checks for the debug report and
+  refetches after a failure; `foldUnion` keeps the running union if a union
+  returns null; `**` replaces `Math.pow(x, 2)` (identical over 10⁶ samples).
+  Parity with R18 (Turf 7.5.1): case A 325 vertices, 2,685,477 m², 246 nodes,
+  451 streets; B 2,660,048 / 8,847,495 / 10,274,224 m², grid 0.04009442902027576;
+  C 2,059,248 m²; E 2,685,249 m², 369 vertices; D identical to A; G, H rejected;
+  T no reachable area. All bboxes equal R18. Review gate: `pnpm lint` (4
+  pre-existing CSS warnings), `pnpm typecheck` (4 configurations), `pnpm test`
+  (277 tests) pass; `pnpm build`/`test:browser` not run (no UI change).
+  Hand-off: `computeWalkshed(graph, req)`, `REASON_TEXT`, `fillFeatures(entries,
+  flatten)`, `buildGraph(features)`, `SquareStore`, `FeatureServerClient`.
