@@ -36,8 +36,9 @@ Developers need to see walkshed polygons around user-placed locations before the
 - One visible walk-time field (default 15 minutes, whole minutes 1–60). The two hidden budgets are empty, so one band is built per location.
 - Fill `#1e40af` at opacity 0.30, beneath basemap labels, with no outline.
 - Overlap flattening is implemented but switched off, with no control.
-- Reachable streets are a debug layer, off by default.
-- Downloaded streets (every loaded street) are a second debug layer, also off by default.
+- Reachable streets are a debug layer, off by default: green `#16a34a`, 2 px.
+- Downloaded streets (every loaded street) are a second debug layer, also off by default: violet `#7c3aed`, 1.5 px, beneath the reachable streets.
+- Both street layers draw above the whole basemap, labels included, each with a 1 px white casing. Basemap road lines are interleaved with early label layers, so street lines placed beneath the first label were partly painted over.
 - Street inspection (debug): after a build, clicking a street in either debug layer, or entering its object id in the Debug section, opens a details card over the map. The card shows:
   - the layer's attributes as downloaded, with missing optional fields marked
   - length, vertices, end nodes with their segment counts, and other nodes within 1 m that are not joined

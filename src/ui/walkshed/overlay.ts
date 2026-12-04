@@ -11,7 +11,8 @@ export const WALKSHED_DOWNLOADED_LAYER_ID = 'app/walkshed-downloaded';
 export const WALKSHED_SELECTED_LAYER_PREFIX = 'app/walkshed-selected';
 /** Clickable street layers, most specific first. */
 export const WALKSHED_INSPECT_LAYER_IDS = [WALKSHED_STREETS_LAYER_ID, WALKSHED_DOWNLOADED_LAYER_ID];
-const DOWNLOADED_COLOR = '#6b7280';
+const DOWNLOADED_COLOR = '#7c3aed';
+const CASING_COLOR = '#ffffff';
 const SELECTED_COLOR = '#c2410c';
 
 export interface StreetOverlayOptions {
@@ -31,9 +32,10 @@ export function bandColorExpression(): unknown[] {
 }
 
 /**
- * Walkshed fills, and downloaded and reachable streets when requested, drawn beneath basemap
- * labels. The fill source is always present so a later build only swaps its data. The inspected
- * street is outlined above labels in every street layer that is shown.
+ * Walkshed fills beneath basemap labels, and downloaded and reachable streets when requested
+ * above the whole basemap, each with a white casing for contrast. The fill source is always
+ * present so a later build only swaps its data. The inspected street is outlined in every street
+ * layer that is shown.
  */
 export function walkshedOverlay(
   fill: readonly FillFeature[],
@@ -63,31 +65,39 @@ export function walkshedOverlay(
     ],
     onTop: [],
   };
+  // Street layers draw above the whole basemap. Basemaps interleave road lines with early
+  // label layers, so lines inserted beneath the first label were partly painted over.
+  const lines = (id: string, source: string, color: string, width: number) => {
+    overlay.onTop.push(
+      {
+        id: `${id}-casing`,
+        type: 'line',
+        source,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': CASING_COLOR, 'line-width': width + 2, 'line-opacity': 0.9 },
+      },
+      {
+        id,
+        type: 'line',
+        source,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': color, 'line-width': width, 'line-opacity': 1 },
+      },
+    );
+  };
   if (downloaded !== null) {
     overlay.sources[WALKSHED_DOWNLOADED_SOURCE_ID] = {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [...downloaded] },
     };
-    overlay.belowLabels.push({
-      id: WALKSHED_DOWNLOADED_LAYER_ID,
-      type: 'line',
-      source: WALKSHED_DOWNLOADED_SOURCE_ID,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': DOWNLOADED_COLOR, 'line-width': 1.5, 'line-opacity': 0.6 },
-    });
+    lines(WALKSHED_DOWNLOADED_LAYER_ID, WALKSHED_DOWNLOADED_SOURCE_ID, DOWNLOADED_COLOR, 1.5);
   }
   if (streets !== null) {
     overlay.sources[WALKSHED_STREETS_SOURCE_ID] = {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [...streets] },
     };
-    overlay.belowLabels.push({
-      id: WALKSHED_STREETS_LAYER_ID,
-      type: 'line',
-      source: WALKSHED_STREETS_SOURCE_ID,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': STREETS_COLOR, 'line-width': 1.5, 'line-opacity': 0.85 },
-    });
+    lines(WALKSHED_STREETS_LAYER_ID, WALKSHED_STREETS_SOURCE_ID, STREETS_COLOR, 2);
   }
   if (selected !== null) {
     const shown: [string, boolean][] = [

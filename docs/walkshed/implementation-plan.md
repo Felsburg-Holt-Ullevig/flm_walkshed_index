@@ -1474,7 +1474,7 @@ hand-off notes (exact exported names and signatures later phases depend on).
   2.9 s cold. Screen-reader announcement not tested. Next: the developer's
   manual acceptance (section 6) and real-layer timing.
 - **Addition — street inspection (debug).** A "Show downloaded streets" layer
-  (every loaded street, grey, beneath the reachable streets) and a
+  (every loaded street, beneath the reachable streets) and a
   click-to-inspect details card for streets in either layer, plus an object-id
   field in Debug as the keyboard route. The worker answers `downloaded` and
   `inspect` requests for the last run only; `describeStreet` in
@@ -1483,3 +1483,8 @@ hand-off notes (exact exported names and signatures later phases depend on).
   location the end minutes and reached / partly / beyond the walk time / not
   connected. The card stays in place for text selection and copies as JSON.
   Results are unchanged; reachable-street lines now carry `fsId`.
+- **Change — street layer drawing.** Reachable and downloaded streets moved
+  from beneath the first basemap label to above the whole basemap, each with a
+  white casing (reachable 2 px green, downloaded 1.5 px violet `#7c3aed`).
+  Basemap road lines placed after early label layers were painting over them.
+  Supersedes the D12/D14 placement and width for street lines.
