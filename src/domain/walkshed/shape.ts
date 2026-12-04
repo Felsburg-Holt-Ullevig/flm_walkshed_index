@@ -10,12 +10,10 @@ import { rewind } from '@turf/rewind';
 import { simplify } from '@turf/simplify';
 import { union } from '@turf/union';
 import type { Feature, MultiPolygon, Point, Polygon, Position } from 'geojson';
+import type { Sample } from './samples';
 import { M2_PER_ACRE } from './settings';
 
 export type PolygonFeature = Feature<Polygon | MultiPolygon>;
-
-// Matches the contour sample shape [lng, lat, cost].
-type Sample = readonly [number, number, number];
 
 export const SAMPLE_STEP_CELLS = 2;
 export const MAX_CELLS = 250000;
