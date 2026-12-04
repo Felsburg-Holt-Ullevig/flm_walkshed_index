@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import type { SourceSpecification } from 'maplibre-gl';
+import { describe, expect, it } from 'vitest';
 import type { BasemapStyle } from '../../adapters/basemaps/basemap';
 import { BACKGROUND_LAYER_ID, composeStyle, NO_OVERLAYS, type OverlayStyle } from './compose-style';
 
