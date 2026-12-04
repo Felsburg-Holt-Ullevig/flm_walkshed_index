@@ -1432,3 +1432,28 @@ hand-off notes (exact exported names and signatures later phases depend on).
   `setHidden`, `checkSource`, `build(runId, request)`, `cancel`,
   `display(runId, ids)`, `streets(runId, ids)`, `onEvent`, `dispose`;
   protocol types in `src/application/walkshed/protocol.ts`.
+- 2026-12-04 — Phase 5. T5.1 (Haiku), T5.3 (Sonnet), T5.2 and T5.4 (Opus,
+  orchestrator). No send-backs. Changes beyond the cards: (1) the Walksheds
+  section is a collapsible `<details>` styled like Map options, open on
+  desktop and closed on narrow screens (`defaultOpen`), because the expanded
+  panel pushed the map to 725 px on a 390 px screen and the existing
+  narrow-layout test requires under 500 px; `.panel-options` rules now apply
+  to direct children only so the nested Debug summary keeps its own style.
+  (2) Existing browser tests scoped two locators that became ambiguous: the
+  page-wide `status` role (now also the walkshed status) to `.map-area`, the
+  Locations `Clear` button to `.locations`, and the commit line to its own
+  text; no expectations changed. (3) The Result column of the debug table
+  does not break words. T5.1 also refuses to save an invalid address.
+  Bundle: main `index` 452.09 kB / 139.74 kB gzip (+17.2 kB / +5.3 kB for the
+  panel, hook, client and layer parsing; no Turf code); worker chunk
+  `walkshed-*.js` 414.93 kB / 106.86 kB gzip. Manual checks (headless
+  Chromium, fixture server): build with one located and one rejected
+  location → 1 fill, rejected reason in Debug, timing line; streets toggle
+  draws 3 lines; no horizontal overflow at 390 and 320 px; Tab order source
+  button → minutes → speed → Build → Clear → Debug; fill colour and opacity
+  as D12 beneath the marker. Style-diff cost with 50 fills: selection to
+  second frame 26–79 ms with streets off, 28–77 ms with 766 street lines on.
+  Screen-reader announcement not tested (no screen reader here; the status is
+  `role="status"`). Review gate: `pnpm lint` (4 pre-existing CSS warnings),
+  `typecheck`, `test` (298 tests), `build` pass; `test:browser` 12 shell and
+  locations tests pass; the 7 package-dependent failures from Phase 0 remain.

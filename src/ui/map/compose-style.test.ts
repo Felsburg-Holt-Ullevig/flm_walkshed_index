@@ -1,7 +1,13 @@
-import type { SourceSpecification } from 'maplibre-gl';
+import type { LayerSpecification, SourceSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import type { BasemapStyle } from '../../adapters/basemaps/basemap';
-import { BACKGROUND_LAYER_ID, composeStyle, NO_OVERLAYS, type OverlayStyle } from './compose-style';
+import {
+  BACKGROUND_LAYER_ID,
+  composeStyle,
+  mergeOverlays,
+  NO_OVERLAYS,
+  type OverlayStyle,
+} from './compose-style';
 
 const vectorBasemap: BasemapStyle = {
   sources: { 'basemap-v': { type: 'vector', tiles: ['https://x.test/{z}/{x}/{y}.pbf'] } },
@@ -106,5 +112,35 @@ describe('composeStyle', () => {
     expect(() =>
       composeStyle(null, { ...overlays, sources: { 'basemap-x': emptySource } }),
     ).toThrow('reserved');
+  });
+});
+
+describe('mergeOverlays', () => {
+  const layer = (id: string): LayerSpecification => ({ id, type: 'fill', source: 's' });
+  it('concatenates layers in argument order and keeps the first glyphs', () => {
+    const a: OverlayStyle = {
+      sources: { a: emptySource },
+      belowLabels: [layer('a1')],
+      onTop: [layer('a2')],
+    };
+    const b: OverlayStyle = {
+      sources: { b: emptySource },
+      belowLabels: [layer('b1')],
+      onTop: [layer('b2')],
+      glyphs: 'g1',
+    };
+    const c: OverlayStyle = { sources: {}, belowLabels: [], onTop: [], glyphs: 'g2' };
+    const merged = mergeOverlays(a, b, c);
+    expect(Object.keys(merged.sources)).toEqual(['a', 'b']);
+    expect(merged.belowLabels.map((l) => l.id)).toEqual(['a1', 'b1']);
+    expect(merged.onTop.map((l) => l.id)).toEqual(['a2', 'b2']);
+    expect(merged.glyphs).toBe('g1');
+  });
+  it('rejects a duplicate source id', () => {
+    const a: OverlayStyle = { sources: { s: emptySource }, belowLabels: [], onTop: [] };
+    expect(() => mergeOverlays(a, a)).toThrow('Duplicate overlay source ID: s');
+  });
+  it('has no glyphs when none are given', () => {
+    expect(mergeOverlays(NO_OVERLAYS).glyphs).toBeUndefined();
   });
 });

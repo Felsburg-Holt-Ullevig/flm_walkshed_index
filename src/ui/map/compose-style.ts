@@ -19,6 +19,24 @@ export interface OverlayStyle {
 /** No application layers yet; stations and walksheds will be added here. */
 export const NO_OVERLAYS: OverlayStyle = { sources: {}, belowLabels: [], onTop: [] };
 
+/**
+ * Combines overlays: sources merged, layers concatenated in argument order (earlier overlays
+ * draw beneath later ones), glyphs from the first overlay that defines them.
+ */
+export function mergeOverlays(...overlays: OverlayStyle[]): OverlayStyle {
+  const merged: OverlayStyle = { sources: {}, belowLabels: [], onTop: [] };
+  for (const overlay of overlays) {
+    for (const [id, source] of Object.entries(overlay.sources)) {
+      if (id in merged.sources) throw Error(`Duplicate overlay source ID: ${id}`);
+      merged.sources[id] = source;
+    }
+    merged.belowLabels.push(...overlay.belowLabels);
+    merged.onTop.push(...overlay.onTop);
+    if (merged.glyphs === undefined && overlay.glyphs !== undefined) merged.glyphs = overlay.glyphs;
+  }
+  return merged;
+}
+
 export const BACKGROUND_LAYER_ID = 'app/background';
 export const BACKGROUND_COLOR = '#f2f2f0';
 

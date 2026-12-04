@@ -53,6 +53,12 @@ export interface LocationInteraction {
 export interface MapController {
   /** Without a zoom, zooms in to at least street level. */
   flyTo: (lng: number, lat: number, zoom?: number) => void;
+  /**
+   * Resolves on the map's next `idle` event, or at once without a map. Call it from an effect
+   * that runs after MapView's overlay effect in the same commit (child effects run first), so
+   * the idle event follows the newly applied overlays.
+   */
+  whenIdle: () => Promise<void>;
 }
 
 /** Opening view: downtown Denver at a station-area scale. */
@@ -142,6 +148,16 @@ export function MapView({
         mapRef.current?.flyTo({
           center: [lng, lat],
           zoom: zoom ?? Math.max(mapRef.current.getZoom(), 15),
+        }),
+      whenIdle: () =>
+        new Promise<void>((resolve) => {
+          const map = mapRef.current;
+          if (!map) {
+            resolve();
+            return;
+          }
+          map.once('idle', () => resolve());
+          map.triggerRepaint();
         }),
     };
     return () => {
