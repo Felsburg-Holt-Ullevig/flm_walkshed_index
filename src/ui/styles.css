@@ -344,11 +344,8 @@ li[data-selected] .location-number {
   font-size: 0.875rem;
 }
 
-/* Walksheds */
+/* Walksheds (top padding comes from the .panel-options child rule) */
 
-.walkshed {
-  padding-top: 0.5rem;
-}
 .walkshed-source {
   margin: 0.25rem 0;
   font-size: 0.875rem;
