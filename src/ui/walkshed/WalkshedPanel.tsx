@@ -30,6 +30,10 @@ export interface WalkshedPanelProps {
   debug: {
     showStreets: boolean;
     onShowStreets: (on: boolean) => void;
+    showDownloaded: boolean;
+    onShowDownloaded: (on: boolean) => void;
+    canInspect: boolean;
+    onInspect: (fsId: number) => void;
     timing: string | null;
     sourceLines: readonly string[];
     squaresLine: string;
@@ -53,6 +57,13 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
   const sourceErrorId = `${ids}-source-error`;
   const minutesErrorId = `${ids}-minutes-error`;
   const speedErrorId = `${ids}-speed-error`;
+  const [inspectText, setInspectText] = useState('');
+  const inspectId = Number(inspectText.trim());
+  const inspectValid = inspectText.trim() !== '' && Number.isInteger(inspectId);
+  const submitInspect = (event: FormEvent) => {
+    event.preventDefault();
+    if (inspectValid && debug.canInspect) debug.onInspect(inspectId);
+  };
 
   useEffect(() => {
     if (formOpen) input.current?.focus();
@@ -185,6 +196,14 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             />
             Show reachable streets
           </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={debug.showDownloaded}
+              onChange={(e) => debug.onShowDownloaded(e.currentTarget.checked)}
+            />
+            Show downloaded streets
+          </label>
           <p>{debug.timing ?? 'No build yet.'}</p>
           <ul>
             {debug.sourceLines.map((line) => (
@@ -220,6 +239,22 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
               Download walksheds (GeoJSON)
             </button>
           </div>
+          <p className="hint">
+            After a build, click a street on the map, or enter its object id, to see its details.
+          </p>
+          <form className="walkshed-inspect" onSubmit={submitInspect}>
+            <label>
+              Street object id
+              <input
+                inputMode="numeric"
+                value={inspectText}
+                onChange={(e) => setInspectText(e.currentTarget.value)}
+              />
+            </label>
+            <button type="submit" disabled={!debug.canInspect || !inspectValid}>
+              Inspect street
+            </button>
+          </form>
         </details>
       </section>
     </details>

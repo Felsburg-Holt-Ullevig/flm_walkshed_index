@@ -23,6 +23,7 @@ import {
   WALKSHED_DEFAULTS,
 } from '../../domain/walkshed/settings';
 import type { MapController } from '../map/MapView';
+import type { Inspection, InspectionContext } from './StreetInspector';
 import type { DebugLocationRow, WalkshedPanelProps } from './WalkshedPanel';
 
 type OkReply = Extract<BuildReply, { ok: true }>;
@@ -91,6 +92,12 @@ export function useWalkshed(
   const [showStreets, setShowStreets] = useState(false);
   const [streets, setStreets] = useState<LineFeature[] | null>(null);
   const [streetIds, setStreetIds] = useState<string[] | null>(null);
+  const [showDownloaded, setShowDownloaded] = useState(false);
+  const [downloaded, setDownloaded] = useState<{ runId: number; lines: LineFeature[] } | null>(
+    null,
+  );
+  const [inspection, setInspection] = useState<Inspection | null>(null);
+  const inspectSeq = useRef(0);
   const [status, setStatus] = useState<{ kind: StatusKind; text: string }>({
     kind: 'idle',
     text: '',
@@ -194,6 +201,65 @@ export function useWalkshed(
       .catch(() => {});
   }, [getClient, showStreets, run, view.shownIds, streetIds]);
 
+  const downloadedRunId = downloaded?.runId ?? null;
+  useEffect(() => {
+    if (!showDownloaded || !run) {
+      setDownloaded(null);
+      return;
+    }
+    const runId = run.record.runId;
+    if (downloadedRunId === runId) return;
+    getClient()
+      .downloaded(runId)
+      .then((lines) => {
+        if (latestRun.current !== runId) return;
+        setDownloaded({ runId, lines });
+      })
+      .catch(() => {});
+  }, [getClient, showDownloaded, run, downloadedRunId]);
+
+  const inspect = useCallback(
+    (fsId: number) => {
+      if (!run) return;
+      const runId = run.record.runId;
+      const seq = ++inspectSeq.current;
+      setInspection({ fsId, state: 'loading' });
+      getClient()
+        .inspect(runId, fsId)
+        .then((detail) => {
+          if (seq !== inspectSeq.current || latestRun.current !== runId) return;
+          setInspection(detail ? { fsId, state: 'ready', detail } : { fsId, state: 'missing' });
+        })
+        .catch((error: unknown) => {
+          if (seq !== inspectSeq.current) return;
+          setInspection({
+            fsId,
+            state: 'error',
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
+    },
+    [getClient, run],
+  );
+  const closeInspection = useCallback(() => {
+    inspectSeq.current++;
+    setInspection(null);
+  }, []);
+
+  const inspectionContext = useMemo<InspectionContext | null>(
+    () =>
+      run
+        ? {
+            runId: run.record.runId,
+            sourceUrl: run.sourceUrl,
+            walkMinutes: run.request.visibleMinutes,
+            walkSpeedMph: run.request.walkSpeedMph,
+            names: new Map(locations.map((l) => [l.id, l.name])),
+          }
+        : null,
+    [run, locations],
+  );
+
   // Runs after MapView applied the new fill, so the next idle event follows the drawing.
   useEffect(() => {
     if (!drawn) return;
@@ -254,6 +320,8 @@ export function useWalkshed(
     const built = reply.entries.filter((e) => e.status === 'ok').length;
     const rejected = reply.entries.length - built;
     setRun({ record: { runId, entries }, reply, request, sourceUrl });
+    // Details describe one run, so a new run closes them.
+    closeInspection();
     setFill(reply.fill);
     setFillIds(reply.entries.filter((e) => e.status === 'ok').map((e) => e.locationId));
     setStreetIds(null);
@@ -274,7 +342,7 @@ export function useWalkshed(
       reply.entries.map((e) => ({ location: e.locationId, status: e.status, ...e.timings })),
     );
     setDrawn({ runId, t0, reply });
-  }, [getClient, locations, signatureInput, sourceUrl, visibleMinutes, speedMph]);
+  }, [getClient, locations, signatureInput, sourceUrl, visibleMinutes, speedMph, closeInspection]);
 
   const cancel = useCallback(() => {
     getClient().cancel(latestRun.current);
@@ -289,11 +357,13 @@ export function useWalkshed(
     setFillIds([]);
     setStreets(null);
     setStreetIds(null);
+    setDownloaded(null);
+    closeInspection();
     setTiming(null);
     setDrawn(null);
     setState('idle');
     setStatus({ kind: 'idle', text: 'Walksheds cleared.' });
-  }, [getClient, running]);
+  }, [getClient, running, closeInspection]);
 
   const saveSource = useCallback(
     (text: string): string | null => {
@@ -423,6 +493,10 @@ export function useWalkshed(
     debug: {
       showStreets,
       onShowStreets: setShowStreets,
+      showDownloaded,
+      onShowDownloaded: setShowDownloaded,
+      canInspect: run !== null,
+      onInspect: inspect,
       timing,
       sourceLines,
       squaresLine,
@@ -439,5 +513,11 @@ export function useWalkshed(
     state,
     fillCount: fill.length,
     streetCount: showStreets ? (streets?.length ?? 0) : 0,
+    downloaded: showDownloaded ? (downloaded?.lines ?? null) : null,
+    downloadedCount: showDownloaded ? (downloaded?.lines.length ?? 0) : 0,
+    inspect: run ? inspect : null,
+    inspection: inspectionContext ? inspection : null,
+    inspectionContext,
+    closeInspection,
   };
 }

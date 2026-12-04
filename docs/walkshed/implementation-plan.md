@@ -1473,3 +1473,13 @@ hand-off notes (exact exported names and signatures later phases depend on).
   cold (worker start, 16–23 squares from the local server), 50 locations
   2.9 s cold. Screen-reader announcement not tested. Next: the developer's
   manual acceptance (section 6) and real-layer timing.
+- **Addition — street inspection (debug).** A "Show downloaded streets" layer
+  (every loaded street, grey, beneath the reachable streets) and a
+  click-to-inspect details card for streets in either layer, plus an object-id
+  field in Debug as the keyboard route. The worker answers `downloaded` and
+  `inspect` requests for the last run only; `describeStreet` in
+  `src/domain/walkshed/inspect.ts` reports attributes, length, end nodes
+  (segment count, unjoined nodes within 1 m), download squares, and per
+  location the end minutes and reached / partly / beyond the walk time / not
+  connected. The card stays in place for text selection and copies as JSON.
+  Results are unchanged; reachable-street lines now carry `fsId`.

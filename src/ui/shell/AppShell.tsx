@@ -31,9 +31,15 @@ import { type Place, zoomFor } from '../../domain/place-search';
 import { LocationsPanel } from '../locations/LocationsPanel';
 import { locationsOverlay } from '../locations/overlay';
 import { mergeOverlays } from '../map/compose-style';
-import type { BasemapState, LocationInteraction, MapController } from '../map/MapView';
+import type {
+  BasemapState,
+  FeatureInspection,
+  LocationInteraction,
+  MapController,
+} from '../map/MapView';
 import { PlaceSearch } from '../search/PlaceSearch';
-import { walkshedOverlay } from '../walkshed/overlay';
+import { WALKSHED_INSPECT_LAYER_IDS, walkshedOverlay } from '../walkshed/overlay';
+import { StreetInspector } from '../walkshed/StreetInspector';
 import { useWalkshed } from '../walkshed/use-walkshed';
 import { WalkshedPanel } from '../walkshed/WalkshedPanel';
 
@@ -164,8 +170,12 @@ export function AppShell() {
   const walkshed = useWalkshed(locations, controller);
   const glyphs = useMemo(() => localGlyphsUrl(), []);
   const walkshedLayers = useMemo(
-    () => walkshedOverlay(walkshed.fill, walkshed.streets),
-    [walkshed.fill, walkshed.streets],
+    () =>
+      walkshedOverlay(walkshed.fill, walkshed.streets, {
+        downloaded: walkshed.downloaded,
+        selectedFsId: walkshed.inspection?.fsId ?? null,
+      }),
+    [walkshed.fill, walkshed.streets, walkshed.downloaded, walkshed.inspection],
   );
   const locationLayers = useMemo(
     () => locationsOverlay(locations, selectedId, glyphs),
@@ -185,6 +195,12 @@ export function AppShell() {
       onMove: (id, lng, lat) => dispatch({ type: 'move', id, lng, lat }),
     }),
     [locations, selectedId, addMode, add],
+  );
+
+  const pick = walkshed.inspect;
+  const featureInspection = useMemo<FeatureInspection | undefined>(
+    () => (pick ? { layers: WALKSHED_INSPECT_LAYER_IDS, onPick: pick } : undefined),
+    [pick],
   );
 
   const [places, setPlaces] = useState<Place[]>([]);
@@ -307,6 +323,7 @@ export function AppShell() {
           data-walkshed-state={walkshed.state}
           data-walkshed-count={walkshed.fillCount}
           data-walkshed-streets={walkshed.streetCount}
+          data-walkshed-downloaded={walkshed.downloadedCount}
         >
           <Suspense fallback={null}>
             <MapView
@@ -316,8 +333,17 @@ export function AppShell() {
               onBasemapState={onBasemapState}
               locations={interaction}
               controller={controller}
+              inspect={featureInspection}
             />
           </Suspense>
+          {walkshed.inspection && walkshed.inspectionContext && (
+            <StreetInspector
+              key={walkshed.inspection.fsId}
+              inspection={walkshed.inspection}
+              context={walkshed.inspectionContext}
+              onClose={walkshed.closeInspection}
+            />
+          )}
           <div
             role="status"
             className="map-status"

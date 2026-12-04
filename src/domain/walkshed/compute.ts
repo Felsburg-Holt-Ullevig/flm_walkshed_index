@@ -8,7 +8,8 @@ import type { SnapResult } from './snap';
 
 export type LineFeature = {
   type: 'Feature';
-  properties: Record<string, never>;
+  /** Object id of the street feature the line belongs to. */
+  properties: { fsId: number };
   geometry: { type: 'LineString'; coordinates: [number, number][] };
 };
 
@@ -36,6 +37,8 @@ export type WalkshedResult =
       bands: Band[];
       reachableStreets: LineFeature[];
       reachableCount: number;
+      /** Walking distance (km) to every node settled by the flood. */
+      distMap: Map<string, number>;
       snap: SnapResult;
       gridKmPlanned: number;
       gridKmUsed: number;
@@ -52,10 +55,10 @@ export const REASON_TEXT: Record<WalkshedFailure, string> = {
   'no-reachable-area': 'No reachable area (sparse or disconnected streets)',
 };
 
-function lineOf(a: Position, b: Position): LineFeature {
+function lineOf(a: Position, b: Position, fsId: number): LineFeature {
   return {
     type: 'Feature',
-    properties: {},
+    properties: { fsId },
     geometry: {
       type: 'LineString',
       coordinates: [
@@ -92,17 +95,17 @@ export function computeWalkshed(graph: WalkGraph, req: WalkshedRequest): Walkshe
     const dStart = distMap.get(seg.startKey);
     const dEnd = distMap.get(seg.endKey);
     if (dStart !== undefined && dEnd !== undefined && dStart <= limit && dEnd <= limit) {
-      reachableStreets.push(lineOf(seg.startCoord, seg.endCoord));
+      reachableStreets.push(lineOf(seg.startCoord, seg.endCoord, seg.fsId));
     }
   }
   // Stubs tie the streets back to the snap point.
   const dSegStart = distMap.get(snap.segStartKey);
   if (dSegStart !== undefined && dSegStart <= limit) {
-    reachableStreets.push(lineOf(snap.coord, snap.segStartCoord));
+    reachableStreets.push(lineOf(snap.coord, snap.segStartCoord, snap.fsId));
   }
   const dSegEnd = distMap.get(snap.segEndKey);
   if (dSegEnd !== undefined && dSegEnd <= limit) {
-    reachableStreets.push(lineOf(snap.coord, snap.segEndCoord));
+    reachableStreets.push(lineOf(snap.coord, snap.segEndCoord, snap.fsId));
   }
 
   const tc0 = now();
@@ -133,6 +136,7 @@ export function computeWalkshed(graph: WalkGraph, req: WalkshedRequest): Walkshe
     bands,
     reachableStreets,
     reachableCount: distMap.size,
+    distMap,
     snap,
     gridKmPlanned: res.gridKmPlanned,
     gridKmUsed: res.gridKmUsed,

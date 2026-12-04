@@ -9,6 +9,7 @@ import type {
   FromWorker,
   LineFeature,
   SourceCheck,
+  StreetDetail,
   ToWorker,
 } from './protocol';
 
@@ -30,6 +31,8 @@ export interface WalkshedClient {
   cancel(runId: number): void;
   display(runId: number, locationIds: string[]): Promise<FillFeature[]>;
   streets(runId: number, locationIds: string[]): Promise<LineFeature[]>;
+  downloaded(runId: number): Promise<LineFeature[]>;
+  inspect(runId: number, fsId: number): Promise<StreetDetail | null>;
   onEvent(listener: (event: WalkshedEvent) => void): () => void;
   dispose(): void;
 }
@@ -83,7 +86,11 @@ export function createWalkshedClient(makeWorker: () => WorkerLike = defaultWorke
         settle(requests, message.requestId, message.fill);
         return;
       case 'streetsReady':
+      case 'downloadedReady':
         settle(requests, message.requestId, message.streets);
+        return;
+      case 'inspected':
+        settle(requests, message.requestId, message.detail);
         return;
       case 'failed':
         fail(requests, message.requestId, message.error);
@@ -168,6 +175,17 @@ export function createWalkshedClient(makeWorker: () => WorkerLike = defaultWorke
         requestId,
         runId,
         locationIds,
+      }));
+    },
+    downloaded(runId) {
+      return request<LineFeature[]>((requestId) => ({ type: 'downloaded', requestId, runId }));
+    },
+    inspect(runId, fsId) {
+      return request<StreetDetail | null>((requestId) => ({
+        type: 'inspect',
+        requestId,
+        runId,
+        fsId,
       }));
     },
     onEvent(listener) {

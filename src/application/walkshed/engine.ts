@@ -22,6 +22,12 @@ import { crossingPenaltyKm } from '../../domain/walkshed/crossing-cost';
 import { type DisplayEntry, fillFeatures } from '../../domain/walkshed/display';
 import { buildGraph, type WalkGraph } from '../../domain/walkshed/graph';
 import {
+  componentLabels,
+  describeStreet,
+  type LocationFlood,
+  type StreetDetail,
+} from '../../domain/walkshed/inspect';
+import {
   activeBudgets,
   budgetKm,
   FT_TO_KM,
@@ -78,6 +84,13 @@ interface LoadedStreets {
   graph: WalkGraph;
   rects: Box[];
   report: Omit<StreetsReport, 'reused'>;
+  features: StreetFeature[];
+  objectIdField: string;
+  /** Source attributes by object id, for inspection. */
+  sourceProperties: Map<number, Record<string, unknown>>;
+  /** Built on first inspection. */
+  components: Map<string, number> | null;
+  downloadedLines: LineFeature[] | null;
 }
 
 interface RunEntry {
@@ -88,6 +101,9 @@ interface RunEntry {
 
 interface LastRun {
   runId: number;
+  streets: LoadedStreets;
+  floods: LocationFlood[];
+  kmPerMinute: number;
   entries: RunEntry[];
   visibleMinutes: number;
   flattenOverlaps: boolean;
@@ -191,6 +207,22 @@ export class WalkshedEngine {
           streets: this.reachableStreets(message.runId, message.locationIds),
         });
         return;
+      case 'downloaded':
+        this.post({
+          type: 'downloadedReady',
+          requestId: message.requestId,
+          runId: message.runId,
+          streets: this.downloadedStreets(message.runId),
+        });
+        return;
+      case 'inspect':
+        this.post({
+          type: 'inspected',
+          requestId: message.requestId,
+          runId: message.runId,
+          detail: this.inspect(message.runId, message.fsId),
+        });
+        return;
     }
   }
 
@@ -272,6 +304,7 @@ export class WalkshedEngine {
       const penaltyKm = crossingPenaltyKm(request.crossing, speed * KM_PER_MILE);
       const reports: EntryReport[] = [];
       const entries: RunEntry[] = [];
+      const floods: LocationFlood[] = [];
       const walkshedsStarted = this.now();
       const total = request.locations.length;
       for (let i = 0; i < total; i++) {
@@ -296,6 +329,12 @@ export class WalkshedEngine {
               polygon: band.polygon,
             })),
             streets: result.reachableStreets,
+          });
+          floods.push({
+            locationId: location.id,
+            distMap: result.distMap,
+            snap: result.snap,
+            limitKm: streetsBudgetKm,
           });
           reports.push({
             locationId: location.id,
@@ -336,6 +375,9 @@ export class WalkshedEngine {
 
       this.lastRun = {
         runId,
+        streets: streets.loaded,
+        floods,
+        kmPerMinute: (speed * KM_PER_MILE) / 60,
         entries,
         visibleMinutes: displayedMinutes,
         flattenOverlaps: request.flattenOverlaps,
@@ -368,11 +410,17 @@ export class WalkshedEngine {
     boxes: readonly Box[],
     runId: number,
     signal: AbortSignal,
-  ): Promise<{ graph: WalkGraph; reused: boolean; report: Omit<StreetsReport, 'reused'> }> {
+  ): Promise<{
+    graph: WalkGraph;
+    loaded: LoadedStreets;
+    reused: boolean;
+    report: Omit<StreetsReport, 'reused'>;
+  }> {
     const loaded = this.loaded;
     if (loaded && loaded.url === url && boxesContain(loaded.rects, boxes)) {
       return {
         graph: loaded.graph,
+        loaded,
         reused: true,
         report: { ...loaded.report, requests: 0, pages: 0, downloadMs: 0, buildMs: 0 },
       };
@@ -466,8 +514,25 @@ export class WalkshedEngine {
       merges: conversion.report.merges,
       missingOptional: meta?.ok ? meta.missingOptional : [],
     };
-    this.loaded = { url, graph, rects, report };
-    return { graph, reused: false, report };
+    const sourceProperties = new Map<number, Record<string, unknown>>();
+    for (const feature of merged) {
+      const properties = propertiesOf(feature);
+      const id = properties?.[oidField];
+      if (properties && typeof id === 'number') sourceProperties.set(id, properties);
+    }
+    const next: LoadedStreets = {
+      url,
+      graph,
+      rects,
+      report,
+      features,
+      objectIdField: oidField,
+      sourceProperties,
+      components: null,
+      downloadedLines: null,
+    };
+    this.loaded = next;
+    return { graph, loaded: next, reused: false, report };
   }
 
   private fillFor(run: LastRun, ids: ReadonlySet<string> | null): FillFeature[] {
@@ -493,6 +558,50 @@ export class WalkshedEngine {
     return run.entries.filter((entry) => ids.has(entry.locationId)).flatMap((e) => e.streets);
   }
 
+  /** Every loaded street, one line per part, for the last run's street set. */
+  private downloadedStreets(runId: number): LineFeature[] {
+    const run = this.lastRun;
+    if (!run || run.runId !== runId) return [];
+    const streets = run.streets;
+    streets.downloadedLines ??= streets.features.flatMap((feature) => {
+      const parts =
+        feature.geometry.type === 'LineString'
+          ? [feature.geometry.coordinates]
+          : feature.geometry.coordinates;
+      return parts
+        .filter((part) => part.length >= 2)
+        .map(
+          (part): LineFeature => ({
+            type: 'Feature',
+            properties: { fsId: feature.properties.fsId },
+            geometry: { type: 'LineString', coordinates: part.map((c) => [c[0], c[1]]) },
+          }),
+        );
+    });
+    return streets.downloadedLines;
+  }
+
+  private inspect(runId: number, fsId: number): StreetDetail | null {
+    const run = this.lastRun;
+    if (!run || run.runId !== runId) return null;
+    const streets = run.streets;
+    streets.components ??= componentLabels(streets.graph);
+    const properties = streets.sourceProperties.get(fsId) ?? {};
+    return describeStreet(
+      streets.graph,
+      fsId,
+      run.floods,
+      streets.components,
+      run.kmPerMinute,
+      {
+        objectIdField: streets.objectIdField,
+        fields: Object.entries(properties),
+        missingOptional: streets.report.missingOptional,
+      },
+      SQUARE_DEG,
+    );
+  }
+
   private scheduleSquaresPost(): void {
     if (this.squaresTimer !== null) return;
     const wait = Math.max(0, this.lastSquaresPost + SQUARES_POST_MS - Date.now());
@@ -508,10 +617,16 @@ export class WalkshedEngine {
   }
 }
 
-function objectId(feature: unknown, field: string): string | null {
+function propertiesOf(feature: unknown): Record<string, unknown> | null {
   if (typeof feature !== 'object' || feature === null) return null;
   const properties = (feature as { properties?: unknown }).properties;
   if (typeof properties !== 'object' || properties === null) return null;
-  const value = (properties as Record<string, unknown>)[field];
+  return properties as Record<string, unknown>;
+}
+
+function objectId(feature: unknown, field: string): string | null {
+  const properties = propertiesOf(feature);
+  if (properties === null) return null;
+  const value = properties[field];
   return value === undefined || value === null ? null : String(value);
 }

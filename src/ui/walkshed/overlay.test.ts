@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { FillFeature, LineFeature } from '../../application/walkshed/protocol';
 import {
   bandColorExpression,
+  WALKSHED_DOWNLOADED_LAYER_ID,
+  WALKSHED_DOWNLOADED_SOURCE_ID,
   WALKSHED_FILL_LAYER_ID,
   WALKSHED_FILL_SOURCE_ID,
   WALKSHED_STREETS_LAYER_ID,
@@ -26,7 +28,7 @@ const fill: FillFeature = {
 };
 const street: LineFeature = {
   type: 'Feature',
-  properties: {},
+  properties: { fsId: 7 },
   geometry: {
     type: 'LineString',
     coordinates: [
@@ -59,6 +61,23 @@ describe('walkshedOverlay', () => {
       'line-width': 1.5,
       'line-opacity': 0.85,
     });
+  });
+
+  it('draws downloaded streets beneath reachable ones and outlines the inspected street', () => {
+    const o = walkshedOverlay([fill], [street], { downloaded: [street], selectedFsId: 7 });
+    expect(o.belowLabels.map((l) => l.id)).toEqual([
+      WALKSHED_FILL_LAYER_ID,
+      WALKSHED_DOWNLOADED_LAYER_ID,
+      WALKSHED_STREETS_LAYER_ID,
+    ]);
+    expect(o.onTop.map((l) => (l.type === 'line' ? [l.source, l.filter] : null))).toEqual([
+      [WALKSHED_DOWNLOADED_SOURCE_ID, ['==', ['get', 'fsId'], 7]],
+      [WALKSHED_STREETS_SOURCE_ID, ['==', ['get', 'fsId'], 7]],
+    ]);
+  });
+
+  it('outlines nothing when no street layer is shown', () => {
+    expect(walkshedOverlay([fill], null, { selectedFsId: 7 }).onTop).toEqual([]);
   });
 
   it('colours by band index', () => {

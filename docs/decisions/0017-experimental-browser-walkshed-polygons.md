@@ -37,6 +37,14 @@ Developers need to see walkshed polygons around user-placed locations before the
 - Fill `#1e40af` at opacity 0.30, beneath basemap labels, with no outline.
 - Overlap flattening is implemented but switched off, with no control.
 - Reachable streets are a debug layer, off by default.
+- Downloaded streets (every loaded street) are a second debug layer, also off by default.
+- Street inspection (debug): after a build, clicking a street in either debug layer, or entering its object id in the Debug section, opens a details card over the map. The card shows:
+  - the layer's attributes as downloaded, with missing optional fields marked
+  - length, vertices, end nodes with their segment counts, and other nodes within 1 m that are not joined
+  - the download squares
+  - for each built location, the walk minutes at both ends and whether the street was reached, partly reached, connected but beyond the walk time, or not connected
+
+  The card stays open until it is closed, Escape is pressed, another street is inspected, or a new build or Clear runs. It can be copied as JSON. Inspection changes no results.
 
 **Runtime.**
 - All downloads and calculations run in one module worker. The page owns settings, drawing and timing.
@@ -61,7 +69,7 @@ Developers need to see walkshed polygons around user-placed locations before the
   - **ISC:** `quickselect`, `tinyqueue`, `internmap`
   - **Unlicense:** `robust-predicates`
   - **`(EDL-1.0 OR EPL-1.0)`:** `@turf/jsts` and `jsts`, used by `@turf/buffer`. This project uses them under EDL-1.0, a BSD-style licence.
-- Bundle effect: Turf is imported only by the worker. The main entry chunk grows from 434.87 kB (134.44 kB gzip) to 452.09 kB (139.74 kB gzip) for the walkshed panel, state and worker client, and contains no Turf code. The emitted worker chunk is 414.93 kB (106.86 kB gzip), most of it the buffer operation's geometry dependencies; it is downloaded when the page first starts the worker.
+- Bundle effect: Turf is imported only by the worker. The main entry chunk grows from 434.87 kB (134.44 kB gzip) to 460.41 kB (141.94 kB gzip) for the walkshed panel, state, street inspection and worker client, and contains no Turf code. The emitted worker chunk is 418.07 kB (107.84 kB gzip), most of it the buffer operation's geometry dependencies; it is downloaded when the page first starts the worker.
 - Performance: measured only on the synthetic test fixture served locally (one location about 1.3–4 s from a cold start, 50 locations about 2.9 s). Build times and worker memory with a regional street layer have not been measured.
 
 ## Alternatives considered

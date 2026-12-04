@@ -39,7 +39,18 @@ interface MapViewProps {
   onBasemapState: (state: BasemapState) => void;
   locations?: LocationInteraction;
   controller?: RefObject<MapController | null>;
+  inspect?: FeatureInspection | undefined;
 }
+
+/** Clicking a feature in one of these layers reports its numeric `fsId` property. */
+export interface FeatureInspection {
+  /** Layer ids, most specific first; layers not in the style are skipped. */
+  layers: readonly string[];
+  onPick: (fsId: number) => void;
+}
+
+/** Lines are thin, so clicks within this many pixels count as hits. */
+const PICK_TOLERANCE_PX = 4;
 
 export interface LocationInteraction {
   items: readonly Location[];
@@ -87,6 +98,7 @@ export function MapView({
   onBasemapState,
   locations,
   controller,
+  inspect,
 }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -165,6 +177,11 @@ export function MapView({
     };
   }, [controller]);
 
+  const inspection = useRef(inspect);
+  useEffect(() => {
+    inspection.current = inspect;
+  }, [inspect]);
+
   const interaction = useRef(locations);
   useEffect(() => {
     interaction.current = locations;
@@ -186,6 +203,21 @@ export function MapView({
       })[0]?.properties?.id;
       return typeof id === 'string' ? id : null;
     };
+    const pickableAt = (point: { x: number; y: number }): number | null => {
+      const current = inspection.current;
+      if (!current) return null;
+      const t = PICK_TOLERANCE_PX;
+      const box: [[number, number], [number, number]] = [
+        [point.x - t, point.y - t],
+        [point.x + t, point.y + t],
+      ];
+      for (const layer of current.layers) {
+        if (!map.getLayer(layer)) continue;
+        const fsId = map.queryRenderedFeatures(box, { layers: [layer] })[0]?.properties?.fsId;
+        if (typeof fsId === 'number') return fsId;
+      }
+      return null;
+    };
     const onClick = (event: MapLayerMouseEvent) => {
       const current = interaction.current;
       if (!current) return;
@@ -194,8 +226,16 @@ export function MapView({
         return;
       }
       const id = markerAt(event.point);
-      if (id) current.onSelect(id);
-      else if (current.addMode) current.onAdd(event.lngLat.lng, event.lngLat.lat);
+      if (id) {
+        current.onSelect(id);
+        return;
+      }
+      if (current.addMode) {
+        current.onAdd(event.lngLat.lng, event.lngLat.lat);
+        return;
+      }
+      const fsId = pickableAt(event.point);
+      if (fsId !== null) inspection.current?.onPick(fsId);
       else current.onSelect(null);
     };
     const start = (event: MapLayerMouseEvent | MapLayerTouchEvent) => {
@@ -231,11 +271,14 @@ export function MapView({
     const hover = (event: MapLayerMouseEvent) => {
       if (dragging) return;
       const over = markerAt(event.point) !== null;
+      const addMode = interaction.current?.addMode === true;
       map.getCanvas().style.cursor = over
         ? 'grab'
-        : interaction.current?.addMode
+        : addMode
           ? 'crosshair'
-          : '';
+          : pickableAt(event.point) !== null
+            ? 'pointer'
+            : '';
     };
     map.on('click', onClick);
     map.on('mousedown', start);

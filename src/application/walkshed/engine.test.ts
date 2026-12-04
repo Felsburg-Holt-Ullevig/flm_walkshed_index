@@ -204,4 +204,32 @@ describe('WalkshedEngine', () => {
     expect(reply(10)?.streets).toHaveLength(451);
     engine.dispose();
   });
+
+  it('lists downloaded streets and inspects one street for the last run only', async () => {
+    const { engine, posted } = setup(fakeClient());
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    await engine.handle({ type: 'downloaded', requestId: 1, runId: 1 });
+    await engine.handle({ type: 'inspect', requestId: 2, runId: 1, fsId: 1 });
+    await engine.handle({ type: 'inspect', requestId: 3, runId: 1, fsId: 9999 });
+    await engine.handle({ type: 'inspect', requestId: 4, runId: 99, fsId: 1 });
+    const reply = (id: number) => posted.find((m) => 'requestId' in m && m.requestId === id);
+    const lines = reply(1);
+    if (lines?.type !== 'downloadedReady') throw new Error('no downloaded reply');
+    expect(lines.streets.length).toBe(syntheticNetwork().length);
+    expect(lines.streets[0]?.properties).toEqual({ fsId: 1 });
+
+    const inspected = reply(2);
+    if (inspected?.type !== 'inspected' || !inspected.detail) throw new Error('no detail');
+    expect(inspected.detail.fields).toEqual([
+      ['OBJECTID', 1],
+      ['highway', 'primary'],
+    ]);
+    expect(inspected.detail.missingOptional).toEqual(['sidewalk']);
+    expect(inspected.detail.locations).toHaveLength(1);
+    expect(inspected.detail.locations[0]?.locationId).toBe('A');
+    expect(reply(3)).toMatchObject({ type: 'inspected', detail: null });
+    expect(reply(4)).toMatchObject({ type: 'inspected', detail: null });
+    engine.dispose();
+  });
 });

@@ -209,3 +209,89 @@ test('fits a 390 px wide screen', async ({ page }) => {
   expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
   await page.screenshot({ path: 'data/staging/prototype/walkshed-narrow.png', fullPage: true });
 });
+
+const inspector = (page: Page) => page.locator('.street-inspector');
+
+/**
+ * Centres the map on location A at zoom 15 (0.001° is about 45 px east-west) and clicks an
+ * offset from the centre until a street card opens. A click during the flight stops it short
+ * of the centre and the map exposes no flight-end signal, so each attempt re-centres and waits
+ * out the animation.
+ */
+async function clickStreet(page: Page, dx: number, dy: number) {
+  await expect(async () => {
+    // A missed click clears the selection, which hides Zoom to, so select again each time.
+    await page.locator('.location-row').first().click();
+    await page.getByRole('button', { name: 'Zoom to' }).click();
+    await page.waitForTimeout(3500);
+    const box = await page.getByTestId('map').boundingBox();
+    if (!box) throw new Error('no map');
+    await page.mouse.click(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
+    await expect(inspector(page)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30000 });
+}
+
+test('clicking a reachable street shows its details, which stay open for copying', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await builtOne(page);
+  await openDebug(page);
+  await showStreets(page).check();
+  await expect
+    .poll(async () => Number(await mapArea(page).getAttribute('data-walkshed-streets')))
+    .toBeGreaterThan(0);
+  // The disconnected footway A snaps to, running east from (-104.9995, 40.0005).
+  await clickStreet(page, 24, 10);
+  const card = inspector(page);
+  await expect(card.getByRole('heading', { level: 2 })).toContainText('Street');
+  await expect(card.locator('tr[data-reach="partly"]')).toContainText(
+    'The location snapped onto this street.',
+  );
+  await expect(card.getByRole('row', { name: 'highway footway' })).toBeVisible();
+  await expect(card.getByRole('row', { name: 'name (null)' })).toBeVisible();
+
+  // A click on empty map leaves the card in place.
+  const map = await page.getByTestId('map').boundingBox();
+  if (!map) throw new Error('no map');
+  await page.mouse.click(map.x + map.width - 40, map.y + map.height - 60);
+  await expect(card).toBeVisible();
+
+  await card.getByRole('button', { name: 'Copy as JSON' }).click();
+  await expect(card.getByRole('status')).toHaveText('Details copied.');
+  const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+  expect(String(copied.street.objectId)).toBe(await card.getAttribute('data-fsid'));
+  expect(copied.walksheds[0]).toMatchObject({ location: A.name, reach: 'partly', snapped: true });
+  expect(copied.street.fields.highway).toBe('footway');
+
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+});
+
+test('downloaded streets explain why a street was not reached', async ({ page }) => {
+  await builtOne(page);
+  await openDebug(page);
+  await page.getByLabel('Show downloaded streets').check();
+  await expect
+    .poll(async () => Number(await mapArea(page).getAttribute('data-walkshed-downloaded')))
+    .toBeGreaterThan(0);
+  // The separate diagonal street from (-104.997, 40.000) to (-104.995, 40.002).
+  await clickStreet(page, 154, -18);
+  await expect(inspector(page).locator('tr[data-reach="not-connected"]')).toContainText(A.name);
+});
+
+test('a street can be inspected by object id from the keyboard', async ({ page }) => {
+  await builtOne(page);
+  await openDebug(page);
+  const field = page.getByLabel('Street object id');
+  await field.fill('999999');
+  await field.press('Enter');
+  await expect(inspector(page)).toContainText('No street with object id 999999');
+  await field.fill('1');
+  await field.press('Enter');
+  await expect(inspector(page)).toBeFocused();
+  await expect(inspector(page).getByRole('heading', { level: 2 })).toContainText('Street 1');
+  await page.keyboard.press('Escape');
+  await expect(inspector(page)).toHaveCount(0);
+});

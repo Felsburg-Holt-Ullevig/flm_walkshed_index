@@ -378,6 +378,67 @@ li[data-selected] .location-number {
 .walkshed-status[data-kind="error"] {
   color: var(--cdot-red);
 }
+/* Walkshed street inspector (debug) */
+
+.walkshed-inspect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+  margin: 0.5rem 0;
+}
+.street-inspector {
+  position: absolute;
+  top: 2.75rem;
+  left: 0.75rem;
+  z-index: 2;
+  width: min(26rem, calc(100% - 4.5rem));
+  max-height: calc(100% - 4.5rem);
+  overflow: auto;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 5px solid #c2410c;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+  font-size: 0.8125rem;
+  user-select: text;
+  cursor: auto;
+}
+.street-inspector:focus-visible {
+  outline: 3px solid var(--focus);
+}
+.street-inspector header {
+  display: flex;
+  gap: 0.5rem;
+  align-items: start;
+  justify-content: space-between;
+}
+.street-inspector h2 {
+  margin: 0.25rem 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.street-inspector h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.875rem;
+}
+.street-inspector table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.street-inspector th,
+.street-inspector td {
+  padding: 0.125rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.street-inspector .hint:empty {
+  display: none;
+}
+
 .walkshed-debug {
   margin-top: 0.75rem;
   font-size: 0.875rem;

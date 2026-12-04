@@ -3,6 +3,7 @@
  * the geometry library out of the page bundle.
  */
 import type { FillFeature } from '../../domain/walkshed/display';
+import type { StreetDetail } from '../../domain/walkshed/inspect';
 import type { StoreStats } from './square-store';
 
 export type { FillFeature };
@@ -86,9 +87,12 @@ export type BuildReply =
 
 export interface LineFeature {
   type: 'Feature';
-  properties: Record<string, never>;
+  /** Object id of the street feature the line belongs to. */
+  properties: { fsId: number };
   geometry: { type: 'LineString'; coordinates: [number, number][] };
 }
+
+export type { StreetDetail };
 
 export type SourceCheck =
   | { ok: true; objectIdField: string; maxRecordCount: number; missingOptional: string[] }
@@ -102,7 +106,9 @@ export type ToWorker =
   | { type: 'build'; runId: number; request: BuildRequest }
   | { type: 'cancel'; runId: number }
   | { type: 'display'; requestId: number; runId: number; locationIds: string[] }
-  | { type: 'streets'; requestId: number; runId: number; locationIds: string[] };
+  | { type: 'streets'; requestId: number; runId: number; locationIds: string[] }
+  | { type: 'downloaded'; requestId: number; runId: number }
+  | { type: 'inspect'; requestId: number; runId: number; fsId: number };
 
 export type FromWorker =
   | BuildReply
@@ -110,5 +116,7 @@ export type FromWorker =
   | { type: 'sourceChecked'; requestId: number; result: SourceCheck }
   | { type: 'displayed'; requestId: number; runId: number; fill: FillFeature[] }
   | { type: 'streetsReady'; requestId: number; runId: number; streets: LineFeature[] }
+  | { type: 'downloadedReady'; requestId: number; runId: number; streets: LineFeature[] }
+  | { type: 'inspected'; requestId: number; runId: number; detail: StreetDetail | null }
   | { type: 'squares'; statusLine: string; stats: StoreStats }
   | { type: 'failed'; requestId: number | null; runId: number | null; error: string };

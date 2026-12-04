@@ -10,6 +10,8 @@ function requestIds(message: ToWorker): { requestId: number | null; runId: numbe
       return { requestId: message.requestId, runId: null };
     case 'display':
     case 'streets':
+    case 'downloaded':
+    case 'inspect':
       return { requestId: message.requestId, runId: message.runId };
     case 'build':
       return { requestId: null, runId: message.runId };
