@@ -181,6 +181,17 @@ joins passed for 576 block groups. All B08201 requested quartets were missing an
 remain unavailable. Earlier pending live-ingestion statements are historical.
 
 
+## Experimental browser walkshed checks
+
+Scope: decision 0017. All checks use synthetic or fixture street data. They establish that the code computes what it specifies; they make no claim about regional accuracy, street-layer coverage or fitness of the method for analysis.
+
+- Vitest suites cover `src/domain/walkshed/` (distance, snapping with tie rules, graph building, flood, crossing cost, sampling, contour shape, per-location computation, display bands, result rows and settings validation), `src/domain/prefetch-grid.ts`, `src/adapters/featureserver/` (client paging, failures, metadata checks, line conversion), `src/adapters/storage/walkshed-source-store.ts`, `src/application/walkshed/` (build engine, square store) and `src/ui/walkshed/overlay.ts`. Expected values for the pure modules are recorded outputs of the geometry package at its pinned version (`@turf/*` 7.5.1); a version change requires re-recording them with approval, not editing them to pass.
+- `tests/browser/walkshed.spec.ts` drives the built page against the real local FeatureServer (`tools/featureserver/`) serving a synthetic fixture: setting the source, building, the Debug section and the narrow-screen layout. It needs Python 3.9 or newer with SQLite R-tree support, in addition to the requirements of the other browser tests.
+- `pnpm test:featureserver` runs 20 checks of the local server (paging, filters, projections, injected failures) in Node with Python 3.9 or newer.
+- Manual comparison against the developer's own street layer and reference results is done by the developer and recorded separately; it is not automated.
+
+Limits: the polygon method has no approved benchmark. Timing and worker-size figures are development measurements, not performance evidence for the CDOT host. Screen-reader announcement of the status line has not been tested.
+
 ## Local prototype readiness review (November 9, 2026)
 
 The local experiment supports cached Census ingestion, experimental 25/50-foot
