@@ -1413,3 +1413,22 @@ hand-off notes (exact exported names and signatures later phases depend on).
   (277 tests) pass; `pnpm build`/`test:browser` not run (no UI change).
   Hand-off: `computeWalkshed(graph, req)`, `REASON_TEXT`, `fillFeatures(entries,
   flatten)`, `buildGraph(features)`, `SquareStore`, `FeatureServerClient`.
+- 2026-12-04 — Phase 4. T4.1 (Sonnet), T4.2 (Sonnet), T4.3 (Opus, by the
+  orchestrator). No send-backs. Deviations: the protocol adds a `failed`
+  reply (`requestId`/`runId`, error text) for errors thrown outside the
+  engine's own handling; the engine reports `streetsMs` as download time and
+  `networkMs` as graph-build time (both 0 when reused); foreground squares use
+  500 pages and 60 s per request (R13 foreground constants). T4.2: a changed
+  source re-plans at once (no debounce); `ready` counts the current source's
+  squares only. Bundle check: `src/workers/walkshed.ts` is not yet imported
+  by the page (T5.4 wires it), so `pnpm build` output is unchanged from
+  Phase 0 (main `index` 434.87 kB / 134.44 kB gzip; `MapView` 1,065.95 kB /
+  294.40 kB gzip) and contains no `isobands`. The worker built alone with
+  Vite: 583.92 kB minified, 122.93 kB gzip; T5.4 records the emitted worker
+  chunk. Review gate: `pnpm lint` (4 pre-existing CSS warnings),
+  `pnpm typecheck`, `pnpm test` (283 tests), `pnpm build` pass;
+  `test:browser` not run (no UI change). Hand-off:
+  `createWalkshedClient(makeWorker?)` → `configure`, `setPoints`,
+  `setHidden`, `checkSource`, `build(runId, request)`, `cancel`,
+  `display(runId, ids)`, `streets(runId, ids)`, `onEvent`, `dispose`;
+  protocol types in `src/application/walkshed/protocol.ts`.
