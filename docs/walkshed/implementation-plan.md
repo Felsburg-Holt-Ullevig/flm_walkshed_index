@@ -1383,3 +1383,13 @@ hand-off notes (exact exported names and signatures later phases depend on).
   Windows). Review gate: `pnpm test:featureserver` → `PASS — 20/20 checks
   passed`; `pnpm lint` exit 0, 4 warnings, none in `tools/featureserver/`.
   `pnpm typecheck`/`test`/`build` not rerun (no TypeScript or app change).
+- 2026-12-04 — Phase 2. T2.1 (Haiku, high effort): eleven `@turf/*` packages
+  at exactly 7.5.1 and `@types/geojson` 7946.0.16 (dev); one version of every
+  `@turf/*` package (`pnpm why @turf/helpers` → 7.5.1 only); transitive
+  `@turf/jsts` 2.7.2 and `jsts` 2.7.1 under `(EDL-1.0 OR EPL-1.0)`; Dependabot
+  ignores `@turf/*` majors. Bundle unchanged (nothing imports Turf yet).
+  T2.2 (Opus): decision 0017 with licences; index row; `src/domain/README.md`
+  paragraph. The bundle-effect line in 0017 is completed after T4.3. Review
+  gate: `pnpm install --frozen-lockfile`, `lint` (4 pre-existing CSS
+  warnings), `typecheck`, `test` (117) and `build` pass; `test:browser` not
+  rerun (no app code change). No send-backs.
