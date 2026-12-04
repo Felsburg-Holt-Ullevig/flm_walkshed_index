@@ -30,8 +30,18 @@ import {
 import { type Place, zoomFor } from '../../domain/place-search';
 import { LocationsPanel } from '../locations/LocationsPanel';
 import { locationsOverlay } from '../locations/overlay';
-import type { BasemapState, LocationInteraction, MapController } from '../map/MapView';
+import { mergeOverlays } from '../map/compose-style';
+import type {
+  BasemapState,
+  FeatureInspection,
+  LocationInteraction,
+  MapController,
+} from '../map/MapView';
 import { PlaceSearch } from '../search/PlaceSearch';
+import { WALKSHED_INSPECT_LAYER_IDS, walkshedOverlay } from '../walkshed/overlay';
+import { StreetInspector } from '../walkshed/StreetInspector';
+import { useWalkshed } from '../walkshed/use-walkshed';
+import { WalkshedPanel } from '../walkshed/WalkshedPanel';
 
 // The map engine is the largest dependency; loading it separately lets the page shell render first.
 const MapView = lazy(() =>
@@ -157,10 +167,23 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, [addMode, undo, redo]);
 
+  const walkshed = useWalkshed(locations, controller);
   const glyphs = useMemo(() => localGlyphsUrl(), []);
-  const overlays = useMemo(
+  const walkshedLayers = useMemo(
+    () =>
+      walkshedOverlay(walkshed.fill, walkshed.streets, {
+        downloaded: walkshed.downloaded,
+        selectedFsId: walkshed.inspection?.fsId ?? null,
+      }),
+    [walkshed.fill, walkshed.streets, walkshed.downloaded, walkshed.inspection],
+  );
+  const locationLayers = useMemo(
     () => locationsOverlay(locations, selectedId, glyphs),
     [locations, selectedId, glyphs],
+  );
+  const overlays = useMemo(
+    () => mergeOverlays(walkshedLayers, locationLayers),
+    [walkshedLayers, locationLayers],
   );
   const interaction = useMemo<LocationInteraction>(
     () => ({
@@ -172,6 +195,12 @@ export function AppShell() {
       onMove: (id, lng, lat) => dispatch({ type: 'move', id, lng, lat }),
     }),
     [locations, selectedId, addMode, add],
+  );
+
+  const pick = walkshed.inspect;
+  const featureInspection = useMemo<FeatureInspection | undefined>(
+    () => (pick ? { layers: WALKSHED_INSPECT_LAYER_IDS, onPick: pick } : undefined),
+    [pick],
   );
 
   const [places, setPlaces] = useState<Place[]>([]);
@@ -235,7 +264,12 @@ export function AppShell() {
         />
       </header>
       <main className="app-body">
-        <aside id="panel" className="panel" aria-label="Locations and map options" tabIndex={-1}>
+        <aside
+          id="panel"
+          className="panel"
+          aria-label="Locations, walksheds and map options"
+          tabIndex={-1}
+        >
           <LocationsPanel
             locations={locations}
             selectedId={selectedId}
@@ -264,6 +298,7 @@ export function AppShell() {
               Browser storage is unavailable; locations will not be kept after reload.
             </p>
           )}
+          <WalkshedPanel {...walkshed.panel} defaultOpen={startOpen} />
           {/* Narrow screens stack the panel above the map, so the options start collapsed there. */}
           <details className="panel-options" open={startOpen}>
             <summary>Map options</summary>
@@ -281,7 +316,15 @@ export function AppShell() {
           <p className="build panel-content">Build {__APP_COMMIT__}</p>
         </aside>
         {/* MapLibre labels its canvas as the "Map" region, so this wrapper adds no landmark. */}
-        <div className="map-area" data-basemap={basemapId} data-basemap-state={basemapState.kind}>
+        <div
+          className="map-area"
+          data-basemap={basemapId}
+          data-basemap-state={basemapState.kind}
+          data-walkshed-state={walkshed.state}
+          data-walkshed-count={walkshed.fillCount}
+          data-walkshed-streets={walkshed.streetCount}
+          data-walkshed-downloaded={walkshed.downloadedCount}
+        >
           <Suspense fallback={null}>
             <MapView
               basemapId={basemapId}
@@ -290,8 +333,17 @@ export function AppShell() {
               onBasemapState={onBasemapState}
               locations={interaction}
               controller={controller}
+              inspect={featureInspection}
             />
           </Suspense>
+          {walkshed.inspection && walkshed.inspectionContext && (
+            <StreetInspector
+              key={walkshed.inspection.fsId}
+              inspection={walkshed.inspection}
+              context={walkshed.inspectionContext}
+              onClose={walkshed.closeInspection}
+            />
+          )}
           <div
             role="status"
             className="map-status"

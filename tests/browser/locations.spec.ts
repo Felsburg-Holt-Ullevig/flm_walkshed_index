@@ -25,7 +25,9 @@ test('adds locations on the map and keeps them after reload', async ({ page }) =
   const add = page.getByRole('button', { name: 'Add on map' });
   await add.click();
   await expect(add).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('status')).toContainText('Click the map to add a location');
+  await expect(page.locator('.map-area').getByRole('status')).toContainText(
+    'Click the map to add a location',
+  );
   const map = page.locator('.maplibregl-canvas');
   await map.click({ position: { x: 300, y: 300 } });
   await map.click({ position: { x: 500, y: 400 } });
@@ -101,9 +103,9 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
 test('clears all locations with an undo offer', async ({ page }) => {
   await addOnMap(page, 400, 300);
   await addOnMap(page, 700, 300);
-  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.locator('.locations').getByRole('button', { name: 'Clear' }).click();
   await expect(items(page)).toHaveCount(0);
-  const status = page.getByRole('status');
+  const status = page.locator('.map-area').getByRole('status');
   await expect(status).toContainText('Cleared 2 locations.');
   await status.getByRole('button', { name: 'Undo' }).click();
   await expect(items(page)).toHaveCount(2);
@@ -115,7 +117,10 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   await ready(page);
   // Without a pointer, a location is added by finding a place and accepting the offer to add one.
   const search = page.getByRole('combobox', { name: 'Search places' });
-  const offer = page.getByRole('status').getByRole('button', { name: 'Add location here' });
+  const offer = page
+    .locator('.map-area')
+    .getByRole('status')
+    .getByRole('button', { name: 'Add location here' });
   for (let count = 1; count <= 2; count++) {
     await search.fill('golde');
     // Place names load on first focus, so wait for a result before choosing it.
@@ -144,7 +149,7 @@ test('searches shipped place names and user locations', async ({ page }) => {
   await expect(options.first()).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(search).toHaveAttribute('aria-expanded', 'false');
-  const status = page.getByRole('status');
+  const status = page.locator('.map-area').getByRole('status');
   await expect(status).toContainText('Showing Golden.');
   await status.getByRole('button', { name: 'Add location here' }).click();
   await expect(items(page)).toHaveCount(1);

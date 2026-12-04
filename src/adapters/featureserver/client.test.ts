@@ -1,0 +1,216 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FeatureServerClient, type FetchLike } from './client';
+
+const LAYER = 'http://127.0.0.1:8086/arcgis/rest/services/net/FeatureServer/0';
+const RECT = [-105.1, 39.7, -105.0, 39.8];
+
+const METADATA = {
+  geometryType: 'esriGeometryPolyline',
+  objectIdField: 'fid',
+  maxRecordCount: 2,
+  fields: [
+    { name: 'fid', type: 'esriFieldTypeOID' },
+    { name: 'highway', type: 'esriFieldTypeString' },
+  ],
+};
+
+function feature(fid: number) {
+  return {
+    type: 'Feature',
+    geometry: {
+      type: 'LineString',
+      coordinates: [
+        [-105.05, 39.75],
+        [-105.04, 39.76],
+      ],
+    },
+    properties: { fid, highway: 'footway' },
+  };
+}
+
+function page(fids: number[], more = false) {
+  return {
+    type: 'FeatureCollection',
+    features: fids.map(feature),
+    ...(more ? { exceededTransferLimit: true } : {}),
+  };
+}
+
+type Reply = { ok?: boolean; status?: number; body?: unknown; notJson?: true };
+
+/** Serves metadata for "?f=json" and the queued replies, in order, for page queries. */
+function fakeFetch(metadata: unknown, pages: Reply[]): { fetchImpl: FetchLike; calls: string[] } {
+  const calls: string[] = [];
+  const queue = [...pages];
+  const fetchImpl: FetchLike = async (url) => {
+    calls.push(url);
+    const reply: Reply = url.endsWith('?f=json') ? { body: metadata } : (queue.shift() ?? {});
+    return {
+      ok: reply.ok ?? true,
+      status: reply.status ?? 200,
+      json: async () => {
+        if (reply.notJson) throw new SyntaxError('Unexpected token');
+        return reply.body;
+      },
+    };
+  };
+  return { fetchImpl, calls };
+}
+
+const OPTS = { pageCap: 5, timeoutMs: 30000 };
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('FeatureServerClient.fetchSquare', () => {
+  it('collects two pages and reuses cached metadata on the next square', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [
+      { body: page([1, 2], true) },
+      { body: page([3]) },
+      { body: page([1, 2], true) },
+      { body: page([3]) },
+    ]);
+    const client = new FeatureServerClient(fetchImpl);
+    const first = await client.fetchSquare(LAYER, RECT, null, OPTS);
+    expect(first.ok).toBe(true);
+    if (first.ok) {
+      expect(first.payload.features).toHaveLength(3);
+      expect(first.payload.objectIdField).toBe('fid');
+      expect(first.requests).toBe(3);
+      expect(first.pages).toBe(2);
+    }
+    const second = await client.fetchSquare(LAYER, RECT, null, OPTS);
+    expect(second.requests).toBe(2);
+    expect(second.pages).toBe(2);
+    expect(client.lastMetadata(LAYER)?.ok).toBe(true);
+  });
+
+  it('counts only the page request when metadata is already cached', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [{ body: page([1]) }, { body: page([2]) }]);
+    const client = new FeatureServerClient(fetchImpl);
+    await client.checkLayer(LAYER, null, 1000);
+    const result = await client.fetchSquare(LAYER, RECT, null, OPTS);
+    expect(result.requests).toBe(1);
+  });
+
+  it('reports tooBig when the page cap is reached', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [{ body: page([1, 2], true) }, { body: page([3]) }]);
+    const client = new FeatureServerClient(fetchImpl);
+    const result = await client.fetchSquare(LAYER, RECT, null, { pageCap: 1, timeoutMs: 1000 });
+    expect(result).toMatchObject({ ok: false, tooBig: true });
+  });
+
+  it('reports an HTTP error status', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [{ ok: false, status: 500 }]);
+    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
+    expect(result).toMatchObject({
+      ok: false,
+      error: 'Street download failed: page 1 returned HTTP 500',
+    });
+  });
+
+  it('reports a server error body sent with HTTP 200', async () => {
+    const body = { error: { code: 400, message: 'Bad', details: ['x'] } };
+    const { fetchImpl } = fakeFetch(METADATA, [{ body }]);
+    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
+    expect(result).toMatchObject({
+      ok: false,
+      error: 'Street download failed: page 1: server error 400 Bad (x)',
+    });
+  });
+
+  it('reports a response that is not JSON', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [{ notJson: true }]);
+    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
+    expect(result).toMatchObject({
+      ok: false,
+      error: 'Street download failed: page 1: response is not JSON',
+    });
+  });
+
+  it('names the host when the request cannot be sent', async () => {
+    const fetchImpl: FetchLike = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
+    expect(result).toMatchObject({ ok: false });
+    expect(!result.ok && result.error).toContain('could not reach 127.0.0.1:8086');
+    expect(!result.ok && result.error).toContain('(Failed to fetch)');
+  });
+
+  it('times out a request that never answers', async () => {
+    vi.useFakeTimers();
+    const fetchImpl: FetchLike = (url, init) =>
+      url.endsWith('?f=json')
+        ? Promise.resolve({ ok: true, status: 200, json: async () => METADATA })
+        : new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () =>
+              reject(new Error('The operation was aborted')),
+            );
+          });
+    const pending = new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(await pending).toMatchObject({
+      ok: false,
+      error: 'Street download failed: page 1 timed out after 30 s',
+    });
+  });
+
+  it('reports aborted when the caller aborts', async () => {
+    const controller = new AbortController();
+    const fetchImpl: FetchLike = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => reject(new Error('aborted by caller')));
+      });
+    const pending = new FeatureServerClient(fetchImpl).fetchSquare(
+      LAYER,
+      RECT,
+      controller.signal,
+      OPTS,
+    );
+    controller.abort();
+    expect(await pending).toMatchObject({ ok: false, error: 'aborted' });
+  });
+
+  it('rejects an object id repeated within a square', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [{ body: page([4, 5], true) }, { body: page([5]) }]);
+    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
+    expect(result).toMatchObject({
+      ok: false,
+      error: 'Street download failed: page 2: object id 5 was sent twice',
+    });
+  });
+
+  it('rejects a continuation flag on an empty page', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [{ body: page([], true) }]);
+    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
+    expect(result).toMatchObject({
+      ok: false,
+      error: 'Street download failed: page 1: server reported more features but sent none',
+    });
+  });
+
+  it('rejects metadata that lacks the highway field', async () => {
+    const meta = { ...METADATA, fields: [{ name: 'fid', type: 'esriFieldTypeOID' }] };
+    const { fetchImpl } = fakeFetch(meta, []);
+    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
+    expect(result).toMatchObject({
+      ok: false,
+      error: 'Street download failed: service lacks field "highway"',
+    });
+  });
+});
+
+describe('FeatureServerClient.checkLayer', () => {
+  it('returns a failed check instead of rejecting on a network error', async () => {
+    const fetchImpl: FetchLike = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    const client = new FeatureServerClient(fetchImpl);
+    const check = await client.checkLayer(LAYER, null, 1000);
+    expect(check.ok).toBe(false);
+    expect(client.lastMetadata(LAYER)).toEqual(check);
+    expect(client.lastMetadata('http://other/FeatureServer/0')).toBeNull();
+  });
+});

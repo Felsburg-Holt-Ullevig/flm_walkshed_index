@@ -8,3 +8,5 @@ Implemented: `reachability.ts` performs source-node shortest paths and source-or
 
 
 `allocation.ts` implements experimental area/representative-point weights, nullable additive totals, paired household rates and unique-union bookkeeping. Geometry measurements and source-format validation are adapter responsibilities; this module imports no GIS, browser, storage or service code. Derived uncertainty remains unquantified.
+
+The walkshed modules under `src/domain/walkshed/` are pure. They may import `@turf/*` 7.5.1 packages as a geometry library and `geojson` types, and never import adapters, UI or workers. Their method and pinned library version are recorded in [decision 0017](../../docs/decisions/0017-experimental-browser-walkshed-polygons.md).

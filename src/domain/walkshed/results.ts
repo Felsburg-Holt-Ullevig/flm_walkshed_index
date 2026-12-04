@@ -1,0 +1,45 @@
+/** Which results are shown for the current locations and whether they are out of date. Pure. */
+
+import { locationSignature, type SignatureInput } from './settings';
+
+export interface RunEntry {
+  locationId: string;
+  signature: string;
+  status: 'ok' | 'rejected';
+}
+
+export interface RunRecord {
+  runId: number;
+  entries: RunEntry[];
+}
+
+export interface ResultView {
+  shownIds: string[];
+  stale: boolean;
+}
+
+/**
+ * Derives the displayed state from the last build. Results are kept per location, so a
+ * deleted location drops its polygon without making the remaining results stale, while an
+ * added or changed location (or any changed setting) marks the view stale until the next build.
+ */
+export function resultView(
+  run: RunRecord | null,
+  locations: readonly { id: string; lng: number; lat: number }[],
+  input: SignatureInput,
+): ResultView {
+  if (run === null) return { shownIds: [], stale: false };
+
+  const currentIds = new Set(locations.map((location) => location.id));
+  const shownIds = run.entries
+    .filter((entry) => entry.status === 'ok' && currentIds.has(entry.locationId))
+    .map((entry) => entry.locationId);
+
+  const entryById = new Map(run.entries.map((entry) => [entry.locationId, entry]));
+  const stale = locations.some((location) => {
+    const entry = entryById.get(location.id);
+    return entry === undefined || entry.signature !== locationSignature(location, input);
+  });
+
+  return { shownIds, stale };
+}

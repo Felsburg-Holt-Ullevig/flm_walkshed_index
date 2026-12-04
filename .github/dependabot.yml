@@ -14,6 +14,10 @@ updates:
       # Node type definitions follow the runtime major in .node-version.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Walkshed polygons are pinned to the geometry library version their
+      # reference outputs were recorded with (decision 0017).
+      - dependency-name: "@turf/*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

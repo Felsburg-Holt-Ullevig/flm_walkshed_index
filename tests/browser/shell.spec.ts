@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { stubServices, VECTOR_HOST } from './stubs';
 
 const mapArea = (page: Page) => page.locator('.map-area');
-const status = (page: Page) => page.getByRole('status');
+const status = (page: Page) => page.locator('.map-area').getByRole('status');
 
 test('shows the shell with the Walking focus basemap and no style switcher', async ({ page }) => {
   const errors: string[] = [];
@@ -17,7 +17,7 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   await expect(page.getByRole('group', { name: 'Basemap style' })).toHaveCount(0);
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeChecked();
-  await expect(page.getByText(/^Build /)).toBeVisible();
+  await expect(page.getByText(/^Build [0-9a-f]|^Build local$/)).toBeVisible();
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-walking');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
   await expect(status(page)).toHaveText('Basemap style loaded: Walking focus.');
