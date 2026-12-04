@@ -7,12 +7,24 @@ other copy of this code.
 
 ## How to use this file
 
-- The reference is ES5 JavaScript that calls Turf **6.5.0** through a global
-  `turf` object. The port uses the individual `@turf/*` packages pinned at
-  `6.5.0` (see plan decision D6), so `turf.union(a, b)` becomes
-  `union(a, b)` from `@turf/union`, and so on. Turf 6.5 signatures are the
-  ones shown here; Turf 7 changed several of them, so do not consult Turf 7
-  documentation.
+- The reference is ES5 JavaScript that calls Turf through a global `turf`
+  object. The port uses the individual `@turf/*` packages pinned at
+  **7.5.1** (plan decision D6), imported by name:
+  `import { union } from '@turf/union'`, and so on. GeoJSON types come from
+  `geojson` (`@types/geojson`): `import type { Feature, Polygon } from 'geojson'`.
+- Three Turf 7 functions take ONE FeatureCollection instead of two
+  features. The code below is already written in the Turf 7 form:
+  - `turf.union(turf.featureCollection([a, b]))` → `a ∪ b` (or `null`)
+  - `turf.difference(turf.featureCollection([a, b]))` → `a − b` (or `null`)
+  - `turf.intersect(turf.featureCollection([a, b]))` → `a ∩ b` (or `null`)
+
+  `featureCollection` comes from `@turf/helpers`. Every other Turf call
+  (`area`, `buffer`, `simplify`, `polygonSmooth`, `pointGrid`, `isobands`,
+  `rewind`) keeps the arguments shown.
+- `@turf/area` 7.x measures with an Earth radius of 6,371,008.8 m. Areas
+  are therefore about 0.22 % smaller than an older Turf that used
+  6,378,137 m would report for the same polygon. Hole filling (10 acres) and
+  the speck limit (0.5 acre) are measured the same way.
 - Keep every constant, every comparison (`<` vs `<=`), and the order of
   arithmetic operations. The recorded expectations in section R18 were
   produced by this exact code; a faithful port reproduces them.
@@ -47,14 +59,14 @@ function walkShapeFor(ws) {
 }
 ```
 
-## R2. Distance between two positions (Turf 6.5 `distance`, kilometres)
+## R2. Distance between two positions (Turf `distance`, kilometres)
 
 Graph edge weights and the temporary origin edges use this. The port
 implements it directly (no Turf import in the graph code) with the identical
 formula so weights match bit for bit.
 
 ```js
-// Turf 6.5: degreesToRadians(d) = ((d % 360) * Math.PI) / 180
+// Turf: degreesToRadians(d) = ((d % 360) * Math.PI) / 180
 // earthRadius = 6371008.8 metres; kilometres factor = earthRadius / 1000
 function distanceKm(from, to) {           // from, to: [lng, lat]
   var dLat = degreesToRadians(to[1] - from[1]);
@@ -67,7 +79,8 @@ function distanceKm(from, to) {           // from, to: [lng, lat]
 }
 ```
 
-Recorded values (Turf 6.5.0, `toFixed(12)`):
+Recorded values (`@turf/distance` 7.5.1, `toFixed(12)`; older Turf gives
+the same digits):
 
 | from | to | km |
 |---|---|---|
@@ -527,9 +540,12 @@ the displayed band's outline (R18 cases A and B show this).
 
 ## R9. Boundary shape (contour tracing and cleanup)
 
-Port this file whole into the shape module. Turf calls map to `@turf/*@6.5.0`:
-`area`, `simplify`, `buffer`, `polygonSmooth` (`@turf/polygon-smooth`),
-`pointGrid` (`@turf/point-grid`), `isobands`, `union`, `rewind`, `intersect`.
+Port this file whole into the shape module. Turf calls map to named imports
+from `@turf/*@7.5.1`: `area`, `simplify`, `buffer`, `polygonSmooth`
+(`@turf/polygon-smooth`), `pointGrid` (`@turf/point-grid`), `isobands`,
+`union`, `rewind`, `intersect`, `featureCollection` (`@turf/helpers`).
+`buffer` may return `undefined` in 7.x when nothing remains; the `step()`
+guard below already treats a non-polygon result as a failed step.
 
 ```js
 var M2_PER_ACRE = 4046.86;
@@ -796,7 +812,7 @@ function contour(samples, budgets, opts) {
       if (isAreal(piece)) {
         if (!running) running = piece;
         else {
-          try { running = turf.union(running, piece) || running; }
+          try { running = turf.union(turf.featureCollection([running, piece])) || running; }
           catch (e) { /* keep the smaller band rather than lose it */ }
         }
       }
@@ -830,7 +846,7 @@ function contour(samples, budgets, opts) {
     for (var oj = oi + 1; oj < order.length && !outer; oj++) outer = cleaned[order[oj]];
     if (!inner || !outer) continue;
     try {
-      var clipped = turf.intersect(inner, outer);
+      var clipped = turf.intersect(turf.featureCollection([inner, outer]));
       if (isAreal(clipped)) cleaned[order[oi]] = clipped;
     } catch (e) { /* keep the unclipped band */ }
   }
@@ -903,7 +919,7 @@ function foldAnalysisUnion(polys) {
   if (!polys || !polys.length) return null;
   var union = polys[0];
   for (var i = 1; i < polys.length; i++) {
-    try { union = turf.union(union, polys[i]); } catch (e) { /* skip */ }
+    try { union = turf.union(turf.featureCollection([union, polys[i]])); } catch (e) { /* skip */ }
   }
   return union;
 }
@@ -922,7 +938,7 @@ function ringFeatures(entries) {
       var ringPoly = band.polygon;
       if (bi > 0 && bands[bi - 1].polygon) {
         try {
-          var diffed = turf.difference(ringPoly, bands[bi - 1].polygon);
+          var diffed = turf.difference(turf.featureCollection([ringPoly, bands[bi - 1].polygon]));
           if (diffed) ringPoly = diffed;
         } catch (err) { /* keep the un-differenced polygon */ }
       }
@@ -963,7 +979,7 @@ function buildFlattenedFillFeatures(entries) {
     var ringPoly = t.union;
     if (smallerUnion) {
       try {
-        var diffed = turf.difference(ringPoly, smallerUnion);
+        var diffed = turf.difference(turf.featureCollection([ringPoly, smallerUnion]));
         if (diffed) ringPoly = diffed;
       } catch (err) { /* keep the un-differenced tier union */ }
     }
@@ -1721,8 +1737,9 @@ Note `+null === 0`, so a null hidden budget is dropped.
 
 ## R18. Synthetic network and recorded walkshed outputs
 
-Recorded with the reference code above and Turf 6.5.0 (shape defaults R1,
-walking speed 2.8 mph, origin snap limit not applied by the reference).
+Recorded with the reference code above in its Turf 7 form and
+`@turf/turf` 7.5.1 (shape defaults R1, walking speed 2.8 mph, origin snap
+limit not applied by the reference). Two runs gave byte-identical output.
 
 Network generator (port to TypeScript in the test helper exactly):
 
@@ -1760,20 +1777,28 @@ shape `{ holeAcres: 10, roundKm: 0.100584, gridKm: 0.024384, offStreetKm: 0.1005
 
 | Case | Input | Snap | Nodes reached | Reachable street features | Grid km (planned = used) | Polygon |
 |---|---|---|---|---|---|---|
-| A | O, [15 min] (1.1265408 km) | [-104.9896, 39.75], key `-104.989600,39.750000`, 0.0221148 km | 246 | 451 | 0.024384 | Polygon, 1 part, 0 holes, 309 vertices, 2,693,094 m², bbox [-105.002736, 39.740223, -104.977645, 39.759736] |
-| B | O, [15, 30, 45 min] | as A | 962 (bands: 246 / 832 / 962) | 1863 | 0.04009442902027576 | 15: 289 v, 2,667,213 m², bbox [-105.00273, 39.740213, -104.977632, 39.759788]; 30: 302 v, 8,867,305 m², bbox [-105.008997, 39.735774, -104.97102, 39.764226]; 45: 373 v, 10,297,227 m², bbox [-105.009014, 39.73577, -104.97101, 39.764243] |
-| C | O, [15], crossing 30 s major / 10 s minor | as A | 187 | 337 | 0.024384 | 301 vertices, 2,063,435 m², bbox [-105.001057, 39.741461, -104.979245, 39.758501] |
+| A | O, [15 min] (1.1265408 km) | [-104.9896, 39.75], key `-104.989600,39.750000`, 0.0221148 km | 246 | 451 | 0.024384 | Polygon, 1 part, 0 holes, 325 vertices, 2,685,477 m², bbox [-105.002736, 39.740253, -104.977645, 39.759793] |
+| B | O, [15, 30, 45 min] | as A | 962 (bands: 246 / 832 / 962) | 1863 | 0.04009442902027576 | 15: 301 v, 2,660,048 m², bbox [-105.00273, 39.740235, -104.977632, 39.759776]; 30: 334 v, 8,847,495 m², bbox [-105.008997, 39.735774, -104.97102, 39.764226]; 45: 373 v, 10,274,224 m², bbox [-105.009014, 39.73577, -104.97101, 39.764243] |
+| C | O, [15], crossing 30 s major / 10 s minor | as A | 187 | 337 | 0.024384 | 309 vertices, 2,059,248 m², bbox [-105.001057, 39.741494, -104.979245, 39.75855] |
 | D | O, [15], crossing 0 s / 0 s | as A | identical to A in every column | | | |
-| E | [-104.99, 39.75] (on a node) | same point, 0 km | 265 | 488 | 0.024384 | 373 vertices, 2,691,543 m², bbox [-105.003062, 39.739905, -104.978042, 39.760066] |
+| E | [-104.99, 39.75] (on a node) | same point, 0 km | 265 | 488 | 0.024384 | 369 vertices, 2,685,249 m², bbox [-105.003062, 39.739936, -104.978042, 39.760093] |
 | G | [-105.011, 39.75] (257 m west of the grid) | reference snapped at 0.256762418 km | | | | FLM must REJECT: no walkable street within 500 ft |
 | H | [-105.015, 39.75] (≈600 m west) | none | | | | rejected by both |
+| T | O, budget 0.01 km | as A | 1 | | 0.024384 | null polygon (below the 0.5-acre speck limit) → FLM `no-reachable-area` |
 
-All polygons are single-part with no holes. Areas are `@turf/area` 6.5.0
+All polygons are single-part with no holes. Areas are `@turf/area` 7.5.1
 square metres rounded to the nearest whole number; bbox values are
 `toFixed(6)`. A faithful port matches these exactly; tests allow ±0.05 % on
 area and ±0.000002° on bbox so that harmless floating-point reordering
 does not fail them, and require exact equality for snap key, node counts
 and street counts.
+
+For comparison with outputs made by older Turf releases: the same code on
+Turf 6.5.0 reached identical nodes and streets in every case, and its
+polygons measured 0.18–0.28 % larger. About 0.22 % of that is the area
+formula's Earth radius alone; the outlines themselves differ by about
+0.1 % of the area (case A: symmetric difference 3,190 m², largest offset
+7 m).
 
 ## R19. Recorded outputs for pure helpers
 

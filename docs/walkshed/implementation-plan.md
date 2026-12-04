@@ -62,10 +62,10 @@ wrong, stop and report.
 | D3 | **Snapping (decision 0011):** nearest point on any street segment within **500 international feet (0.1524 km), inclusive**; ties: smaller distance, then greater snap-point latitude, then lower segment index (segments ordered by object id). No connection distance or time is charged. A location with no street within 500 ft is rejected with the reason "No walkable street within 500 ft"; other locations continue. |
 | D4 | **Walk time:** one visible field, default **15** minutes, whole minutes 1–60. Hidden budgets `[null, null]` (constant). Active budgets = R17 `activeBudgets([visible, ...hidden])`. Displayed band = the band whose minutes equal the visible value. |
 | D5 | **Walking speed:** default **2.8 mph**, valid 0.5–6.0. Budget km = `(speedMph * 1.609344) * (minutes / 60)`. |
-| D6 | **Geometry library:** individual `@turf/*` packages pinned at exactly **6.5.0** (the version the reference outputs were recorded with): `area`, `buffer`, `difference`, `helpers` (types only), `intersect`, `isobands`, `point-grid`, `polygon-smooth`, `rewind`, `simplify`, `union`. Imported only by worker-side code (domain shape/display modules and the engine), never by UI code, so the main bundle does not grow. `@turf/helpers` has named exports only; every other package has a default export. Dependabot ignores major updates for `@turf/*`. |
+| D6 | **Geometry library:** individual `@turf/*` packages pinned at exactly **7.5.1** (the version the expected outputs in reference-code.md R18 were recorded with): `area`, `buffer`, `difference`, `helpers` (`featureCollection`), `intersect`, `isobands`, `point-grid`, `polygon-smooth`, `rewind`, `simplify`, `union`; plus dev dependency `@types/geojson` **7946.0.16** for the GeoJSON types (`import type { … } from 'geojson'`). Use named imports (`import { union } from '@turf/union'`). `union`, `difference` and `intersect` take one FeatureCollection (reference-code.md "How to use"). Imported only by worker-side code (domain shape/display modules and the engine), never by UI code except as `import type`, so the main bundle does not grow. A version change re-records R18 first. Dependabot ignores major updates for `@turf/*`. |
 | D7 | **Worker:** one long-lived module worker (`src/workers/walkshed.ts`) owns the square store, background downloads, street graph and all calculations. The UI thread owns settings, rendering and timing. Messages are typed in `src/application/walkshed/protocol.ts`. |
 | D8 | **Walkability:** every line in the layer is walkable. No class-based blocking. |
-| D9 | **Graph:** nodes join where coordinates agree to 6 decimals (`toFixed(6)` keys). Edge weights are Turf-6.5-identical haversine kilometres (R2). Features are sorted by object id (`fsId`) ascending before building, so download order never changes the graph. Node-id mismatches (splits/merges) are reported in Debug, never repaired. |
+| D9 | **Graph:** nodes join where coordinates agree to 6 decimals (`toFixed(6)` keys). Edge weights are haversine kilometres computed exactly as `@turf/distance` does (R2). Features are sorted by object id (`fsId`) ascending before building, so download order never changes the graph. Node-id mismatches (splits/merges) are reported in Debug, never repaired. |
 | D10 | **Hidden shape settings:** fill holes < 10 acres, grid 80 ft, off-street reach 330 ft (also the rounding radius); grid scaling reference distance 1.25 km; grid cell cap 250,000 (R8, R9). |
 | D11 | **Hidden crossing delays:** major 0 s, minor 0 s, applied by node tier (R10). Zero must give results identical to no penalty. |
 | D12 | **Display:** one fill polygon per location (the displayed band). Fill colour by band index from `["#1e40af", "#3b82f6", "#93c5fd"]` (the single band is index 0, `#1e40af`), fill opacity 0.30, no outline. Fill and reachable streets draw beneath basemap labels; location markers stay on top. |
@@ -349,7 +349,7 @@ in parallel with them; T5.4 follows all three.
 
 ### Phase 2 — Dependencies and decision record
 
-**T2.1 Add Turf 6.5.0 packages (Haiku)**
+**T2.1 Add Turf 7.5.1 packages (Haiku)**
 
 1. **Goal:** add the pinned geometry packages and stop Dependabot proposing
    their next major.
@@ -359,8 +359,11 @@ in parallel with them; T5.4 follows all three.
    only), `.github/dependabot.yml`.
 4. **Contract:**
    - Run exactly:
-     `pnpm add @turf/area@6.5.0 @turf/buffer@6.5.0 @turf/difference@6.5.0 @turf/helpers@6.5.0 @turf/intersect@6.5.0 @turf/isobands@6.5.0 @turf/point-grid@6.5.0 @turf/polygon-smooth@6.5.0 @turf/rewind@6.5.0 @turf/simplify@6.5.0 @turf/union@6.5.0`
-   - Every added version in `package.json` reads exactly `"6.5.0"` (no `^`).
+     `pnpm add @turf/area@7.5.1 @turf/buffer@7.5.1 @turf/difference@7.5.1 @turf/helpers@7.5.1 @turf/intersect@7.5.1 @turf/isobands@7.5.1 @turf/point-grid@7.5.1 @turf/polygon-smooth@7.5.1 @turf/rewind@7.5.1 @turf/simplify@7.5.1 @turf/union@7.5.1`
+     then
+     `pnpm add -D @types/geojson@7946.0.16`
+   - Every added `@turf/*` version in `package.json` reads exactly `"7.5.1"`
+     and `@types/geojson` reads `"7946.0.16"` (no `^`).
    - In `.github/dependabot.yml`, under the npm `ignore:` list, add:
      ```yaml
            # Walkshed polygons are pinned to the geometry library version their
@@ -373,8 +376,9 @@ in parallel with them; T5.4 follows all three.
 6. **Done when:** `pnpm install --frozen-lockfile` exits 0; `pnpm lint` exits 0;
    `pnpm build` exits 0; `pnpm licenses list --prod` output is pasted into the
    report (the orchestrator records the licenses in 0017).
-7. **Stop and report if:** any version other than 6.5.0 resolves for the
-   eleven named packages.
+7. **Stop and report if:** any version other than 7.5.1 resolves for the
+   eleven named `@turf/*` packages, or pnpm installs more than one version of
+   any `@turf/*` package (`pnpm why @turf/helpers` shows only 7.5.1).
 
 **T2.2 Decision record and requirement notes (Opus)**
 
@@ -386,14 +390,16 @@ Content: status "Accepted for experimental development (developer approval,
 crossing delays), polygon method (contour tracing, 10 acres / 80 ft / 330 ft,
 grid scaling, cell cap), display (one visible budget, hidden budgets none,
 colour, flatten off), runtime (worker, no persistence, prefetch limits),
-dependency (Turf 6.5.0 packages, licenses from T2.1, why 6.5.0, bundle effect
-filled in after T4.3); limitations (experimental, not authoritative; method
+dependency (Turf 7.5.1 packages and `@types/geojson`, licenses from T2.1,
+why the version is pinned exactly: the expected outputs were recorded with
+it, and `@turf/area` 7.x measures about 0.22 % smaller than 6.x releases;
+bundle effect filled in after T4.3); limitations (experimental, not authoritative; method
 owner approval still required before results are authoritative; methodology
 and requirements unchanged; coverage of the street layer unestablished;
 browser access to a local server from the hosted preview may be blocked). Add
 the record to `docs/decisions/README.md`'s list. In `src/domain/README.md` add
 one paragraph: the walkshed modules under `src/domain/walkshed/` are pure and
-may import `@turf/*` 6.5.0 as a geometry library; they never import adapters,
+may import `@turf/*` 7.5.1 as a geometry library and `geojson` types; they never import adapters,
 UI or workers. Done when `pnpm lint` exits 0.
 
 **Review gate 2**, then commit.
@@ -729,14 +735,16 @@ running the new code.
 
 **T3.7 Boundary shape (Sonnet)**
 
-1. **Goal:** port R9 to TypeScript with `@turf/*` 6.5.0 imports.
-2. **Read first:** reference-code.md R9; `node_modules/@turf/isobands/index.d.ts`,
-   `node_modules/@turf/buffer/index.d.ts`, `node_modules/@turf/union/index.d.ts`
-   (6.5 signatures).
+1. **Goal:** port R9 to TypeScript with `@turf/*` 7.5.1 named imports.
+2. **Read first:** reference-code.md "How to use this file" and R9;
+   `node_modules/@turf/isobands/dist/esm/index.d.ts`,
+   `node_modules/@turf/buffer/dist/esm/index.d.ts`,
+   `node_modules/@turf/union/dist/esm/index.d.ts`,
+   `node_modules/@turf/intersect/dist/esm/index.d.ts` (7.5.1 signatures).
 3. **Files:** `src/domain/walkshed/shape.ts`, `shape.test.ts`.
 4. **Contract:**
    ```ts
-   import type { Feature, MultiPolygon, Polygon } from '@turf/helpers';
+   import type { Feature, MultiPolygon, Polygon } from 'geojson';
    export type PolygonFeature = Feature<Polygon | MultiPolygon>;
    export const SAMPLE_STEP_CELLS = 2;
    export const MAX_CELLS = 250000;
@@ -751,7 +759,7 @@ running the new code.
    Every `try/catch` fallback in R9 is kept: a failing step returns the
    previous step's output and never throws. Arithmetic, constants and step
    order are identical to R9. Type assertions (`as`) are allowed only at Turf
-   call boundaries where the 6.5 typings are wider than the runtime result;
+   call boundaries where the 7.5.1 typings are wider than the runtime result;
    comment each one.
 5. **Edge cases (tests):**
    1. `scaledGridKm(0.024384, 1)` → `0.024384`; ratio `0.5` → `0.024384`;
@@ -767,8 +775,9 @@ running the new code.
       band 1 (`@turf/intersect` area ≥ 99.9 % of band 0).
    6. `refine` never returns null for a valid square input.
 6. **Done when:** `pnpm test`, `pnpm typecheck`, `pnpm lint` pass.
-7. **Stop and report if:** a Turf 6.5 import fails to resolve in Vitest or
-   `pnpm typecheck` rejects a Turf type in `tsconfig.domain.json`.
+7. **Stop and report if:** a Turf 7.5.1 import fails to resolve in Vitest or
+   `pnpm typecheck` rejects a Turf or `geojson` type under
+   `tsconfig.domain.json`.
 
 **T3.8 One walkshed and display features (Sonnet)**
 
@@ -796,6 +805,7 @@ running the new code.
    //   'No walkable street within 500 ft' / 'No reachable area (sparse or disconnected streets)'
    // display.ts
    export interface DisplayEntry { locationId: string; bands: { minutes: number; polygon: PolygonFeature | null }[] }
+   // Feature, Polygon, MultiPolygon: `import type` from 'geojson'
    export type FillFeature = Feature<Polygon | MultiPolygon, { locationId: string | null; minutes: number; bandIdx: number }>;
    export function foldUnion(polys: readonly PolygonFeature[]): PolygonFeature | null;
    export function ringFeatures(entries: readonly DisplayEntry[]): FillFeature[];
@@ -814,12 +824,12 @@ running the new code.
       `shapeKm(defaults)`, `penaltyKm null`, `snapMaxKm SNAP_MAX_KM`:
       `reachableCount 246`, `reachableStreets.length 451`, `gridKmPlanned`
       and `gridKmUsed` `0.024384`, one band: Polygon, 1 part, 0 holes, area
-      within ±0.05 % of 2,693,094 m² (`@turf/area`), bbox within ±0.000002°
-      of R18. Report the exact vertex count you get (expected 309); a
+      within ±0.05 % of 2,685,477 m² (`@turf/area`), bbox within ±0.000002°
+      of R18. Report the exact vertex count you get (expected 325); a
       different count is reported, not failed.
    2. Case B (three budgets): band areas within ±0.05 % of R18; `gridKmUsed`
       `0.04009442902027576` (±1e-12).
-   3. Case C (penalty): area within ±0.05 % of 2,063,435.
+   3. Case C (penalty): area within ±0.05 % of 2,059,248.
    4. Case D (zero penalty): identical JSON to case A.
    5. Case G → `{ok: false, reason: 'no-street-within-500-ft'}`; case H same.
    6. Synthetic network, origin `SYNTHETIC_ORIGIN`, `budgetsKm [0.01]` and
@@ -1268,7 +1278,7 @@ Files: `architecture_overview.md`, `DEVELOPER.md`, `docs/validation.md`,
 
 - `architecture_overview.md`: update the status line and "Implemented
   structure" (walkshed worker, FeatureServer adapter, square prefetch, domain
-  walkshed modules, Turf 6.5.0 dependency, map overlays); add the new
+  walkshed modules, Turf 7.5.1 dependency, map overlays); add the new
   directories to the code map; under "Where user data travels" state that
   walkshed builds send location-area rectangles to the configured street
   server; link decision 0017.
@@ -1345,3 +1355,11 @@ hand-off notes (exact exported names and signatures later phases depend on).
   `server-check.mjs` formatted with Biome 2.6.9; `biome check .` exits 0 with
   7 unused-variable warnings in that file (cleared in T1.1). `pnpm` commands
   not run (the preparing container had Node 22; the project requires 24.19).
+- 2026-12-04 — Geometry library changed from Turf 6.5.0 to 7.5.1 (developer
+  decision). Reference code rewritten to the Turf 7 call forms (`union`,
+  `difference`, `intersect` take one FeatureCollection); R18 re-recorded with
+  `@turf/turf` 7.5.1 (two identical runs). Against 6.5.0: identical nodes and
+  streets in all cases; areas 0.18–0.28 % smaller, of which about 0.22 % is
+  the area formula's Earth radius; case A outline symmetric difference
+  0.12 % of area, largest offset 7 m. R2 distances unchanged. Added
+  `@types/geojson` 7946.0.16 (dev) to T2.1.
