@@ -22,7 +22,10 @@ const add = (id: string, lng = -105, lat = 39.75): LocationsAction => ({
 describe('locationsReducer', () => {
   it('names new locations with numbers that are never reused', () => {
     const state = run([add('a'), add('b'), { type: 'remove', id: 'a' }, add('c')]);
-    expect(state.present.locations.map((l) => l.name)).toEqual(['Point 2', 'Point 3']);
+    expect(state.present.locations.map(({ number, name }) => [number, name])).toEqual([
+      [2, 'Point 2'],
+      [3, 'Point 3'],
+    ]);
   });
 
   it('rejects additions beyond the limit, outside the map area or with a duplicate ID', () => {
@@ -94,5 +97,24 @@ it('keeps numbering after undo and consumes a number for a named point', () => {
     { type: 'add', id: 'b', lng: -105, lat: 39.75, name: '  Station  ' },
     { type: 'add', id: 'c', lng: -105, lat: 39.75, name: '  ' },
   ]);
-  expect(state.present.locations.map(({ name }) => name)).toEqual(['Station', 'Point 3']);
+  expect(state.present.locations.map(({ number, name }) => [number, name])).toEqual([
+    [2, 'Station'],
+    [3, 'Point 3'],
+  ]);
+});
+
+it('keeps numbers through rename, delete, undo and redo', () => {
+  const state = run([
+    add('a'),
+    add('b'),
+    add('c'),
+    { type: 'edit', id: 'b', name: 'Union Station', lng: -105, lat: 39.75 },
+    { type: 'remove', id: 'b' },
+  ]);
+  expect(undoChange(state)).toBe('delete Union Station (Point 2)');
+  expect(state.present.locations.map(({ number }) => number)).toEqual([1, 3]);
+  const restored = run([{ type: 'undo' }], state);
+  expect(restored.present.locations[1]).toMatchObject({ number: 2, name: 'Union Station' });
+  const next = run([{ type: 'redo' }, add('d')], restored);
+  expect(next.present.locations.map(({ number }) => number)).toEqual([1, 3, 4]);
 });

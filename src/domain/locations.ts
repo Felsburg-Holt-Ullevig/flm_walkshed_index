@@ -8,6 +8,7 @@ export const LOCATION_BOUNDS = { west: -112.5, south: 34.5, east: -97.5, north: 
 
 export interface Location {
   id: string;
+  number: number;
   name: string;
   /** WGS 84 decimal degrees. */
   lng: number;
@@ -16,7 +17,7 @@ export interface Location {
 
 export interface LocationSet {
   locations: Location[];
-  /** Number used for the next default name; never reused, so names stay distinct. */
+  /** Number to assign to the next point. Assigned numbers are never reused. */
   nextNumber: number;
 }
 
@@ -63,6 +64,15 @@ function commit(state: LocationsState, set: LocationSet, change: string): Locati
   return { present: set, past, future: [] };
 }
 
+export function defaultPointName(number: number): string {
+  return `Point ${number}`;
+}
+
+export function pointReference(point: Pick<Location, 'number' | 'name'>): string {
+  const label = defaultPointName(point.number);
+  return point.name === label ? label : `${point.name} (${label})`;
+}
+
 function nameOf(set: LocationSet, id: string): string | undefined {
   return set.locations.find((location) => location.id === id)?.name;
 }
@@ -71,20 +81,28 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
   const { present } = state;
   switch (action.type) {
     case 'add': {
-      if (present.locations.length >= MAX_LOCATIONS || !inBounds(action.lng, action.lat))
+      if (
+        present.locations.length >= MAX_LOCATIONS ||
+        present.nextNumber >= Number.MAX_SAFE_INTEGER ||
+        !inBounds(action.lng, action.lat)
+      )
         return state;
       if (nameOf(present, action.id) !== undefined) return state;
-      const name = action.name?.trim() || `Point ${present.nextNumber}`;
+      const number = present.nextNumber;
+      const point = {
+        id: action.id,
+        number,
+        name: action.name?.trim() || defaultPointName(number),
+        lng: action.lng,
+        lat: action.lat,
+      };
       return commit(
         state,
         {
-          locations: [
-            ...present.locations,
-            { id: action.id, name, lng: action.lng, lat: action.lat },
-          ],
-          nextNumber: present.nextNumber + 1,
+          locations: [...present.locations, point],
+          nextNumber: number + 1,
         },
-        `add ${name}`,
+        `add ${pointReference(point)}`,
       );
     }
     case 'move': {
@@ -124,12 +142,12 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       );
     }
     case 'remove': {
-      const name = nameOf(present, action.id);
-      if (name === undefined) return state;
+      const point = present.locations.find((location) => location.id === action.id);
+      if (!point) return state;
       return commit(
         state,
         { ...present, locations: present.locations.filter((l) => l.id !== action.id) },
-        `delete ${name}`,
+        `delete ${pointReference(point)}`,
       );
     }
     case 'clear':

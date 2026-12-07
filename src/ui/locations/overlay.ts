@@ -9,9 +9,13 @@ const MARKER_FONT = 'Noto Sans Bold';
 export function locationsGeoJSON(locations: readonly Location[], selectedId: string | null) {
   return {
     type: 'FeatureCollection' as const,
-    features: locations.map((location, index) => ({
+    features: locations.map((location) => ({
       type: 'Feature' as const,
-      properties: { id: location.id, number: index + 1, selected: location.id === selectedId },
+      properties: {
+        id: location.id,
+        number: location.number,
+        selected: location.id === selectedId,
+      },
       geometry: { type: 'Point' as const, coordinates: [location.lng, location.lat] },
     })),
   };
