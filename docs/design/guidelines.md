@@ -17,7 +17,7 @@ These guidelines describe how the application's interface looks, reads and behav
 ## 1. Principles
 
 1. **The map and the workflow share the screen.** The map is the largest region. The analysis steps sit beside it, not over it. Results open below the map, not over the steps.
-2. **One workflow, in order.** The sidebar presents numbered steps in the order a user works: Points, Walkshed Settings, Index Analysis, and later steps as they arrive. A step that is not yet available is shown inactive, without explanatory filler.
+2. **One workflow, in order.** The sidebar presents steps in the order a user works: Points, Walkshed Settings, Index Analysis, and later steps as they arrive. A step that is not yet available is shown inactive, without explanatory filler.
 3. **Explicit actions, visible state.** Nothing recalculates on its own (requirement R-08). When inputs change, results are marked out of date where the user is looking: the step header, the map message and the action label.
 4. **Undo instead of confirmation.** Destructive actions on the user's own inputs act at once and offer Undo. Confirmation dialogs are reserved for actions that cannot be undone, such as discarding an unsaved project once save exists.
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map can also be done from the sidebar with a keyboard (R-09).
@@ -34,7 +34,7 @@ These guidelines describe how the application's interface looks, reads and behav
 | Region | Position (≥ 48rem) | Contents | Rules |
 |---|---|---|---|
 | Header | top, full width, 56px + 4px orange rule | Title, place search, environment pill, Help, Methodology, User Guide | Navy background. Text links, not buttons, for documentation. A future Project menu sits left of the links; a future logo sits left of the title. |
-| Sidebar | left, `--sidebar-width` (320–360px) | Numbered steps, then Developer Settings | Scrolls independently. Each step is a collapsible section. More than one can be open. |
+| Sidebar | left, `--sidebar-width` (320–360px) | Steps, then Developer Settings | Scrolls independently. Each step is a collapsible section. More than one can be open. |
 | Map region | right of the sidebar | Map, overlay slots | Overlays use the five slots in 2.2 only. |
 | Results drawer | below the map, right of the sidebar | Results title and summary; later, results content | 44px collapsed. Expands upward within the map column. |
 | Dialogs | browser top layer | Help, later Settings | Modal, native `<dialog>`. |
@@ -59,7 +59,7 @@ Do not place floating elements elsewhere on the map. A new overlay either fits a
 |---|---|
 | ≥ 85rem | Full desktop layout including the environment pill |
 | 48–85rem | Same; the environment pill is hidden |
-| < 48rem | Stacked: header (with menu), larger-screen notice, map, messages, steps, Developer Settings, results. Controls are at least 44px. No horizontal scrolling at 320 CSS px. |
+| < 48rem | Stacked: header (with menu), larger-screen notice, map, messages, steps, Developer Settings, results. The map stays pinned as the page scrolls. Controls are at least 44px. No horizontal scrolling at 320 CSS px. |
 
 The CSS breakpoint and the `NARROW_QUERY` constant in `AppShell.tsx` must stay identical.
 
@@ -71,7 +71,7 @@ Colour option A, adopted in [decision 0018](../decisions/0018-workspace-layout-a
 
 | Role | Token | Value | Use | Never |
 |---|---|---|---|---|
-| Brand navy | `--color-navy` | `#001970` | Header, primary buttons, step numbers, point markers and badges, focus ring, pressed and expanded toggles | Large background fills inside the sidebar |
+| Brand navy | `--color-navy` | `#001970` | Header, primary buttons, point markers and badges, focus ring, pressed and expanded toggles | Large background fills inside the sidebar |
 | Navy tint | `--color-navy-tint` | `#eef0f8` | Selected rows, pressed toggles, open inline forms, narrow notice | Text |
 | CDOT orange | `--color-orange` | `#e57200` | Header rule, selection ring on markers and badges, selected-row bar | Text, icons, buttons, or as the only sign of a state (3.1:1 on white) |
 | CDOT red | `--color-red` | `#c3002f` | Errors, invalid input borders, destructive labels | Decoration |
@@ -107,6 +107,8 @@ Colour option A, adopted in [decision 0018](../decisions/0018-workspace-layout-a
   | `--text-lg` | 17px | Application title |
   | `--text-xl` | 20px | Dialog titles |
 
+- **Point rows** show a numbered marker and a single line for the name. Truncate long names in the list and show the full name and selectable coordinates in the point action menu. Long lists scroll with the sidebar on desktop and with the page in the stacked layout.
+- **Walk Time** marks 15, 30, 45, and 60 minutes on the slider while supporting one-minute adjustments.
 - **Numbers that align** (coordinates, counts, minutes) use tabular figures. Coordinates show five decimals, latitude first, with an ASCII hyphen-minus so they paste cleanly.
 - **Headings follow the page outline:**
   - h1 is the application title.

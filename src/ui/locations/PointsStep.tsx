@@ -49,7 +49,6 @@ export function PointsStep(props: LocationsPanelProps) {
   return (
     <StepSection
       id="step-points"
-      number={1}
       title="Points"
       initiallyOpen
       summary={locations.length === 1 ? '1 point' : `${locations.length} points`}

@@ -434,7 +434,7 @@ export function AppShell() {
             defaultOpen={startOpen}
             pointCount={locations.length}
           />
-          <StepSection id="step-index" number={3} title="Index Analysis" inactive />
+          <StepSection id="step-index" title="Index Analysis" inactive />
         </Sidebar>
         <BottomDrawer
           title="Results"

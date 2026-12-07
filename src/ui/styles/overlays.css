@@ -250,7 +250,7 @@
   z-index: var(--z-popover);
   right: 0;
   top: calc(100% + 4px);
-  min-width: 10rem;
+  width: 13rem;
   list-style: none;
   margin: 0;
   padding: var(--space-1) 0;
@@ -258,6 +258,15 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   background: var(--color-surface);
+}
+.point-menu__details {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-divider);
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+.point-menu__coordinates {
+  user-select: text;
 }
 .point-menu__items button {
   width: 100%;
@@ -270,7 +279,7 @@
 .point-menu__items button:is(:hover, :focus-visible) {
   background: var(--color-surface-hover);
 }
-.point-menu__items > :last-child button {
+.point-menu__items [role="menu"] > :last-child button {
   color: var(--color-red);
 }
 @media (width < 48rem) {

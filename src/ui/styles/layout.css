@@ -51,7 +51,9 @@
 
 .panel {
   grid-area: sidebar;
+  min-width: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   border-right: 1px solid var(--color-divider);
   background: var(--color-surface);
 }
@@ -73,6 +75,7 @@ button {
 
 .map-area {
   grid-area: map;
+  isolation: isolate;
   position: relative;
   min-height: 0;
   background: var(--color-map-background);
@@ -104,17 +107,12 @@ button {
     border-right: 0;
     border-bottom: 1px solid var(--color-divider);
   }
-  .location-list {
-    max-height: 16rem;
-    overflow-y: auto;
-  }
   .button-row button {
     flex: 1 1 auto;
     min-height: 2.75rem;
   }
   .map-area {
     flex: 1 0 auto;
-    min-height: max(20rem, 60vh);
   }
 }
 .drawer {
@@ -216,20 +214,6 @@ button {
 .step-trigger[aria-expanded="true"] svg:last-child {
   transform: rotate(180deg);
 }
-.step-number {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border-radius: var(--radius-pill);
-  background: var(--color-navy);
-  color: var(--color-surface);
-}
-.step-trigger--inactive .step-number {
-  background: var(--color-border-button);
-  color: var(--color-text-secondary);
-}
 .step-summary {
   font-size: var(--text-xs);
   color: var(--color-text-muted);
@@ -315,17 +299,30 @@ button {
   }
 }
 
+@media (width >= 48rem) {
+  .app {
+    position: relative;
+    overflow: clip;
+  }
+}
+
 .map-frame {
   position: absolute;
   inset: 0;
 }
 @media (width < 48rem) {
+  html:has(.app) {
+    --stacked-map-height: min(28rem, 50dvh);
+    scroll-padding-top: var(--stacked-map-height);
+  }
   .map-area {
-    min-height: 0;
+    position: sticky;
+    top: 0;
+    z-index: var(--z-map-controls);
   }
   .map-frame {
     position: relative;
-    height: clamp(18rem, 50vh, 28rem);
+    height: var(--stacked-map-height);
   }
 }
 
