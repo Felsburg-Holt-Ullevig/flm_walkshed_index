@@ -47,6 +47,9 @@ const WALKING_LOCAL_ROADS_MIN_ZOOM = 13.5;
 const WALKING_MAJOR_ROADS_MIN_ZOOM = 11.2;
 const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
 const RAIL_LIGHTEN = 0.7;
+const WALKING_OVERVIEW_ZOOM = 10.6;
+const OVERVIEW_RAIL_OPACITY = 0.35;
+const OVERVIEW_SHIELD_SPACING = 850;
 /** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
 const RAIL_TIE_OPACITY = 0.3;
 /** Trails are wider and darker at overview zooms and ease off between these zoom levels. */
@@ -196,8 +199,25 @@ const RULES: Record<BasemapVariant, VariantRules> = {
         layer.minzoom = Math.max(layer.minzoom ?? 0, WALKING_MAJOR_ROADS_MIN_ZOOM);
       if (source === 'Local Roads' && layer.minzoom !== undefined)
         layer.minzoom = Math.min(layer.minzoom, WALKING_LOCAL_ROADS_MIN_ZOOM);
-      if (source === 'Highway - Labels/label' && layer.layout?.['icon-image'] === INTERSTATE_SPRITE)
-        layer.layout['icon-image'] = WALKING_INTERSTATE_SPRITE;
+      if (source === 'Highway - Labels/label' && layer.layout) {
+        const layout = layer.layout;
+        if (layout['icon-image'] === INTERSTATE_SPRITE)
+          layout['icon-image'] = WALKING_INTERSTATE_SPRITE;
+        const spacing = layout['symbol-spacing'];
+        if (
+          layout['symbol-placement'] === 'line' &&
+          (spacing === undefined || typeof spacing === 'number')
+        )
+          layout['symbol-spacing'] = [
+            'step',
+            ['zoom'],
+            Math.max(OVERVIEW_SHIELD_SPACING, spacing ?? 250),
+            Math.ceil(WALKING_OVERVIEW_ZOOM),
+            spacing ?? 250,
+          ];
+      }
+      if (source === 'Rail Lines' && layer.type === 'symbol')
+        layer.minzoom = Math.max(layer.minzoom ?? 0, WALKING_OVERVIEW_ZOOM);
 
       const paint = layer.paint;
       if (!paint) return;
@@ -220,6 +240,21 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       if (layer.type === 'fill' && PARKS.test(source)) delete paint['fill-opacity'];
       if (source === 'Rail Lines' && layer.type === 'symbol')
         paint['icon-opacity'] = RAIL_TIE_OPACITY;
+      if (source === 'Rail Lines' && layer.type === 'line') {
+        const opacity = paint['line-opacity'];
+        if (opacity === undefined || typeof opacity === 'number') {
+          const fullOpacity = opacity ?? 1;
+          paint['line-opacity'] = [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            WALKING_OVERVIEW_ZOOM,
+            fullOpacity * OVERVIEW_RAIL_OPACITY,
+            WALKING_MAJOR_ROADS_MIN_ZOOM,
+            fullOpacity,
+          ];
+        }
+      }
     },
   },
   // The muted greys shifted towards a pale blue drawn from the CDOT dark blue.

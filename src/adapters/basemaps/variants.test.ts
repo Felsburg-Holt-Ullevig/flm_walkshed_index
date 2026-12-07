@@ -95,7 +95,12 @@ function stateStyle(): BasemapStyle {
         'symbol',
         'Highway - Labels/label',
         { 'text-color': '#FFFFFF' },
-        { 'text-field': '{_name}', 'icon-image': INTERSTATE_SPRITE },
+        {
+          'text-field': '{_name}',
+          'icon-image': INTERSTATE_SPRITE,
+          'symbol-placement': 'line',
+          'symbol-spacing': 550,
+        },
       ),
     ],
   };
@@ -217,6 +222,16 @@ describe('styleVariant', () => {
       Number(String(byId(result, id)?.paint['line-color']).match(/\d+/)?.[0]);
     expect(grey('rail')).toBeGreaterThan(grey('road'));
     expect(byId(result, 'rail-ties')?.paint['icon-opacity']).toBe(0.3);
+    expect(byId(result, 'rail-ties')).toHaveProperty('minzoom', 10.6);
+    expect(byId(result, 'rail')?.paint['line-opacity']).toEqual([
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      10.6,
+      0.35,
+      11.2,
+      1,
+    ]);
     // Muted and other styles leave rail ties at full strength.
     expect(byId(styleVariant(stateStyle(), 'minimal'), 'rail-ties')).toBeUndefined();
     expect(
@@ -241,7 +256,11 @@ it('quiets only the Walking Interstate icon and reveals local street lines farth
   labels.minzoom = 14;
   const walking = styleVariant(input, 'walking');
   expect(byId(walking, 'shield')).toMatchObject({
-    layout: { 'icon-image': WALKING_INTERSTATE_SPRITE, 'text-field': '{_name}' },
+    layout: {
+      'icon-image': WALKING_INTERSTATE_SPRITE,
+      'text-field': '{_name}',
+      'symbol-spacing': ['step', ['zoom'], 850, 11, 550],
+    },
     paint: { 'text-color': 'rgb(255, 255, 255)' },
   });
   expect(byId(walking, 'road')).toHaveProperty('minzoom', 13.5);
