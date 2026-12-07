@@ -222,7 +222,15 @@ describe('styleVariant', () => {
       Number(String(byId(result, id)?.paint['line-color']).match(/\d+/)?.[0]);
     expect(grey('rail')).toBeGreaterThan(grey('road'));
     expect(byId(result, 'rail-ties')).toBeUndefined();
-    expect(byId(result, 'rail')?.paint['line-opacity']).toBe(0.35);
+    expect(byId(result, 'rail')?.paint['line-opacity']).toEqual([
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      14.1,
+      0.35,
+      16,
+      0.85,
+    ]);
     // Muted and other styles leave rail ties at full strength.
     expect(byId(styleVariant(stateStyle(), 'minimal'), 'rail-ties')).toBeUndefined();
     expect(

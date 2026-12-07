@@ -48,7 +48,11 @@ const WALKING_MAJOR_ROADS_MIN_ZOOM = 11.2;
 const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
 const RAIL_LIGHTEN = 0.7;
 const OVERVIEW_SHIELD_END_ZOOM = 11;
-const RAIL_OPACITY = 0.35;
+const RAIL_OPACITY_FAR = 0.35;
+const RAIL_OPACITY_NEAR = 0.85;
+// Around the 1,000 ft and 300 ft scale readings in Denver, respectively.
+const RAIL_EASE_FROM = 14.1;
+const RAIL_EASE_TO = 16;
 const OVERVIEW_SHIELD_SPACING = 850;
 /** Trails are wider and darker at overview zooms and ease off between these zoom levels. */
 const TRAIL_EASE_FROM = 15;
@@ -238,8 +242,18 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       if (layer.type === 'fill' && PARKS.test(source)) delete paint['fill-opacity'];
       if (source === 'Rail Lines' && layer.type === 'line') {
         const opacity = paint['line-opacity'];
-        if (opacity === undefined || typeof opacity === 'number')
-          paint['line-opacity'] = (opacity ?? 1) * RAIL_OPACITY;
+        if (opacity === undefined || typeof opacity === 'number') {
+          const sourceOpacity = opacity ?? 1;
+          paint['line-opacity'] = [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            RAIL_EASE_FROM,
+            sourceOpacity * RAIL_OPACITY_FAR,
+            RAIL_EASE_TO,
+            sourceOpacity * RAIL_OPACITY_NEAR,
+          ];
+        }
       }
     },
   },
