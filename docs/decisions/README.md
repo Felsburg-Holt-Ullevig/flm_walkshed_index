@@ -47,7 +47,7 @@ The concrete condition that would reopen the decision.
 | 0015 | [Basemap styles, labels and caching](0015-basemap-styles-labels-and-caching.md) | Proposed for the prototype; data and typography approval pending | 2026-11-25 |
 | 0016 | [Remove the "Add at center" button](0016-remove-add-at-center-button.md) | Accepted for the prototype; keyboard alternative added by 0020 | 2026-11-30 |
 | 0017 | [Experimental browser walkshed polygons from a FeatureServer street layer](0017-experimental-browser-walkshed-polygons.md) | Accepted for experimental development; fill display superseded by 0021 | 2026-12-04 |
-| 0018 | [](0018-workspace-layout-and-interface-design.md) | Accepted for the prototype | 2026-12-07 |
-| 0019 | [](0019-point-as-the-interface-term.md) | Accepted for the interface; data and export terms pending the data model revision | 2026-12-07 |
-| 0020 | [](0020-add-points-by-coordinates.md) | Accepted for the prototype | 2026-12-07 |
-| 0021 | [](0021-neutral-walkshed-fill-with-outline.md) | Accepted for experimental development | 2026-12-07 |
+| 0018 | [Workspace layout and interface design guidelines](0018-workspace-layout-and-interface-design.md) | Accepted for the prototype | 2026-12-07 |
+| 0019 | ["Point" as the interface term for user-defined origins](0019-point-as-the-interface-term.md) | Accepted for the interface; data and export terms pending the data model revision | 2026-12-07 |
+| 0020 | [Add points by typed coordinates](0020-add-points-by-coordinates.md) | Accepted for the prototype | 2026-12-07 |
+| 0021 | [Neutral walkshed fill with an outline](0021-neutral-walkshed-fill-with-outline.md) | Accepted for experimental development | 2026-12-07 |

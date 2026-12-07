@@ -1,3 +1,4 @@
+# 0019. "Point" as the interface term for user-defined origins
 
 Status: Accepted for the interface; data and export terms pending the data model revision
 Date: 2026-12-07

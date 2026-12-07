@@ -1,3 +1,4 @@
+# 0018. Workspace layout and interface design guidelines
 
 Status: Accepted for the prototype
 Date: 2026-12-07
