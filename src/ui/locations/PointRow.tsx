@@ -43,19 +43,13 @@ export function PointRow({
           <span className="location-number point-badge" aria-hidden="true">
             {number}
           </span>
-          <span className="point-row__text">
-            <span className="location-name point-row__name">
-              {point.name}
-              {selected && <span className="point-row__tag"> · Selected</span>}
-            </span>
-            <span className="location-coords point-row__coords">
-              {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
-            </span>
-          </span>
+          <span className="location-name point-row__name">{point.name}</span>
         </button>
         <MenuButton
           id={actionsId}
           label={`Actions for ${point.name}`}
+          name={point.name}
+          coordinates={`${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}
           items={[
             { label: 'Edit', run: onStartEdit },
             { label: 'Zoom To', run: onZoom },

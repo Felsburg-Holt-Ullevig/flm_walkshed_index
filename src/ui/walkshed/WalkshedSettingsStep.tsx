@@ -4,6 +4,8 @@ import { Disclosure } from '../layout/Disclosure';
 import { StepSection } from '../layout/StepSection';
 import type { WalkshedPanelProps } from './DeveloperSettings';
 
+const WALK_TIME_TICKS = [15, 30, 45, 60];
+
 export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: number }) {
   const parsed = parseMinutes(props.minutesText);
   const validMinutes = parsed.ok ? parsed.value : null;
@@ -22,7 +24,6 @@ export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: n
   return (
     <StepSection
       id="step-walkshed"
-      number={2}
       title="Walkshed Settings"
       initiallyOpen={props.defaultOpen ?? true}
       summary={
@@ -37,17 +38,29 @@ export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: n
           Walk Time
         </label>
         <div className="walk-time__row">
-          <input
-            type="range"
-            className="walk-time__slider"
-            min={1}
-            max={MAX_MINUTES}
-            step={1}
-            aria-labelledby="walk-time-label"
-            aria-valuetext={`${lastMinutes} minutes`}
-            value={lastMinutes}
-            onChange={(event) => props.onMinutesText(event.currentTarget.value)}
-          />
+          <div className="walk-time__scale">
+            <input
+              type="range"
+              className="walk-time__slider"
+              min={1}
+              max={MAX_MINUTES}
+              step={1}
+              aria-labelledby="walk-time-label"
+              aria-valuetext={`${lastMinutes} minutes`}
+              value={lastMinutes}
+              onChange={(event) => props.onMinutesText(event.currentTarget.value)}
+            />
+            <div className="walk-time__ticks" aria-hidden="true">
+              {WALK_TIME_TICKS.map((minutes) => (
+                <span
+                  key={minutes}
+                  style={{ left: `${((minutes - 1) / (MAX_MINUTES - 1)) * 100}%` }}
+                >
+                  {minutes}
+                </span>
+              ))}
+            </div>
+          </div>
           <input
             id="walk-time-number"
             className="field-input walk-time__number"

@@ -9,10 +9,14 @@ interface MenuItem {
 export function MenuButton({
   id,
   label,
+  name,
+  coordinates,
   items,
 }: {
   id: string;
   label: string;
+  name: string;
+  coordinates: string;
   items: readonly MenuItem[];
 }) {
   const [open, setOpen] = useState(false);
@@ -59,52 +63,57 @@ export function MenuButton({
         <IconMore />
       </button>
       {open && (
-        <div
-          id={id}
-          className="point-menu__items"
-          role="menu"
-          aria-label={label}
-          ref={menu}
-          onKeyDown={(event) => {
-            const options = buttons();
-            const focused = document.activeElement;
-            const index = focused instanceof HTMLButtonElement ? options.indexOf(focused) : -1;
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              trigger.current?.focus();
-              setOpen(false);
-            } else if (event.key === 'Tab') {
-              setTimeout(() => setOpen(false), 0);
-            } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-              event.preventDefault();
-              const next =
-                event.key === 'Home'
-                  ? 0
-                  : event.key === 'End'
-                    ? options.length - 1
-                    : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) %
-                      options.length;
-              options[next]?.focus();
-            }
-          }}
-        >
-          {items.map((item) => (
-            <div key={item.label} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                onClick={() => {
-                  trigger.current?.focus();
-                  setOpen(false);
-                  item.run();
-                }}
-              >
-                {item.label}
-              </button>
-            </div>
-          ))}
+        <div id={id} className="point-menu__items" ref={menu}>
+          <div className="point-menu__details" id={`${id}-details`}>
+            <strong>{name}</strong>
+            <div>Coordinates</div>
+            <div className="point-menu__coordinates">{coordinates}</div>
+          </div>
+          <div
+            role="menu"
+            aria-label={label}
+            aria-describedby={`${id}-details`}
+            onKeyDown={(event) => {
+              const options = buttons();
+              const focused = document.activeElement;
+              const index = focused instanceof HTMLButtonElement ? options.indexOf(focused) : -1;
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                trigger.current?.focus();
+                setOpen(false);
+              } else if (event.key === 'Tab') {
+                setTimeout(() => setOpen(false), 0);
+              } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+                event.preventDefault();
+                const next =
+                  event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? options.length - 1
+                      : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) %
+                        options.length;
+                options[next]?.focus();
+              }
+            }}
+          >
+            {items.map((item) => (
+              <div key={item.label} role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  onClick={() => {
+                    trigger.current?.focus();
+                    setOpen(false);
+                    item.run();
+                  }}
+                >
+                  {item.label}
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

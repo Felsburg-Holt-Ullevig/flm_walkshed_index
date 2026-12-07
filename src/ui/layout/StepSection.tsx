@@ -3,7 +3,6 @@ import { IconChevronDown } from '../icons';
 
 export function StepSection({
   id,
-  number,
   title,
   summary,
   status,
@@ -12,7 +11,6 @@ export function StepSection({
   children,
 }: {
   id: string;
-  number: number;
   title: string;
   summary?: string;
   status?: ReactNode;
@@ -21,14 +19,6 @@ export function StepSection({
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
-  const label = (
-    <>
-      <span className="step-number" aria-hidden="true">
-        {number}
-      </span>
-      <span>{title}</span>
-    </>
-  );
   return (
     <section
       className="step"
@@ -38,7 +28,7 @@ export function StepSection({
       <h2 id={`${id}-heading`} className="step-heading">
         {inactive ? (
           <span className="step-trigger step-trigger--inactive">
-            {label}
+            <span>{title}</span>
             <span className="visually-hidden"> (not yet available)</span>
           </span>
         ) : (
@@ -49,7 +39,7 @@ export function StepSection({
             aria-controls={`${id}-panel`}
             onClick={() => setOpen(!open)}
           >
-            {label}
+            <span>{title}</span>
             {!open && summary && <span className="step-summary">{summary}</span>}
             {status}
             <IconChevronDown />

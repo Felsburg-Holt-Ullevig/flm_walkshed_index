@@ -53,8 +53,12 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await addOnMap(page, canvas.width / 2, canvas.height / 2);
   const row = items(page).first();
   await expect(row).toHaveAttribute('data-selected', 'true');
-  const coords = row.locator('.location-coords');
+  const coords = row.locator('.point-menu__coordinates');
+  const actions = row.getByRole('button', { name: /^Actions for/ });
+  await actions.press('ArrowDown');
+  await expect(coords).toBeVisible();
   const start = await coords.textContent();
+  await page.keyboard.press('Escape');
 
   // Drag the marker from where it was placed, the middle of the map.
   const cx = canvas.x + canvas.width / 2;
@@ -69,13 +73,22 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(cx + 60, cy + 40, { steps: 5 });
   await page.mouse.up();
+  await actions.press('ArrowDown');
+  await expect(coords).toBeVisible();
   await expect(coords).not.toHaveText(start ?? '');
+  await page.keyboard.press('Escape');
   await expect(items(page)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Undo: move Point 1' })).toBeEnabled();
   await page.locator('.points-panel').getByRole('button', { name: /^Undo/ }).click();
+  await actions.press('ArrowDown');
+  await expect(coords).toBeVisible();
   await expect(coords).toHaveText(start ?? '');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Redo/ }).click();
+  await actions.press('ArrowDown');
+  await expect(coords).toBeVisible();
   await expect(coords).not.toHaveText(start ?? '');
+  await page.keyboard.press('Escape');
 
   await page
     .getByRole('button', { name: /^Actions for/ })
@@ -88,7 +101,9 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.getByLabel('Longitude').fill('-105.0002');
   await page.keyboard.press('Enter');
   await expect(row).toContainText('Union Station');
-  await expect(row).toContainText('39.75300, -105.00020');
+  await actions.press('ArrowDown');
+  await expect(coords).toHaveText('39.75300, -105.00020');
+  await page.keyboard.press('Escape');
 
   await page
     .getByRole('button', { name: /^Actions for/ })
@@ -221,7 +236,7 @@ test('uses the point actions by keyboard and restores the deleted point', async 
   await page.keyboard.press('Enter');
   const notice = page.locator('.map-messages');
   await expect(notice).toContainText('Deleted Point 1.');
-  await expect(page.getByRole('button', { name: /^Point 2 / })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Point 2', exact: true })).toBeFocused();
   await notice.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(items(page)).toHaveCount(2);
 });

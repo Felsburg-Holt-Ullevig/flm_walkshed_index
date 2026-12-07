@@ -113,6 +113,12 @@ test('supports keyboard use of the panel and label option', async ({ page }) => 
   await page.keyboard.press('Enter');
   await expect(page.locator('#panel')).toBeFocused();
 
+  await expect(page.locator('.walk-time__ticks span')).toHaveText(['15', '30', '45', '60']);
+  const walkTime = page.getByRole('slider', { name: 'Walk Time' });
+  await walkTime.press('Home');
+  await walkTime.press('ArrowRight');
+  await expect(walkTime).toHaveValue('2');
+
   await page.getByRole('button', { name: 'Map Layers' }).click();
   await page.getByRole('checkbox', { name: /Simplified Basemap Labels/ }).focus();
   await page.keyboard.press('Space');
@@ -261,7 +267,7 @@ test('captures desktop and stacked workspaces with three saved points', async ({
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
-    if (width >= 1024) await page.getByRole('button', { name: /^Point B 39/ }).click();
+    if (width >= 1024) await page.getByRole('button', { name: 'Point B', exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
@@ -286,4 +292,42 @@ test('keeps visible control borders in forced colors', async ({ page }) => {
     'solid',
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('keeps the map onscreen and contains long point lists', async ({ page }) => {
+  await stubServices(page);
+  const longName = 'LongPointName'.repeat(8);
+  await page.addInitScript((name) => {
+    localStorage.setItem(
+      'flm-walkshed-index:locations',
+      JSON.stringify({
+        version: 1,
+        nextNumber: 31,
+        locations: Array.from({ length: 30 }, (_, index) => ({
+          id: String(index),
+          name,
+          lat: 39.75 + index / 1000,
+          lng: -105,
+        })),
+      }),
+    );
+  }, longName);
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const points = page.getByRole('button', { name: /^Points/ }).first();
+    if ((await points.getAttribute('aria-expanded')) === 'false') await points.click();
+    const panel = page.locator('.panel');
+    const lastRow = page.locator('.point-row').last();
+    await expect(page.locator('.point-row')).toHaveCount(30);
+    await lastRow.getByRole('button', { name: `Actions for ${longName}` }).press('ArrowDown');
+    await expect(lastRow.locator('.point-menu__details')).toContainText(longName);
+    await expect(lastRow.getByRole('menuitem', { name: 'Edit' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(mapArea(page)).toBeInViewport({ ratio: 0.95 });
+    expect(await page.evaluate(() => window.scrollY === 0)).toBe(width === 768);
+  }
 });
