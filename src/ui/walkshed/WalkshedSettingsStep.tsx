@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react';
+import { MAX_MINUTES, parseMinutes } from '../../domain/walkshed/settings';
+import { Disclosure } from '../layout/Disclosure';
+import { StepSection } from '../layout/StepSection';
+import type { WalkshedPanelProps } from './DeveloperSettings';
+
+export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: number }) {
+  const parsed = parseMinutes(props.minutesText);
+  const validMinutes = parsed.ok ? parsed.value : null;
+  const [lastMinutes, setLastMinutes] = useState(validMinutes ?? 15);
+  useEffect(() => {
+    if (validMinutes !== null) setLastMinutes(validMinutes);
+  }, [validMinutes]);
+  const stale = props.hasResults && props.stale;
+  const disabledReason =
+    props.pointCount === 0
+      ? 'Add at least one point.'
+      : props.sourceUrl === null
+        ? 'Set a street source in Developer Settings to generate walksheds.'
+        : null;
+
+  return (
+    <StepSection
+      id="step-walkshed"
+      number={2}
+      title="Walkshed Settings"
+      initiallyOpen={props.defaultOpen ?? true}
+      summary={
+        props.minutesError || props.speedError
+          ? 'Check settings'
+          : `${props.minutesText} min · ${props.speedText} mph`
+      }
+      status={stale ? <span className="pill pill--warning">Out of Date</span> : undefined}
+    >
+      <div className="walkshed">
+        <label className="field-label" id="walk-time-label" htmlFor="walk-time-number">
+          Walk Time
+        </label>
+        <div className="walk-time__row">
+          <input
+            type="range"
+            className="walk-time__slider"
+            min={1}
+            max={MAX_MINUTES}
+            step={1}
+            aria-labelledby="walk-time-label"
+            aria-valuetext={`${lastMinutes} minutes`}
+            value={lastMinutes}
+            onChange={(event) => props.onMinutesText(event.currentTarget.value)}
+          />
+          <input
+            id="walk-time-number"
+            className="field-input walk-time__number"
+            inputMode="numeric"
+            value={props.minutesText}
+            aria-invalid={props.minutesError ? true : undefined}
+            aria-describedby={
+              props.minutesError ? 'walk-time-unit walk-time-error' : 'walk-time-unit'
+            }
+            onChange={(event) => props.onMinutesText(event.currentTarget.value)}
+          />
+          <span id="walk-time-unit">min</span>
+        </div>
+        {props.minutesError && (
+          <p id="walk-time-error" className="field-error">
+            {props.minutesError}
+          </p>
+        )}
+        <Disclosure
+          id="advanced-settings"
+          className="advanced-settings"
+          label={
+            <>Advanced Settings · {props.speedError ? 'check speed' : `${props.speedText} mph`}</>
+          }
+        >
+          <label className="walkshed-field">
+            Walking Speed (mph)
+            <input
+              inputMode="decimal"
+              value={props.speedText}
+              aria-invalid={props.speedError ? true : undefined}
+              aria-describedby={
+                props.speedError ? 'walk-speed-hint walk-speed-error' : 'walk-speed-hint'
+              }
+              onChange={(event) => props.onSpeedText(event.currentTarget.value)}
+            />
+          </label>
+          <p id="walk-speed-hint" className="field-hint">
+            0.5 to 6.0 mph. Default 2.8.
+          </p>
+          {props.speedError && (
+            <p id="walk-speed-error" className="field-error">
+              {props.speedError}
+            </p>
+          )}
+        </Disclosure>
+        {props.running ? (
+          <button type="button" className="button button--block" onClick={props.onCancel}>
+            Cancel
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button button--primary button--large button--block"
+            disabled={!props.canBuild}
+            onClick={props.onBuild}
+          >
+            {stale ? 'Update Walksheds' : 'Generate Walksheds'}
+          </button>
+        )}
+        {!props.running && !props.canBuild && disabledReason && (
+          <p className="field-hint">{disabledReason}</p>
+        )}
+        {props.hasResults && !props.running && (
+          <button type="button" className="link-button" onClick={props.onClear}>
+            Clear Walksheds
+          </button>
+        )}
+        <p role="status" className="walkshed-status" data-kind={props.status.kind}>
+          {props.status.text}
+        </p>
+      </div>
+    </StepSection>
+  );
+}

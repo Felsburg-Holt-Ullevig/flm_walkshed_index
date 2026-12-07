@@ -22,7 +22,7 @@ export interface LocationSet {
 
 interface HistoryEntry {
   set: LocationSet;
-  /** The change between this entry and the next state, e.g. "delete Location 2". */
+  /** The change between this entry and the next state, e.g. "delete Point 2". */
   change: string;
 }
 
@@ -33,7 +33,7 @@ export interface LocationsState {
 }
 
 export type LocationsAction =
-  | { type: 'add'; id: string; lng: number; lat: number }
+  | { type: 'add'; id: string; lng: number; lat: number; name?: string }
   | { type: 'move'; id: string; lng: number; lat: number }
   | { type: 'edit'; id: string; name: string; lng: number; lat: number }
   | { type: 'remove'; id: string }
@@ -74,7 +74,7 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       if (present.locations.length >= MAX_LOCATIONS || !inBounds(action.lng, action.lat))
         return state;
       if (nameOf(present, action.id) !== undefined) return state;
-      const name = `Location ${present.nextNumber}`;
+      const name = action.name?.trim() || `Point ${present.nextNumber}`;
       return commit(
         state,
         {
@@ -134,12 +134,12 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
     }
     case 'clear':
       if (present.locations.length === 0) return state;
-      return commit(state, { ...present, locations: [] }, 'clear all locations');
+      return commit(state, { ...present, locations: [] }, 'clear all points');
     case 'undo': {
       const entry = state.past.at(-1);
       if (!entry) return state;
       return {
-        present: entry.set,
+        present: { ...entry.set, nextNumber: Math.max(present.nextNumber, entry.set.nextNumber) },
         past: state.past.slice(0, -1),
         future: [{ set: present, change: entry.change }, ...state.future],
       };
@@ -148,7 +148,7 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       const entry = state.future[0];
       if (!entry) return state;
       return {
-        present: entry.set,
+        present: { ...entry.set, nextNumber: Math.max(present.nextNumber, entry.set.nextNumber) },
         past: [...state.past, { set: present, change: entry.change }],
         future: state.future.slice(1),
       };

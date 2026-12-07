@@ -7,7 +7,7 @@ const ready = (page: Page) =>
 
 /** Adds a location by clicking the map in add mode, then leaves add mode. */
 async function addOnMap(page: Page, x: number, y: number) {
-  await page.getByRole('button', { name: 'Add on map' }).click();
+  await page.getByRole('button', { name: 'Add Point', exact: true }).click();
   await page.locator('.maplibregl-canvas').click({ position: { x, y } });
   await page.keyboard.press('Escape');
 }
@@ -22,11 +22,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('adds locations on the map and keeps them after reload', async ({ page }) => {
-  const add = page.getByRole('button', { name: 'Add on map' });
+  const add = page.getByRole('button', { name: 'Add Point', exact: true });
   await add.click();
   await expect(add).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.map-area').getByRole('status')).toContainText(
-    'Click the map to add a location',
+    'Click the map to add a point',
   );
   const map = page.locator('.maplibregl-canvas');
   await map.click({ position: { x: 300, y: 300 } });
@@ -38,13 +38,13 @@ test('adds locations on the map and keeps them after reload', async ({ page }) =
 
   await addOnMap(page, 600, 250);
   await expect(items(page)).toHaveCount(3);
-  await expect(page.getByRole('heading', { name: /Locations/ })).toContainText('3 of 100');
+  await expect(page.getByRole('heading', { name: 'Points' })).toBeVisible();
   await page.screenshot({ path: 'data/staging/prototype/locations-desktop.png' });
 
   await page.reload();
   await ready(page);
   await expect(items(page)).toHaveCount(3);
-  await expect(items(page).nth(2)).toContainText('Location 3');
+  await expect(items(page).nth(2)).toContainText('Point 3');
 });
 
 test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
@@ -71,13 +71,17 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.mouse.up();
   await expect(coords).not.toHaveText(start ?? '');
   await expect(items(page)).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Undo: move Location 1' })).toBeEnabled();
-  await page.getByRole('button', { name: /^Undo/ }).click();
+  await expect(page.getByRole('button', { name: 'Undo: move Point 1' })).toBeEnabled();
+  await page.locator('.points-panel').getByRole('button', { name: /^Undo/ }).click();
   await expect(coords).toHaveText(start ?? '');
   await page.getByRole('button', { name: /^Redo/ }).click();
   await expect(coords).not.toHaveText(start ?? '');
 
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Actions for/ })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel('Name')).toBeFocused();
   await page.getByLabel('Name').fill('Union Station');
   await page.getByLabel('Latitude').fill('39.7530');
@@ -86,13 +90,21 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(row).toContainText('Union Station');
   await expect(row).toContainText('39.75300, -105.00020');
 
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Actions for/ })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Latitude').fill('51.5');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('alert')).toContainText('in or near Colorado');
+  await expect(page.locator('.location-edit .field-error')).toContainText('in or near Colorado');
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page
+    .getByRole('button', { name: /^Actions for/ })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   await expect(items(page)).toHaveCount(0);
   await page.locator('body').press('Control+z');
   await expect(items(page)).toHaveCount(1);
@@ -103,10 +115,10 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
 test('clears all locations with an undo offer', async ({ page }) => {
   await addOnMap(page, 400, 300);
   await addOnMap(page, 700, 300);
-  await page.locator('.locations').getByRole('button', { name: 'Clear' }).click();
+  await page.locator('.points-panel').getByRole('button', { name: 'Clear All' }).click();
   await expect(items(page)).toHaveCount(0);
   const status = page.locator('.map-area').getByRole('status');
-  await expect(status).toContainText('Cleared 2 locations.');
+  await expect(status).toContainText('Cleared 2 points.');
   await status.getByRole('button', { name: 'Undo' }).click();
   await expect(items(page)).toHaveCount(2);
 });
@@ -120,7 +132,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   const offer = page
     .locator('.map-area')
     .getByRole('status')
-    .getByRole('button', { name: 'Add location here' });
+    .getByRole('button', { name: 'Add Point Here' });
   for (let count = 1; count <= 2; count++) {
     await search.fill('golde');
     // Place names load on first focus, so wait for a result before choosing it.
@@ -151,15 +163,107 @@ test('searches shipped place names and user locations', async ({ page }) => {
   await expect(search).toHaveAttribute('aria-expanded', 'false');
   const status = page.locator('.map-area').getByRole('status');
   await expect(status).toContainText('Showing Golden.');
-  await status.getByRole('button', { name: 'Add location here' }).click();
+  await status.getByRole('button', { name: 'Add Point Here' }).click();
   await expect(items(page)).toHaveCount(1);
 
-  await search.fill('location 1');
-  await expect(options.first()).toContainText('Your location');
+  await search.fill('point 1');
+  await expect(options.first()).toContainText('Your point');
   await options.first().click();
   await expect(items(page).first()).toHaveAttribute('data-selected', 'true');
 
   await search.fill('zzzz');
   await expect(page.getByText('No matching places.')).toBeAttached();
   await page.screenshot({ path: 'data/staging/prototype/search-desktop.png' });
+});
+
+test('adds a named point by typed coordinates and returns focus on Escape', async ({ page }) => {
+  await stubServices(page);
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Add by Coordinates' });
+  await trigger.click();
+  const form = page.locator('#add-by-coordinates');
+  await form.getByLabel('Name').fill('Transit Center');
+  await form.getByLabel('Latitude').fill('39.75330');
+  await form.getByLabel('Longitude').fill('104.99000');
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(form.getByLabel('Longitude')).toBeFocused();
+  await expect(form.getByLabel('Longitude')).toHaveAttribute('aria-invalid', 'true');
+  await expect(form).toContainText(
+    'Longitude must be negative in Colorado. Did you mean -104.99000?',
+  );
+  await form.getByLabel('Longitude').fill('-104.99000');
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Points' })).toContainText('Transit Center');
+  await expect(form.getByLabel('Name')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
+test('uses the point actions by keyboard and restores the deleted point', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  const form = page.locator('#add-by-coordinates');
+  for (const lng of ['-105', '-104.99']) {
+    await form.getByLabel('Latitude').fill('39.75');
+    await form.getByLabel('Longitude').fill(lng);
+    await form.getByRole('button', { name: 'Add', exact: true }).click();
+  }
+  await page.keyboard.press('Escape');
+  const actions = page.getByRole('button', { name: 'Actions for Point 1' });
+  await actions.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Zoom To' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await actions.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  const notice = page.locator('.map-messages');
+  await expect(notice).toContainText('Deleted Point 1.');
+  await expect(page.getByRole('button', { name: /^Point 2 / })).toBeFocused();
+  await notice.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(items(page)).toHaveCount(2);
+});
+
+test('focuses each invalid coordinate and associates the exact validation message', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  const form = page.locator('#add-by-coordinates');
+  const cases = [
+    ['', '-105', 'Latitude', 'Enter a latitude.'],
+    ['39.75', '', 'Longitude', 'Enter a longitude.'],
+    ['39,75', '-105', 'Latitude', 'Enter latitude in decimal degrees, for example 39.75330.'],
+    ['39.75', '105°', 'Longitude', 'Enter longitude in decimal degrees, for example -104.99000.'],
+    [
+      '-105',
+      '39.75',
+      'Latitude',
+      'Latitude and longitude look swapped. Latitude comes first in Colorado, around 37 to 41.',
+    ],
+    [
+      '39.75',
+      '105.012',
+      'Longitude',
+      'Longitude must be negative in Colorado. Did you mean -105.01200?',
+    ],
+    ['33', '-105', 'Latitude', 'Latitude must be between 34.5 and 43.5 (in or near Colorado).'],
+    [
+      '39.75',
+      '-95',
+      'Longitude',
+      'Longitude must be between -112.5 and -97.5 (in or near Colorado).',
+    ],
+  ] as const;
+  for (const [lat, lng, field, message] of cases) {
+    await form.getByLabel('Latitude').fill(lat);
+    await form.getByLabel('Longitude').fill(lng);
+    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    const input = form.getByLabel(field);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(input).toHaveAccessibleDescription(message);
+  }
+  await expect(items(page)).toHaveCount(0);
 });

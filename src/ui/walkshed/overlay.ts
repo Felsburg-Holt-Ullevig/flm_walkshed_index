@@ -4,6 +4,7 @@ import type { OverlayStyle } from '../map/compose-style';
 
 export const WALKSHED_FILL_SOURCE_ID = 'app-walkshed-fill';
 export const WALKSHED_FILL_LAYER_ID = 'app/walkshed-fill';
+export const WALKSHED_OUTLINE_LAYER_ID = 'app/walkshed-outline';
 export const WALKSHED_STREETS_SOURCE_ID = 'app-walkshed-streets';
 export const WALKSHED_STREETS_LAYER_ID = 'app/walkshed-streets';
 export const WALKSHED_DOWNLOADED_SOURCE_ID = 'app-walkshed-downloaded';
@@ -16,6 +17,7 @@ const CASING_COLOR = '#ffffff';
 const SELECTED_COLOR = '#c2410c';
 
 export interface StreetOverlayOptions {
+  fillVisible?: boolean;
   /** Every loaded street, drawn faintly beneath the reachable ones. */
   downloaded?: readonly LineFeature[] | null;
   /** Object id of the street being inspected. */
@@ -43,6 +45,7 @@ export function walkshedOverlay(
   options: StreetOverlayOptions = {},
 ): OverlayStyle {
   const downloaded = options.downloaded ?? null;
+  const visibility = options.fillVisible === false ? 'none' : 'visible';
   const selected = options.selectedFsId ?? null;
   const overlay: OverlayStyle = {
     sources: {
@@ -55,11 +58,23 @@ export function walkshedOverlay(
       {
         id: WALKSHED_FILL_LAYER_ID,
         type: 'fill',
+        layout: { visibility },
         source: WALKSHED_FILL_SOURCE_ID,
         paint: {
           // MapLibre's expression typing cannot express a match built at run time.
           'fill-color': bandColorExpression() as unknown as string,
           'fill-opacity': FILL_OPACITY,
+        },
+      },
+      {
+        id: WALKSHED_OUTLINE_LAYER_ID,
+        type: 'line',
+        source: WALKSHED_FILL_SOURCE_ID,
+        layout: { 'line-join': 'round', visibility },
+        paint: {
+          'line-color': bandColorExpression() as unknown as string,
+          'line-width': 1.5,
+          'line-opacity': 1,
         },
       },
     ],

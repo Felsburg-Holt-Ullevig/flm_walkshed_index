@@ -132,7 +132,7 @@ class BuildStopped extends Error {
   }
 }
 
-const CANCELLED = 'Build cancelled.';
+const CANCELLED = 'Walkshed generation cancelled.';
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

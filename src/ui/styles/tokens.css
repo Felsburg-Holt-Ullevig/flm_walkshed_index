@@ -1,0 +1,110 @@
+:root {
+  /* Brand (CDOT brand quick guide; provisional until CDOT confirms branding for this application) */
+  --color-navy: #001970; /* primary actions, selection, step numbers; white text 15.3:1 */
+  --color-navy-hover: #00125a; /* primary hover */
+  --color-navy-tint: #eef0f8; /* selected rows, pressed toggles, open forms */
+  --color-navy-tint-border: #9aa3cf;
+  --color-navy-tint-subtle: #f6f7fc; /* Add by Coordinates form background */
+  --color-orange: #e57200; /* decorative only: header rule, selection ring and bar. Never text, never the only cue */
+  --color-red: #c3002f; /* errors and destructive text; 6.25:1 on white */
+
+  /* Neutrals (slate) */
+  --color-text: #0f172a; /* 17.9:1 */
+  --color-text-secondary: #334155; /* labels, inactive step titles; 10.4:1 */
+  --color-text-muted: #475569; /* coordinates, counts, hints; 7.58:1 */
+  --color-text-disabled: #64748b; /* 4.76:1 */
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8fafc; /* page background behind cards, Developer Settings panel */
+  --color-surface-hover: #f1f5f9; /* ghost and menu item hover */
+  --color-divider: #e2e8f0; /* section rules, list rows, card borders */
+  --color-border-button: #cbd5e1; /* secondary button border (the label carries the meaning) */
+  --color-border-input: #64748b; /* text input border; 4.76:1 meets WCAG 1.4.11 */
+  --color-border-strong: #94a3b8; /* secondary button hover border, marker outline in the legend */
+
+  /* Status */
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #f59e0b;
+  --color-warning-text: #78350f; /* 9.3:1 on --color-warning-bg */
+  --color-warning-icon: #b45309;
+  --color-warning-pill-bg: #fef3c7;
+  --color-warning-pill-border: #fcd34d;
+  --color-warning-pill-text: #92400e; /* 6.4:1 on the pill */
+  --color-error-bg: #fef2f2;
+  --color-error-border: #c3002f;
+  --color-error-text: #7f1d1d;
+  --color-danger-border: #fecaca; /* Clear All border; decorative */
+
+  /* Map */
+  --color-map-background: #f2f2f0; /* shown before tiles load */
+  --color-walkshed: #475569; /* legend swatch; matches the map fill in section 7 */
+
+  /* Focus */
+  --color-focus: #001970;
+  --color-focus-on-dark: #ffffff;
+}
+
+:root {
+  --font-body:
+    "Trebuchet MS", "Lucida Grande", "Lucida Sans Unicode", "Lucida Sans", Tahoma, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
+  --text-xs: 0.75rem; /* 12px: coordinates, counts, field labels, hints, legend, pills */
+  --text-sm: 0.8125rem; /* 13px: messages, notices, menu hints */
+  --text-base: 0.875rem; /* 14px: body, list names, inputs, buttons */
+  --text-md: 0.9375rem; /* 15px: step titles */
+  --text-lg: 1.0625rem; /* 17px: application title (h1) */
+  --text-xl: 1.25rem; /* 20px: dialog titles */
+
+  --weight-regular: 400;
+  --weight-bold: 700;
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.45;
+}
+
+:root {
+  --space-1: 0.25rem; /* 4 */
+  --space-2: 0.5rem; /* 8 */
+  --space-3: 0.75rem; /* 12 */
+  --space-4: 1rem; /* 16 */
+  --space-5: 1.25rem; /* 20 */
+  --space-6: 1.5rem; /* 24 */
+
+  --header-height: 3.5rem; /* 56px content; plus the 4px orange rule */
+  --header-rule: 4px;
+  --sidebar-width: clamp(20rem, 26.5vw, 22.5rem); /* 320px to 360px; 340px at 1280 */
+  --control-height: 2.25rem; /* 36px: buttons, inputs, map controls */
+  --control-height-primary: 2.5rem; /* 40px: Add Point, Add by Coordinates, Generate Walksheds */
+  --control-height-touch: 2.75rem; /* 44px: every control in the stacked layout */
+  --step-header-height: 3.5rem; /* 56px */
+  --drawer-height: 2.75rem; /* 44px collapsed */
+  --drawer-expanded-height: min(40vh, 22rem); /* reserved for later content */
+  --map-inset: 1rem; /* map overlay distance from the map edge; 0.75rem when stacked */
+  --icon-size: 1rem; /* 16px */
+
+  --radius-sm: 4px; /* swatches, small tags */
+  --radius-md: 6px; /* buttons, inputs, map controls */
+  --radius-lg: 8px; /* cards, lists, popovers, legend, forms, warning messages */
+  --radius-xl: 12px; /* dialogs */
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 12%); /* map controls */
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 16%); /* popovers, menus, legend, messages */
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 24%); /* dialogs */
+
+  --z-map-overlay: 2; /* legend, street inspector */
+  --z-map-controls: 3;
+  --z-map-messages: 4;
+  --z-popover: 10; /* menus and popovers, inside the sidebar or the map */
+  --z-header: 20; /* header and its search results above the map */
+  --z-skip-link: 40;
+  /* Modal dialogs use the browser top layer (showModal) and need no z-index. */
+
+  --duration-fast: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+  }
+}

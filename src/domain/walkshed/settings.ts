@@ -49,8 +49,8 @@ export const WALKSHED_DEFAULTS: {
   flattenOverlaps: false,
 };
 
-export const BAND_COLORS: readonly string[] = ['#1e40af', '#3b82f6', '#93c5fd'];
-export const FILL_OPACITY = 0.3;
+export const BAND_COLORS: readonly string[] = ['#475569', '#64748b', '#94a3b8'];
+export const FILL_OPACITY = 0.18;
 export const STREETS_COLOR = '#16a34a';
 
 /**

@@ -16,8 +16,8 @@ The implementing pull request does four things:
 - records visible differences from the mockups
 - updates this index
 
-A brief stays in place afterwards as the record of what was specified. Later changes go into a new brief or into the guidelines, not into an implemented brief. Shared rules are in [`../guidelines.md`](../guidelines.md) once brief 0001 is implemented.
+A brief stays in place afterwards as the record of what was specified. Later changes go into a new brief or into the guidelines, not into an implemented brief. Shared rules are in [`../guidelines.md`](../guidelines.md).
 
 | No. | Brief | Status |
 |---|---|---|
-| 0001 | [Workspace layout, point inputs and interface foundations](0001-workspace-layout/README.md) | Ready for implementation |
+| 0001 | [Workspace layout, point inputs and interface foundations](0001-workspace-layout/README.md) | Implemented |
