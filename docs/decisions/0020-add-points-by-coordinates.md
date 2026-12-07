@@ -1,3 +1,4 @@
+# 0020. Add points by typed coordinates
 
 Status: Accepted for the prototype
 Date: 2026-12-07
