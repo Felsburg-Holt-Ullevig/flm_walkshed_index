@@ -54,6 +54,15 @@ function stateStyle(): BasemapStyle {
         { 'text-field': '{_name}' },
       ),
       layer('road', 'line', 'Local Roads', { 'line-color': '#B09881' }),
+      layer('major-road', 'line', 'Major Roads', { 'line-color': '#B09881' }),
+      layer('city-dot', 'circle', 'Colorado City Point Locations', { 'circle-color': '#444444' }),
+      layer(
+        'city-name',
+        'symbol',
+        'Colorado City Point Locations',
+        { 'text-color': '#444444' },
+        { 'text-field': '{_name}' },
+      ),
       layer('city', 'fill', 'Municipal Boundaries', {
         'fill-color': 'rgba(178,178,178,0.2)',
         'fill-outline-color': 'rgba(204,204,204,0.5)',
@@ -136,6 +145,7 @@ describe('styleVariant', () => {
       'stream',
       'water-label',
       'road',
+      'major-road',
       'state-park',
       'road-label',
       'shield',
@@ -239,4 +249,17 @@ it('quiets only the Walking Interstate icon and reveals local street lines farth
   expect(original('shield')).toMatchObject({ layout: { 'icon-image': INTERSTATE_SPRITE } });
   expect(roads.minzoom).toBe(13.8524);
   expect(byId(styleVariant(input, 'dark'), 'road')).toHaveProperty('minzoom', 13.8524);
+});
+
+it('hides city dots and delays major streets in Walking while keeping city names', () => {
+  const input = stateStyle();
+  const majorRoad = input.layers.find(({ id }) => id === 'basemap/major-road');
+  if (!majorRoad) throw Error('Missing major road fixture');
+  majorRoad.minzoom = 10.5305;
+  const walking = styleVariant(input, 'walking');
+  expect(ids(walking)).not.toContain('city-dot');
+  expect(ids(walking)).toContain('city-name');
+  expect(byId(walking, 'major-road')).toHaveProperty('minzoom', 11.2);
+  expect(ids(styleVariant(input, 'dark'))).toContain('city-dot');
+  expect(majorRoad.minzoom).toBe(10.5305);
 });
