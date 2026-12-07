@@ -219,7 +219,10 @@ test('fits all saved points, supports zoom and toggles map layers', async ({ pag
   await expect(layers).toBeFocused();
   await page.reload();
   await expect.poll(inView).toBe(true);
-  await expect(status(page)).toContainText('Showing all 3 points.');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
+  await expect(mapArea(page).getByText(/^Showing (all .+ points|the saved point)\.$/)).toHaveCount(
+    0,
+  );
 });
 
 test('uses the desktop breakpoint at 768 and remembers notice dismissal on phone', async ({
