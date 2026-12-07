@@ -169,7 +169,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
   - Opening a form or menu moves focus into it. Opening a popover or disclosure does not.
   - Closing anything returns focus to its trigger.
   - Deleting an item moves focus to the next item, then the previous, then the add action.
-- **Messages.**
+- **Messages.** Loading saved points fits the map to their locations without showing a point-count notice.
   - Text is sentence case and short.
   - The cause comes first, then the remedy.
   - An action appears when one fixes the situation (Undo, Update Walksheds, Add Point Here).

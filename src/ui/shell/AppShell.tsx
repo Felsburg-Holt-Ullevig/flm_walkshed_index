@@ -131,15 +131,7 @@ export function AppShell() {
   );
   const locations = history.present.locations;
   const [initialPoints] = useState(locations);
-  const [notice, setNotice] = useState<Notice | null>(() => {
-    if (locations.length === 0) return null;
-    return {
-      text:
-        locations.length === 1
-          ? 'Showing the saved point.'
-          : `Showing all ${locations.length} points.`,
-    };
-  });
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
   const controller = useRef<MapController | null>(null);
