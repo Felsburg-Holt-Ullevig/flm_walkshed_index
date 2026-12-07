@@ -45,6 +45,8 @@ Run these from the repository root.
 
 The page opens the map application shell. Add `?view=network-review` to the address for the experimental network-review harness. `?basemap=` selects a basemap style (`walking` (default), `muted`, `standard`, `dark`, `contrast`, `minimal`, `walking`, `tinted`, `images` or `none`) and `?labels=original` turns off the walkshed label preset. The page has no basemap-style control, so a style is chosen only by editing the address; the label option in the panel keeps `labels=` in the address.
 
+Walking uses a muted Interstate shield and shows local street lines and names at zoom 14.5 or higher. It keeps the published shield shape and route-number text.
+
 The default basemap loads from the State of Colorado OIT service at `ti-cooit.img.arcgis.com`; the alternate image basemap loads from `gis.colorado.gov`. `VITE_OIT_VECTOR_BASEMAP_URL` and `VITE_OIT_RASTER_BASEMAP_URL` replace those service addresses at build time. They hold public addresses only, never credentials. See [decision 0014](docs/decisions/0014-map-renderer-and-provisional-basemap.md) and [decision 0015](docs/decisions/0015-basemap-styles-labels-and-caching.md).
 
 In Developer Settings, enable **Show Reachable Streets** and **Show Snap Connections** to see dashed blue lines from points to their routing starts. Lines show successful runs with a nonzero snap distance and disappear when the point moves. The connection is a diagnostic and does not count toward walk time.

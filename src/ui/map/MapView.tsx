@@ -14,6 +14,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { BasemapId, BasemapStyle } from '../../adapters/basemaps/basemap';
+import { resolveWalkingInterstateShield } from '../../adapters/basemaps/interstate-shield';
 import type { LabelPreset } from '../../adapters/basemaps/labels';
 import { basemapById } from '../../adapters/basemaps/registry';
 import type { Location } from '../../domain/locations';
@@ -149,6 +150,7 @@ export function MapView({
       touchPitch: false,
       maxPitch: 0,
     });
+    map.setMissingStyleImageResolver((id) => resolveWalkingInterstateShield(map, id));
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
     map.addControl(new ScaleControl({ unit: 'imperial', maxWidth: 120 }), 'bottom-right');

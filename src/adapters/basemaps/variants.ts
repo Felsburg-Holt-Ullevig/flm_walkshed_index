@@ -1,5 +1,6 @@
 import type { BasemapStyle, LayerSpecification } from './basemap';
 import { BASEMAP_LAYER_PREFIX } from './basemap';
+import { INTERSTATE_SPRITE, WALKING_INTERSTATE_SPRITE } from './interstate-shield';
 import { parseColor, type Rgba } from './muted';
 
 /**
@@ -13,6 +14,7 @@ export type BasemapVariant = 'dark' | 'contrast' | 'minimal' | 'walking' | 'tint
 
 type Layer = Record<string, unknown> & {
   type: string;
+  minzoom?: number;
   paint?: Record<string, unknown>;
   layout?: Record<string, unknown>;
 };
@@ -41,6 +43,7 @@ const OTHER_PUBLIC_LANDS =
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
 const LAND_GREY = '#F0F0F0';
+const WALKING_LOCAL_ROADS_MIN_ZOOM = 14.5;
 const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
 const RAIL_LIGHTEN = 0.7;
 /** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
@@ -187,6 +190,11 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       return muted(c, key, 0.4);
     },
     adjust: (layer, source) => {
+      if (source === 'Local Roads' || source === 'Local Roads/label')
+        layer.minzoom = Math.max(layer.minzoom ?? 0, WALKING_LOCAL_ROADS_MIN_ZOOM);
+      if (source === 'Highway - Labels/label' && layer.layout?.['icon-image'] === INTERSTATE_SPRITE)
+        layer.layout['icon-image'] = WALKING_INTERSTATE_SPRITE;
+
       const paint = layer.paint;
       if (!paint) return;
       if (source === 'COTREX' && layer.type === 'line') {

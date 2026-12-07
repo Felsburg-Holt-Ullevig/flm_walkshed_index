@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BasemapStyle, LayerSpecification } from './basemap';
+import { INTERSTATE_SPRITE, WALKING_INTERSTATE_SPRITE } from './interstate-shield';
 import { type BasemapVariant, styleVariant } from './variants';
 
 // A small style using the state basemap's data layer names.
@@ -85,7 +86,7 @@ function stateStyle(): BasemapStyle {
         'symbol',
         'Highway - Labels/label',
         { 'text-color': '#FFFFFF' },
-        { 'text-field': '{_name}', 'icon-image': 'Interstate' },
+        { 'text-field': '{_name}', 'icon-image': INTERSTATE_SPRITE },
       ),
     ],
   };
@@ -218,4 +219,24 @@ describe('styleVariant', () => {
     const [r, , b] = String(road).match(/\d+/g)?.map(Number) ?? [];
     expect(b).toBeGreaterThan(r ?? 255);
   });
+});
+
+it('quiets only the Walking Interstate icon and sets a local-street zoom floor', () => {
+  const input = stateStyle();
+  const original = (id: string) => input.layers.find((layer) => layer.id === `basemap/${id}`);
+  const roads = original('road');
+  const labels = original('road-label');
+  if (!roads || !labels) throw Error('Missing road fixtures');
+  roads.minzoom = 13.8524;
+  labels.minzoom = 15.8524;
+  const walking = styleVariant(input, 'walking');
+  expect(byId(walking, 'shield')).toMatchObject({
+    layout: { 'icon-image': WALKING_INTERSTATE_SPRITE, 'text-field': '{_name}' },
+    paint: { 'text-color': 'rgb(255, 255, 255)' },
+  });
+  expect(byId(walking, 'road')).toHaveProperty('minzoom', 14.5);
+  expect(byId(walking, 'road-label')).toHaveProperty('minzoom', 15.8524);
+  expect(original('shield')).toMatchObject({ layout: { 'icon-image': INTERSTATE_SPRITE } });
+  expect(roads.minzoom).toBe(13.8524);
+  expect(byId(styleVariant(input, 'dark'), 'road')).toHaveProperty('minzoom', 13.8524);
 });
