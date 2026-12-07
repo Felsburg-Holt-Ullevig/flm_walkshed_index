@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type Location, MAX_LOCATIONS } from '../../domain/locations';
+import { defaultPointName, type Location, MAX_LOCATIONS } from '../../domain/locations';
 import { IconPlus } from '../icons';
 import { StepSection } from '../layout/StepSection';
 import { AddByCoordinates } from './AddByCoordinates';
@@ -34,11 +34,9 @@ export function PointsStep(props: LocationsPanelProps) {
   };
   const full = locations.length >= MAX_LOCATIONS;
   const [filter, setFilter] = useState('');
-  const shown = locations
-    .map((location, index) => ({ location, index }))
-    .filter(({ location }) =>
-      location.name.trim().toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
-    );
+  const shown = locations.filter((location) =>
+    location.name.trim().toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
+  );
   const selectedRow = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
@@ -79,7 +77,7 @@ export function PointsStep(props: LocationsPanelProps) {
         </div>
         {coordinatesOpen && (
           <AddByCoordinates
-            nextName={`Point ${props.nextNumber}`}
+            nextName={defaultPointName(props.nextNumber)}
             disabled={full}
             onAdd={props.onAddCoordinates}
             onClose={closeCoordinates}
@@ -111,13 +109,12 @@ export function PointsStep(props: LocationsPanelProps) {
               <p className="hint">No points match “{filter.trim()}”.</p>
             ) : (
               <ol className="location-list point-list" aria-label="Points">
-                {shown.map(({ location, index }, visibleIndex) => {
+                {shown.map((location, visibleIndex) => {
                   const selected = location.id === selectedId;
                   return (
                     <PointRow
                       key={location.id}
                       point={location}
-                      number={index + 1}
                       selected={selected}
                       editing={selected && editingId === location.id}
                       rowRef={selected ? selectedRow : undefined}
@@ -136,7 +133,7 @@ export function PointsStep(props: LocationsPanelProps) {
                         const next = shown[visibleIndex + 1] ?? shown[visibleIndex - 1];
                         requestAnimationFrame(() =>
                           document
-                            .getElementById(next ? `select-${next.location.id}` : 'add-point')
+                            .getElementById(next ? `select-${next.id}` : 'add-point')
                             ?.focus(),
                         );
                       }}

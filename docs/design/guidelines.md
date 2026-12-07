@@ -107,7 +107,7 @@ Colour option A, adopted in [decision 0018](../decisions/0018-workspace-layout-a
   | `--text-lg` | 17px | Application title |
   | `--text-xl` | 20px | Dialog titles |
 
-- **Point rows** show a numbered marker and a single line for the name. Truncate long names in the list and show the full name and selectable coordinates in the point action menu. Long lists scroll with the sidebar on desktop and with the page in the stacked layout.
+- **Point rows** show a numbered marker and a single line for the name. The assigned number stays with the point on the map and in the list. Default names use that number, and custom names include it in add and delete notices. Undo restores the original number, and new points continue the sequence. Truncate long names in the list and show the full name and selectable coordinates in the point action menu. Long lists scroll with the sidebar on desktop and with the page in the stacked layout.
 - **Walk Time** marks 15, 30, 45, and 60 minutes on the slider while supporting one-minute adjustments.
 - **Numbers that align** (coordinates, counts, minutes) use tabular figures. Coordinates show five decimals, latitude first, with an ASCII hyphen-minus so they paste cleanly.
 - **Headings follow the page outline:**

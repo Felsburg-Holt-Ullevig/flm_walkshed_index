@@ -7,7 +7,10 @@ import {
   serializeLocations,
 } from './locations-store';
 
-const SET = { locations: [{ id: 'a', name: 'Union', lng: -105, lat: 39.75 }], nextNumber: 2 };
+const SET = {
+  locations: [{ id: 'a', number: 1, name: 'Union', lng: -105, lat: 39.75 }],
+  nextNumber: 2,
+};
 
 function memoryStorage(): Storage {
   const items = new Map<string, string>();
@@ -30,19 +33,47 @@ describe('locations store', () => {
     expect(loadLocations(storage)).toEqual(SET);
   });
 
+  it('preserves legacy names and keeps unambiguous numbers below the saved counter', () => {
+    const locations = ['Union', 'Point 2', 'Point 4', 'Point 4', 'Point 99'].map((name, i) => ({
+      id: String(i),
+      name,
+      lng: -105,
+      lat: 39.75,
+    }));
+    const migrated = parseStoredLocations(JSON.stringify({ version: 1, locations, nextNumber: 8 }));
+    expect(migrated).toEqual({
+      locations: locations.map((point, index) => ({ ...point, number: [8, 2, 9, 10, 11][index] })),
+      nextNumber: 12,
+    });
+    if (!migrated) throw Error('Legacy migration failed');
+    expect(parseStoredLocations(serializeLocations(migrated))).toEqual(migrated);
+  });
+
   const bad: [string, unknown][] = [
-    ['another version', { ...SET, version: 2 }],
-    ['a bad next number', { version: 1, ...SET, nextNumber: 0 }],
-    ['duplicate IDs', { version: 1, ...SET, locations: [SET.locations[0], SET.locations[0]] }],
-    ['a blank name', { version: 1, ...SET, locations: [{ ...SET.locations[0], name: ' ' }] }],
+    ['another version', { ...SET, version: 3 }],
+    ['a bad next number', { version: 2, ...SET, nextNumber: 0 }],
+    ['duplicate IDs', { version: 2, ...SET, locations: [SET.locations[0], SET.locations[0]] }],
+    [
+      'a missing number',
+      { version: 2, ...SET, locations: [{ ...SET.locations[0], number: undefined }] },
+    ],
+    [
+      'a number at the counter',
+      { version: 2, ...SET, locations: [{ ...SET.locations[0], number: 2 }] },
+    ],
+    [
+      'duplicate numbers',
+      { version: 2, ...SET, locations: [SET.locations[0], { ...SET.locations[0], id: 'b' }] },
+    ],
+    ['a blank name', { version: 2, ...SET, locations: [{ ...SET.locations[0], name: ' ' }] }],
     [
       'a position outside the map area',
-      { version: 1, ...SET, locations: [{ ...SET.locations[0], lng: 0 }] },
+      { version: 2, ...SET, locations: [{ ...SET.locations[0], lng: 0 }] },
     ],
     [
       'too many locations',
       {
-        version: 1,
+        version: 2,
         ...SET,
         locations: Array.from({ length: 101 }, (_, i) => ({ ...SET.locations[0], id: `${i}` })),
       },

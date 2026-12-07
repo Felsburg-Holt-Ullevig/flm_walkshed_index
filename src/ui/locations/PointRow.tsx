@@ -1,11 +1,10 @@
 import type { RefObject } from 'react';
-import type { Location } from '../../domain/locations';
+import { defaultPointName, type Location } from '../../domain/locations';
 import { MenuButton } from '../layout/MenuButton';
 import { PointForm } from './PointForm';
 
 export function PointRow({
   point,
-  number,
   selected,
   editing,
   rowRef,
@@ -17,7 +16,6 @@ export function PointRow({
   onCloseEdit,
 }: {
   point: Location;
-  number: number;
   selected: boolean;
   editing: boolean;
   rowRef: RefObject<HTMLLIElement | null> | undefined;
@@ -38,10 +36,15 @@ export function PointRow({
           className="location-row point-row__select"
           id={selectId}
           aria-pressed={selected}
+          aria-description={
+            point.name === defaultPointName(point.number)
+              ? undefined
+              : `Point number ${point.number}`
+          }
           onClick={onSelect}
         >
           <span className="location-number point-badge" aria-hidden="true">
-            {number}
+            {point.number}
           </span>
           <span className="location-name point-row__name">{point.name}</span>
         </button>

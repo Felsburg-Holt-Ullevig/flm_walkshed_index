@@ -20,10 +20,12 @@ import {
 import { loadPlaceIndex } from '../../adapters/places-index';
 import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
 import {
+  defaultPointName,
   initialState,
   type Location,
   locationsReducer,
   MAX_LOCATIONS,
+  pointReference,
   redoChange,
   undoChange,
 } from '../../domain/locations';
@@ -159,7 +161,7 @@ export function AppShell() {
       dispatch({ type: 'add', id, lng, lat });
       setSelectedId(id);
       setNotice({
-        text: `Added Point ${history.present.nextNumber}.`,
+        text: `Added ${defaultPointName(history.present.nextNumber)}.`,
         action: {
           label: 'Undo',
           run: () => {
@@ -402,7 +404,7 @@ export function AppShell() {
               setSelectedId(id);
               controller.current?.flyTo(lng, lat);
               setNotice({
-                text: `Added ${name || `Point ${history.present.nextNumber}`}.`,
+                text: `Added ${pointReference({ number: history.present.nextNumber, name: name.trim() || defaultPointName(history.present.nextNumber) })}.`,
                 action: { label: 'Undo', run: undo },
               });
             }}
@@ -419,7 +421,10 @@ export function AppShell() {
               const point = locations.find((item) => item.id === id);
               if (!point) return;
               dispatch({ type: 'remove', id });
-              setNotice({ text: `Deleted ${point.name}.`, action: { label: 'Undo', run: undo } });
+              setNotice({
+                text: `Deleted ${pointReference(point)}.`,
+                action: { label: 'Undo', run: undo },
+              });
             }}
             onUndo={undo}
             onRedo={redo}

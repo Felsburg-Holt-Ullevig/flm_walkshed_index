@@ -282,3 +282,43 @@ test('focuses each invalid coordinate and associates the exact validation messag
   }
   await expect(items(page)).toHaveCount(0);
 });
+
+test('retains badge numbers across legacy migration, deletion, undo and reload', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'flm-walkshed-index:locations',
+      JSON.stringify({
+        version: 1,
+        nextNumber: 6,
+        locations: [
+          { id: 'a', name: 'Point 2', lng: -105, lat: 39.75 },
+          { id: 'b', name: 'Union Station', lng: -105, lat: 39.76 },
+          { id: 'c', name: 'Point 5', lng: -105, lat: 39.77 },
+        ],
+      }),
+    );
+  });
+  await page.reload();
+  await ready(page);
+  const badges = page.locator('.point-row .point-badge');
+  await expect(badges).toHaveText(['2', '6', '5']);
+  await page.getByRole('button', { name: 'Actions for Union Station' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const notice = page.locator('.map-messages');
+  await expect(notice).toContainText('Deleted Union Station (Point 6).');
+  await expect(badges).toHaveText(['2', '5']);
+  await notice.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(badges).toHaveText(['2', '6', '5']);
+  await page.reload();
+  await ready(page);
+  await expect(badges).toHaveText(['2', '6', '5']);
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  const form = page.locator('#add-by-coordinates');
+  await form.getByLabel('Latitude').fill('39.78');
+  await form.getByLabel('Longitude').fill('-105');
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(badges).toHaveText(['2', '6', '5', '7']);
+  await expect(notice).toContainText('Added Point 7.');
+});
