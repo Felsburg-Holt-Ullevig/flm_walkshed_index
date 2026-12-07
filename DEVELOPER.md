@@ -55,12 +55,12 @@ Both servers bind to the local computer and use fixed ports. If a port is occupi
 
 ### Walkshed polygons (experimental)
 
-The Walksheds section of the side panel builds experimental polygons around the locations from a street layer served as an ArcGIS FeatureServer ([decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md)). The section is collapsible: open on desktop widths, closed on narrow screens. To try it with a local file:
+Walkshed Settings in the analysis sidebar builds experimental polygons around the locations from a street layer served as an ArcGIS FeatureServer ([decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md)). The section is collapsible: open on desktop widths, closed on narrow screens. To try it with a local file:
 
 1. Start the local server for a street GeoPackage by following [`tools/featureserver/README.md`](tools/featureserver/README.md). Keep it running.
 2. Run `pnpm dev` and open `http://127.0.0.1:5173/`.
-3. Add locations, then open **Walksheds**, choose **Set street source…**, paste the layer address ending in `/FeatureServer/0` and save.
-4. Choose the walk time and speed and select **Build**. Changed inputs mark results out of date until the next Build.
+3. Add points, then open **Developer Settings** at the foot of the side panel, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
+4. In **Walkshed Settings**, set the walk time (and speed under **Advanced Settings**) and select **Generate Walksheds**. Changed inputs mark results out of date until the next run.
 
 `pnpm test:featureserver` runs the 20 checks of the local server (Node and Python 3.9 or newer). The browser walkshed suite, `tests/browser/walkshed.spec.ts`, starts the real Python local server on a synthetic fixture, so `pnpm test:browser` needs Python 3.9 or newer with SQLite built with the R-tree module; run `pnpm build` first as for the other browser tests. Results are experimental and not authoritative.
 
@@ -102,7 +102,7 @@ Write public change descriptions and comments in neutral technical language: exp
 
 The single `CI` workflow runs for PRs, pushes to `main`, and manual dispatch. On PRs it verifies schemas, unit tests, lint, typechecking and build (`Verify foundation`), plus the locked Windows pipeline suites, synthetic package builds and Chromium checks (`Verify offline pipeline`). On `main`, it then deploys the verified build to GitHub Pages (`Deploy GitHub Pages`); a failed verification prevents deployment. Neither job claims GIS accuracy, accessibility conformance, or test coverage. See [validation](docs/validation.md).
 
-Pages must have **Settings â†’ Pages â†’ Build and deployment â†’ Source** set to **GitHub Actions**. After a deployment, GitHub reports the site URL in the Actions run and the `github-pages` environment. The build uses relative asset paths, so the same output works at the Pages project URL and in a subdirectory. The page footer shows the short commit identifier of the deployed build. Pages hosts the current scaffold as a public development preview; it is not a CDOT environment.
+Pages must have **Settings â†’ Pages â†’ Build and deployment â†’ Source** set to **GitHub Actions**. After a deployment, GitHub reports the site URL in the Actions run and the `github-pages` environment. The build uses relative asset paths, so the same output works at the Pages project URL and in a subdirectory. The **Help** dialog shows the short commit identifier of the deployed build. Pages hosts the current scaffold as a public development preview; it is not a CDOT environment.
 
 Dependabot proposes monthly, grouped updates for application and Actions dependencies. `@types/node` major versions are ignored because they follow `.node-version`. Review and test updates; there is no automatic merge or deployment.
 
@@ -113,6 +113,7 @@ Dependabot proposes monthly, grouped updates for application and Actions depende
 - `src/adapters/`: validated external data/service/storage boundaries when introduced.
 - `pipeline/`: offline preparation, separately executable from the public app.
 - `data/`: small reviewed fixtures/catalog metadata; full raw, staging, and generated packages are ignored.
+- `docs/design/`: interface guidelines and implementation briefs.
 - `docs/`: public-safe engineering guidance. The local planning packet is ignored pending separate publication review.
 - `public/`: intentionally public static assets copied into the website build. Do not place contracts, credentials, or internal notes there.
 

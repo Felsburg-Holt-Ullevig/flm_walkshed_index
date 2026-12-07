@@ -49,7 +49,7 @@ digits and `_` replaced by `_`. Layer 0 is the first line layer.
 
 1. In the project folder, run `pnpm dev` (run `pnpm install` once first).
 2. Open `http://127.0.0.1:5173/` in your browser.
-3. Open **Walksheds → Set street source…**.
+3. Open **Developer Settings → Set Street Source…**.
 4. Paste the Layer 0 address and choose **Save**.
 
 Keep the server window open while you use the app.

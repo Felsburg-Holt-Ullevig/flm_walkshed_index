@@ -162,7 +162,11 @@ describe('WalkshedEngine', () => {
     await engine.handle({ type: 'cancel', runId: 2 });
     release();
     await running;
-    expect(built(2)).toMatchObject({ ok: false, cancelled: true, error: 'Build cancelled.' });
+    expect(built(2)).toMatchObject({
+      ok: false,
+      cancelled: true,
+      error: 'Walkshed generation cancelled.',
+    });
 
     await engine.handle({ type: 'build', runId: 3, request: request([A]) });
     expect(built(3)).toMatchObject({ ok: true, streets: { reused: true } });

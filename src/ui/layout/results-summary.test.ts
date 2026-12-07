@@ -1,0 +1,34 @@
+import { expect, it } from 'vitest';
+import { REASON_TEXT } from '../../domain/walkshed/reasons';
+import { resultsSummary } from './results-summary';
+
+it('restores a previous summary when generation is cancelled', () => {
+  expect(
+    resultsSummary({
+      status: 'idle',
+      hasResults: true,
+      rows: [
+        { status: 'Built', detail: '' },
+        { status: 'Rejected', detail: REASON_TEXT['no-street-within-500-ft'] },
+      ],
+    }),
+  ).toBe('1 walkshed generated. 1 point rejected.');
+});
+
+it('shows the empty summary after cancellation without prior results', () => {
+  expect(resultsSummary({ status: 'idle', hasResults: false, rows: [] })).toBe(
+    'Appear here after you generate walksheds.',
+  );
+});
+
+it('explains how to address a shared rejection reason when all points fail', () => {
+  expect(
+    resultsSummary({
+      status: 'error',
+      hasResults: true,
+      rows: [{ status: 'Rejected', detail: REASON_TEXT['no-street-within-500-ft'] }],
+    }),
+  ).toBe(
+    'Walksheds could not be generated. No walkable street was found within 500 ft of any point. Move the points closer to walkable streets and try again.',
+  );
+});

@@ -169,7 +169,7 @@ export function StreetInspector({ inspection, context, onClose }: StreetInspecto
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Location</th>
+                  <th scope="col">Point</th>
                   <th scope="col">Result</th>
                   <th scope="col">Start → end</th>
                 </tr>
@@ -180,7 +180,7 @@ export function StreetInspector({ inspection, context, onClose }: StreetInspecto
                     <td>{context.names.get(l.locationId) ?? '(deleted)'}</td>
                     <td>
                       {REACH_TEXT[l.reach]} ({l.reachedVertices} of {l.vertexCount} vertices)
-                      {l.snapped ? '. The location snapped onto this street.' : ''}
+                      {l.snapped ? '. The point snapped onto this street.' : ''}
                     </td>
                     <td>
                       {minutesText(l.startMinutes)} → {minutesText(l.endMinutes)}

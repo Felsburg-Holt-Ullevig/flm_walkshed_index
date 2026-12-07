@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CACHED_BASEMAP_HOST } from './adapters/basemaps/registry';
 import { App } from './ui/App';
-import './ui/styles.css';
+import './ui/styles/index.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Application root element is missing.');

@@ -22,6 +22,7 @@ export function locationsOverlay(
   locations: readonly Location[],
   selectedId: string | null,
   glyphs: string,
+  { visible = true }: { visible?: boolean } = {},
 ): OverlayStyle {
   return {
     sources: {
@@ -32,6 +33,7 @@ export function locationsOverlay(
       {
         id: LOCATION_MARKER_LAYER_ID,
         type: 'circle',
+        layout: { visibility: visible ? 'visible' : 'none' },
         source: LOCATIONS_SOURCE_ID,
         paint: {
           'circle-color': '#001970',
@@ -45,6 +47,7 @@ export function locationsOverlay(
         type: 'symbol',
         source: LOCATIONS_SOURCE_ID,
         layout: {
+          visibility: visible ? 'visible' : 'none',
           'text-field': ['to-string', ['get', 'number']],
           'text-font': [MARKER_FONT],
           'text-size': 11,

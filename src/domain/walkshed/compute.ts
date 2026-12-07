@@ -1,6 +1,7 @@
 /** One walkshed: snap, flood, reachable streets and band polygons. Pure: no React, DOM or storage access. */
 import { type Penalty, runWalkFlood } from './flood';
 import type { Position, WalkGraph } from './graph';
+import type { WalkshedFailure } from './reasons';
 import { contourSamples } from './samples';
 import { GRID_REFERENCE_KM, type ShapeSettingsKm } from './settings';
 import { contour, type PolygonFeature, SAMPLE_STEP_CELLS, scaledGridKm } from './shape';
@@ -29,8 +30,6 @@ export interface Band {
   nodeCount: number;
 }
 
-export type WalkshedFailure = 'no-street-within-500-ft' | 'no-reachable-area';
-
 export type WalkshedResult =
   | {
       ok: true;
@@ -50,10 +49,7 @@ export type WalkshedResult =
       timings: { snapMs: number; floodMs: number; shapeMs: number };
     };
 
-export const REASON_TEXT: Record<WalkshedFailure, string> = {
-  'no-street-within-500-ft': 'No walkable street within 500 ft',
-  'no-reachable-area': 'No reachable area (sparse or disconnected streets)',
-};
+export { REASON_TEXT } from './reasons';
 
 function lineOf(a: Position, b: Position, fsId: number): LineFeature {
   return {

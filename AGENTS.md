@@ -24,6 +24,8 @@ These instructions apply to Codex, Claude Code, and other agents working in this
 
 ## Architecture and analytical integrity
 
+- Follow [docs/design/guidelines.md](docs/design/guidelines.md) for interface layout, tokens, copy and interaction patterns. Implementation briefs live in docs/design/briefs/.
+
 - Keep authoritative calculations in pure TypeScript modules under `src/domain/`. They must not depend on React, the DOM, map rendering, or service-specific payloads.
 - Keep external data, GIS services, imports/exports, and storage behind adapters. Validate external inputs at runtime; static types alone do not validate a downloaded file.
 - Make units, CRS, missing data, coverage, method versions, and data versions explicit. Never silently substitute zero scores or circular buffers for missing/failed analysis.

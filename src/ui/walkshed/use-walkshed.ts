@@ -23,8 +23,8 @@ import {
   WALKSHED_DEFAULTS,
 } from '../../domain/walkshed/settings';
 import type { MapController } from '../map/MapView';
+import type { DebugLocationRow, WalkshedPanelProps } from './DeveloperSettings';
 import type { Inspection, InspectionContext } from './StreetInspector';
-import type { DebugLocationRow, WalkshedPanelProps } from './WalkshedPanel';
 
 type OkReply = Extract<BuildReply, { ok: true }>;
 type StatusKind = WalkshedPanelProps['status']['kind'];
@@ -37,7 +37,7 @@ interface Run {
   sourceUrl: string;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}(s)`;
+const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 function timingText(totalMs: number, reply: OkReply): string {
@@ -46,7 +46,7 @@ function timingText(totalMs: number, reply: OkReply): string {
     ? 'streets already loaded'
     : `streets ${seconds(t.streetsMs)} (${reply.streets.squaresReady} of ${reply.streets.squaresTotal} squares already downloaded)`;
   return (
-    `Last build: ${seconds(totalMs)} — ${streets} · network ${seconds(t.networkMs)}` +
+    `Last run: ${seconds(totalMs)} — ${streets} · network ${seconds(t.networkMs)}` +
     ` · walksheds ${seconds(t.walkshedsMs)}` +
     ` · drawing and messages ${seconds(Math.max(0, totalMs - t.workerMs))}`
   );
@@ -294,7 +294,7 @@ export function useWalkshed(
     const signatures = new Map(locations.map((l) => [l.id, locationSignature(l, input)]));
     setRunning(true);
     setState('running');
-    setStatus({ kind: 'running', text: 'Building walksheds…' });
+    setStatus({ kind: 'running', text: 'Generating walksheds…' });
     let reply: BuildReply;
     try {
       reply = await getClient().build(runId, request);
@@ -328,14 +328,14 @@ export function useWalkshed(
     if (built === 0) {
       setStatus({
         kind: 'error',
-        text: `No walksheds built — ${plural(rejected, 'location')} rejected — see Debug.`,
+        text: `No walksheds generated. ${plural(rejected, 'point')} rejected; see Developer Settings.`,
       });
     } else {
       setStatus({
         kind: 'done',
         text:
-          `Built ${plural(built, 'walkshed')}.` +
-          (rejected > 0 ? ` ${plural(rejected, 'location')} rejected — see Debug.` : ''),
+          `Generated ${plural(built, 'walkshed')}.` +
+          (rejected > 0 ? ` ${plural(rejected, 'point')} rejected; see Developer Settings.` : ''),
       });
     }
     console.table(

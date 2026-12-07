@@ -22,7 +22,7 @@ const add = (id: string, lng = -105, lat = 39.75): LocationsAction => ({
 describe('locationsReducer', () => {
   it('names new locations with numbers that are never reused', () => {
     const state = run([add('a'), add('b'), { type: 'remove', id: 'a' }, add('c')]);
-    expect(state.present.locations.map((l) => l.name)).toEqual(['Location 2', 'Location 3']);
+    expect(state.present.locations.map((l) => l.name)).toEqual(['Point 2', 'Point 3']);
   });
 
   it('rejects additions beyond the limit, outside the map area or with a duplicate ID', () => {
@@ -35,10 +35,10 @@ describe('locationsReducer', () => {
 
   it('undoes and redoes each change and describes it', () => {
     let state = run([add('a'), { type: 'move', id: 'a', lng: -104.9, lat: 39.7 }]);
-    expect(undoChange(state)).toBe('move Location 1');
+    expect(undoChange(state)).toBe('move Point 1');
     state = locationsReducer(state, { type: 'undo' });
     expect(state.present.locations[0]?.lng).toBe(-105);
-    expect(redoChange(state)).toBe('move Location 1');
+    expect(redoChange(state)).toBe('move Point 1');
     state = locationsReducer(state, { type: 'redo' });
     expect(state.present.locations[0]?.lng).toBe(-104.9);
   });
@@ -61,7 +61,7 @@ describe('locationsReducer', () => {
     state = locationsReducer(state, {
       type: 'edit',
       id: 'a',
-      name: 'Location 1',
+      name: 'Point 1',
       lng: -105,
       lat: 39.75,
     });
@@ -74,7 +74,7 @@ describe('locationsReducer', () => {
       lat: 39.7,
     });
     expect(state.present.locations[0]).toMatchObject({ name: 'Union', lng: -105.1, lat: 39.7 });
-    expect(undoChange(state)).toBe('edit Location 1');
+    expect(undoChange(state)).toBe('edit Point 1');
     expect(locationsReducer(state, { type: 'edit', id: 'a', name: '', lng: -105, lat: 39 })).toBe(
       state,
     );
@@ -85,4 +85,14 @@ describe('locationsReducer', () => {
     for (let i = 0; i < MAX_HISTORY + 10; i++) state = locationsReducer(state, add(`p${i}`));
     expect(state.past).toHaveLength(MAX_HISTORY);
   });
+});
+
+it('keeps numbering after undo and consumes a number for a named point', () => {
+  const state = run([
+    add('a'),
+    { type: 'undo' },
+    { type: 'add', id: 'b', lng: -105, lat: 39.75, name: '  Station  ' },
+    { type: 'add', id: 'c', lng: -105, lat: 39.75, name: '  ' },
+  ]);
+  expect(state.present.locations.map(({ name }) => name)).toEqual(['Station', 'Point 3']);
 });

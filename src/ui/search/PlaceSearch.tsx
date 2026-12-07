@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useId, useMemo, useState } from 'react';
 import { kindLabel, MIN_QUERY_LENGTH, type Place, searchPlaces } from '../../domain/place-search';
+import { IconSearch } from '../icons';
 
 interface PlaceSearchProps {
   places: readonly Place[];
@@ -65,6 +66,9 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
       <label className="visually-hidden" htmlFor={`${id}-input`}>
         Search places
       </label>
+      <span className="place-search__icon">
+        <IconSearch />
+      </span>
       <input
         id={`${id}-input`}
         type="search"
