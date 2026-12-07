@@ -168,7 +168,7 @@ export function MapView({
         .join(',');
     };
     const frame = container.current.parentElement;
-    const attribution = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+    const attribution = map.getContainer().querySelector('.maplibregl-ctrl-attrib-inner');
     const attributionObserver = new ResizeObserver(() => {
       if (attribution) {
         frame?.style.setProperty(
