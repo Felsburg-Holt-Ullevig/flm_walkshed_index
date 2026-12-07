@@ -216,22 +216,13 @@ describe('styleVariant', () => {
     });
   });
 
-  it('walking draws all rail as a pale line with faded ties, lighter than roads', () => {
+  it('walking draws pale rail lines without rail ties at every zoom', () => {
     const result = styleVariant(stateStyle(), 'walking');
     const grey = (id: string) =>
       Number(String(byId(result, id)?.paint['line-color']).match(/\d+/)?.[0]);
     expect(grey('rail')).toBeGreaterThan(grey('road'));
-    expect(byId(result, 'rail-ties')?.paint['icon-opacity']).toBe(0.3);
-    expect(byId(result, 'rail-ties')).toHaveProperty('minzoom', 10.6);
-    expect(byId(result, 'rail')?.paint['line-opacity']).toEqual([
-      'interpolate',
-      ['linear'],
-      ['zoom'],
-      10.6,
-      0.35,
-      11.2,
-      1,
-    ]);
+    expect(byId(result, 'rail-ties')).toBeUndefined();
+    expect(byId(result, 'rail')?.paint['line-opacity']).toBe(0.35);
     // Muted and other styles leave rail ties at full strength.
     expect(byId(styleVariant(stateStyle(), 'minimal'), 'rail-ties')).toBeUndefined();
     expect(
