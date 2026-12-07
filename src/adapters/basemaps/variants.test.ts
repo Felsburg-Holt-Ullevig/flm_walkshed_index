@@ -157,11 +157,11 @@ describe('styleVariant', () => {
     ]);
   });
 
-  it('walking uses a #F0F0F0 background and one flat green for every park', () => {
+  it('walking uses a #F5F5F5 background and one flat green for every park', () => {
     const result = styleVariant(stateStyle(), 'walking');
     expect(result.layers[0]).toMatchObject({
       type: 'background',
-      paint: { 'background-color': '#F0F0F0' },
+      paint: { 'background-color': '#F5F5F5' },
     });
     for (const id of ['park', 'state-park']) {
       const paint = byId(result, id)?.paint ?? {};

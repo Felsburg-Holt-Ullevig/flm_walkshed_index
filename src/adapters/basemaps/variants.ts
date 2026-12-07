@@ -42,7 +42,7 @@ const OTHER_PUBLIC_LANDS =
 /** Walking focus: park fill, water, trail green, and how far rail is lightened. */
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
-const LAND_GREY = '#F0F0F0';
+const LAND_GREY = '#F5F5F5';
 const WALKING_LOCAL_ROADS_MIN_ZOOM = 13.5;
 const WALKING_MAJOR_ROADS_MIN_ZOOM = 11.2;
 const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
