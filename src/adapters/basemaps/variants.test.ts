@@ -221,21 +221,21 @@ describe('styleVariant', () => {
   });
 });
 
-it('quiets only the Walking Interstate icon and sets a local-street zoom floor', () => {
+it('quiets only the Walking Interstate icon and reveals local street lines farther out', () => {
   const input = stateStyle();
   const original = (id: string) => input.layers.find((layer) => layer.id === `basemap/${id}`);
   const roads = original('road');
   const labels = original('road-label');
   if (!roads || !labels) throw Error('Missing road fixtures');
   roads.minzoom = 13.8524;
-  labels.minzoom = 15.8524;
+  labels.minzoom = 14;
   const walking = styleVariant(input, 'walking');
   expect(byId(walking, 'shield')).toMatchObject({
     layout: { 'icon-image': WALKING_INTERSTATE_SPRITE, 'text-field': '{_name}' },
     paint: { 'text-color': 'rgb(255, 255, 255)' },
   });
-  expect(byId(walking, 'road')).toHaveProperty('minzoom', 14.5);
-  expect(byId(walking, 'road-label')).toHaveProperty('minzoom', 15.8524);
+  expect(byId(walking, 'road')).toHaveProperty('minzoom', 13.5);
+  expect(byId(walking, 'road-label')).toHaveProperty('minzoom', 14);
   expect(original('shield')).toMatchObject({ layout: { 'icon-image': INTERSTATE_SPRITE } });
   expect(roads.minzoom).toBe(13.8524);
   expect(byId(styleVariant(input, 'dark'), 'road')).toHaveProperty('minzoom', 13.8524);
