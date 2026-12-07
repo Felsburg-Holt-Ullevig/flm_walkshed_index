@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference mockup: Annotations and Open Choices</title>
+<!-- Static design reference for brief 0001. Not application code. Drawn in Inter for layout
+     only; the application uses the CDOT Trebuchet MS stack. Purple numbered circles are
+     annotation callouts keyed to annotations.html and must not be implemented. -->
+<style>
+body{margin:0}
+.co{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:11px;background:#6d28d9;color:#fff;font:700 11px Inter,sans-serif}
+.r{display:grid;grid-template-columns:44px 210px minmax(0,1fr) 230px;column-gap:16px;padding:10px 0;border-bottom:1px solid #e2e8f0;align-items:start}
+.r p{margin:0;line-height:1.45}
+</style>
+</head>
+<body>
+<div style="width:1400px;height:1640px;box-sizing:border-box;padding:48px 56px;background:#fff;font-family:Inter,system-ui,sans-serif;color:#0f172a;font-size:13px">
+<h1 style="margin:0 0 6px;font-size:28px;font-weight:700">Annotations — Workspace Layout (Brief 0001)</h1>
+<p style="margin:0 0 24px;color:#475569;font-size:14px;line-height:1.5">Numbers match the purple callouts on the three screens. Requirement numbers refer to docs/requirements.md; decision numbers are as drafted in brief 0001. Point names, coordinates and walkshed shapes are illustrative placeholders, not analysis output.</p>
+
+<div class="r" style="border-bottom:2px solid #0f172a;padding-top:0;font-weight:600;font-size:12px;color:#334155"><p>#</p><p>Region</p><p>Proposed Behavior</p><p>Related Records</p></div>
+
+<div class="r"><span class="co">1</span><p><strong>Header</strong></p><p>CDOT navy with an orange rule. Title (no logo until CDOT branding rights are confirmed), place search right of the title, then Help, Methodology and User Guide as plain text links. Help opens an in-app dialog with quick-start steps, keyboard shortcuts and the build ID. Methodology and User Guide open in new tabs. No Project menu until save and open exist; no sign-in.</p><p style="color:#475569">R-09 · decision 0018</p></div>
+<div class="r"><span class="co">2</span><p><strong>Numbered Steps</strong></p><p>Points, Walkshed Settings and Index Analysis as collapsible sections. A collapsed header shows a one-line summary where it adds information (settings, status), so a collapsed step still reports its state.</p><p style="color:#475569">Decision 0018</p></div>
+<div class="r"><span class="co">3</span><p><strong>Add Actions</strong></p><p>Add Point is the visually primary action and a toggle mode; outside it, map clicks only inspect. Add by Coordinates is the keyboard and precision alternative to map clicks. Import File is not shown until it works.</p><p style="color:#475569">R-04 · R-09 · decisions 0016, 0020</p></div>
+<div class="r"><span class="co">4</span><p><strong>Point List</strong></p><p>Display-only filter with "N of M points" (the only count shown). Row numbers match map markers. Filter matches names only. Row numbers and list badges use navy, matching map markers. One actions menu per row (Edit, Zoom To, Delete) replaces three inline buttons. Undo/Redo; Clear All offers Undo rather than a confirmation.</p><p style="color:#475569">R-04 · decision 0018</p></div>
+<div class="r"><span class="co">5</span><p><strong>Walkshed Settings</strong></p><p>Walk-time slider paired with a synchronized number field and units. Advanced Settings collapse to a one-line summary. One primary action: Generate Walksheds. Distance mode is added when the engine supports it.</p><p style="color:#475569">R-08 · decision 0017</p></div>
+<div class="r"><span class="co">6</span><p><strong>Index Analysis</strong></p><p>Shown as an inactive step 3 so the workflow reads end to end; no controls or explanatory text until the index method is approved.</p><p style="color:#475569">Decision 0018</p></div>
+<div class="r"><span class="co">7</span><p><strong>Developer Settings</strong></p><p>Street-source address, debug street layers and the street inspector, collapsed at the foot of the sidebar. Kept until a production network source exists.</p><p style="color:#475569">Decisions 0017, 0018</p></div>
+<div class="r"><span class="co">8</span><p><strong>Place Search</strong></p><p>In the header, right of the title. Choosing a result only navigates, then offers "Add Point Here". Searches shipped place names; an address geocoder is a later decision.</p><p style="color:#475569">R-04 · decision 0016</p></div>
+<div class="r"><span class="co">9</span><p><strong>Map Controls</strong></p><p>Zoom, Zoom to All Points, Map Layers. All keyboard reachable; every point action is also available from the list without using the map.</p><p style="color:#475569">R-09 · decision 0018</p></div>
+<div class="r"><span class="co">10</span><p><strong>Message Stack</strong></p><p>Top-center on the map: mode instructions, warnings, notices with Undo, and basemap status, in one polite live region, e.g. "Click the map to add a point. Press Esc to stop." Below the map at narrow widths.</p><p style="color:#475569">R-09</p></div>
+<div class="r"><span class="co">11</span><p><strong>Legend</strong></p><p>Points, selected point and walkshed geometry type. Shape, outline and fill distinguish states, not color alone.</p><p style="color:#475569">R-09 · decision 0021</p></div>
+<div class="r"><span class="co">12</span><p><strong>Results Bar</strong></p><p>Reserved bottom region, collapsed. A summary line only, until the walkshed summary table and point details are added.</p><p style="color:#475569">Decision 0018</p></div>
+<div class="r"><span class="co">13</span><p><strong>Out of Date</strong></p><p>After an input change, a warning in the top-center message stack offers Update Walksheds; the step header shows "Out of Date" even when collapsed. Per-point walkshed status is deferred until the engine tracks it per point.</p><p style="color:#475569">R-08 · decisions 0017, 0018</p></div>
+<div class="r"><span class="co">14</span><p><strong>Add by Coordinates</strong></p><p>Inline in the Points step: optional name, separate latitude and longitude fields, the error tied to its field, and a correction hint for the common sign mistake.</p><p style="color:#475569">R-04 · R-09 · decision 0020</p></div>
+<div class="r"><span class="co">15</span><p><strong>Map Layers Panel</strong></p><p>Replaces the sidebar Map options: Points, Walksheds, Simplified Basemap Labels. Debug street layers stay in Developer Settings.</p><p style="color:#475569">Decisions 0015, 0018</p></div>
+<div class="r"><span class="co">16</span><p><strong>Narrow Widths</strong></p><p>Header with search, then the map and its messages, then the steps, Developer Settings and Results. 44 px targets. No horizontal scrolling at 390 or 320 CSS px.</p><p style="color:#475569">R-09 (reflow)</p></div>
+<div class="r"><span class="co">17</span><p><strong>Larger-Screen Notice</strong></p><p>Dismissible and non-blocking; the workflow stays available.</p><p style="color:#475569">Decision 0018</p></div>
+
+<h2 style="margin:32px 0 10px;font-size:18px;font-weight:700">Resolved Choices</h2>
+<ol style="margin:0;padding-left:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;row-gap:8px;line-height:1.45;font-size:13px">
+<li>The Results bar is shown before results exist, as drawn, so the layout does not shift later.</li>
+<li>Clear All and Delete act at once and offer Undo; no confirmation dialogs.</li>
+<li>"Point" is the interface term; code identifiers keep "location" until the data model changes.</li>
+<li>Sidebar width clamp(20rem, 26.5vw, 22.5rem); a keyboard-resizable splitter is a later change.</li>
+<li>Interface font: the app keeps the CDOT Trebuchet MS stack; these mockups use Inter for drawing only.</li>
+<li>Text inputs use a #64748b border (4.76:1) to meet WCAG 1.4.11; buttons keep the lighter #cbd5e1 border plus text.</li>
+<li>Import File is not shown until it works.</li>
+<li>Option A colors: navy actions, orange decorative selection only, neutral slate walkshed fill.</li>
+</ol>
+</div>
+</body>
+</html>
