@@ -192,10 +192,64 @@
   justify-content: flex-end;
   margin-top: var(--space-6);
 }
+/* Keep MapLibre's attribution toggle beside the scale and its credits above both. */
+.map-frame {
+  --map-footer-control-height: 24px;
+}
+.map-area .maplibregl-ctrl-bottom-right {
+  left: 0;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 10px 10px;
+}
+.map-area .maplibregl-ctrl-bottom-right > .maplibregl-ctrl {
+  margin: 0;
+  float: none;
+}
+.map-area .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib.maplibregl-compact {
+  position: static;
+  transform: none;
+  box-sizing: border-box;
+  width: var(--map-footer-control-height);
+  min-height: 0;
+  padding: 0;
+}
+.map-area .maplibregl-ctrl-attrib summary.maplibregl-ctrl-attrib-button {
+  position: relative;
+  width: var(--map-footer-control-height);
+  height: var(--map-footer-control-height);
+  background-color: var(--color-surface);
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.map-area .maplibregl-ctrl-attrib-button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.map-area .maplibregl-ctrl-attrib-inner {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  right: 0;
+  max-width: 100%;
+  padding: 2px var(--space-2);
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+@media (width < 48rem) {
+  .map-frame {
+    --map-footer-control-height: var(--control-height-touch);
+  }
+}
 .legend {
   position: absolute;
   left: var(--map-inset);
-  bottom: max(calc(var(--map-inset) + 8px), calc(var(--map-attribution-height, 0px) + 18px));
+  bottom: max(
+    calc(var(--map-inset) + 8px),
+    calc(var(--map-attribution-height, 0px) + var(--map-footer-control-height) + 18px)
+  );
   z-index: var(--z-map-overlay);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-divider);

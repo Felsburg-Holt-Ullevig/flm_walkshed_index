@@ -29,11 +29,25 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   expect(new Set(requested)).toEqual(new Set([VECTOR_HOST]));
   expect(errors).toEqual([]);
 
-  // The scale bar stays visible and clear of the attribution line, which can wrap.
-  const scale = await page.locator('.maplibregl-ctrl-scale').boundingBox();
-  const credit = await page.locator('.maplibregl-ctrl-attrib').boundingBox();
-  expect(scale && credit).toBeTruthy();
-  if (scale && credit) expect(scale.y + scale.height).toBeLessThan(credit.y);
+  const info = page.locator('.maplibregl-ctrl-attrib-button');
+  const credits = page.locator('.maplibregl-ctrl-attrib-inner');
+  for (const width of [1366, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(credits).toBeVisible();
+    const scale = await page.locator('.maplibregl-ctrl-scale').boundingBox();
+    const button = await info.boundingBox();
+    const credit = await credits.boundingBox();
+    if (!scale || !button || !credit) throw Error('Missing map footer controls');
+    expect(button.x + button.width).toBeLessThan(scale.x);
+    expect(button.y + button.height / 2).toBeCloseTo(scale.y + scale.height / 2, 0);
+    expect(credit.y + credit.height).toBeLessThan(button.y);
+  }
+  await info.press('Enter');
+  await expect(credits).toBeHidden();
+  await expect(info).toBeFocused();
+  await info.press('Enter');
+  await expect(credits).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 800 });
   await page.screenshot({ path: 'data/staging/prototype/shell-desktop.png' });
 });
 

@@ -49,7 +49,7 @@ DOM order is header, map region, sidebar, drawer. CSS grid places the sidebar on
 | top-right | Map controls (zoom, fit, layers), with their popovers opening to the left | `--z-map-controls`; popovers `--z-popover` |
 | top-left | Contextual cards (street inspector; later, point details) | `--z-map-overlay` |
 | bottom-left | Legend | `--z-map-overlay` |
-| bottom-right | Scale and attribution (MapLibre controls) | MapLibre |
+| bottom-right | Attribution button left of the scale, with credits above (MapLibre controls) | MapLibre |
 
 Do not place floating elements elsewhere on the map. A new overlay either fits a slot or needs a brief that changes this table.
 
