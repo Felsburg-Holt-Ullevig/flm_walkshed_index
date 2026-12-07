@@ -1,7 +1,5 @@
-<!-- Draft for brief 0001. On placement set "Status: Accepted for the prototype" and delete this comment. Links are written for docs/decisions/. -->
-# 0018. Workspace layout and interface design guidelines
 
-Status: Proposed
+Status: Accepted for the prototype
 Date: 2026-12-07
 
 ## Context

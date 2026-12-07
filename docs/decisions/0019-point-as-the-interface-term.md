@@ -1,7 +1,5 @@
-<!-- Draft for brief 0001. On placement set "Status: Accepted for the interface; data and export terms pending the data model revision" and delete this comment. Links are written for docs/decisions/. -->
-# 0019. "Point" as the interface term for user-defined origins
 
-Status: Proposed
+Status: Accepted for the interface; data and export terms pending the data model revision
 Date: 2026-12-07
 
 ## Context

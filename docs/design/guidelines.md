@@ -1,5 +1,3 @@
-<!-- Draft for brief 0001. Move to docs/design/guidelines.md (see the brief, section 1) and delete this comment. -->
-# Interface design guidelines
 
 Status: Working draft; the project lead approves changes
 Updated: 2026-12-07

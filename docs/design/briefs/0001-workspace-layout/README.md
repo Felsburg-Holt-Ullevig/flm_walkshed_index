@@ -4,7 +4,7 @@ Status: Ready for implementation
 Date: 2026-12-07
 Design direction: approved by the project lead (color option A, layout as drawn in `mockups/`)
 
-This brief is the full specification for one implementation task. It replaces the prototype side panel with a stepped analysis sidebar. It also adds a map control set, a message stack, a results drawer, a Help dialog and keyboard entry of points by coordinates. Shared interface rules come from the draft [design guidelines](drafts/guidelines.md). Four draft decision records come with it.
+This brief is the full specification for one implementation task. It replaces the prototype side panel with a stepped analysis sidebar. It also adds a map control set, a message stack, a results drawer, a Help dialog and keyboard entry of points by coordinates. Shared interface rules come from the draft [design guidelines](../../guidelines.md). Four draft decision records come with it.
 
 Do not change walkshed calculations, defaults, storage formats or the basemap. This is an interface task.
 
@@ -16,8 +16,8 @@ Do not change walkshed calculations, defaults, storage formats or the basemap. T
 
 1. `AGENTS.md`, `architecture_overview.md`, `DEVELOPER.md`, `docs/validation.md` (repository rules).
 2. This README, all of it.
-3. [`drafts/guidelines.md`](drafts/guidelines.md): the tokens, components and rules this brief applies.
-4. [`drafts/decisions/`](drafts/decisions/): the four records that make this change authoritative.
+3. [`drafts/guidelines.md`](../../guidelines.md): the tokens, components and rules this brief applies.
+4. [`drafts/decisions/`](../../../decisions/): the four records that make this change authoritative.
 5. The mockups. Use the PNGs for appearance and the HTML files for exact measurements:
 
    | File | Shows |
