@@ -1,7 +1,5 @@
-<!-- Draft for brief 0001. On placement set "Status: Accepted for experimental development" and delete this comment. Links are written for docs/decisions/. -->
-# 0021. Neutral walkshed fill with an outline
 
-Status: Proposed
+Status: Accepted for experimental development
 Date: 2026-12-07
 
 ## Context
