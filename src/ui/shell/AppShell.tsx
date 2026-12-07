@@ -212,9 +212,17 @@ export function AppShell() {
       walkshedOverlay(walkshed.fill, walkshed.streets, {
         fillVisible: walkshedsVisible,
         downloaded: walkshed.downloaded,
+        snapConnections: walkshed.snapConnections,
         selectedFsId: walkshed.inspection?.fsId ?? null,
       }),
-    [walkshed.fill, walkshed.streets, walkshed.downloaded, walkshed.inspection, walkshedsVisible],
+    [
+      walkshed.fill,
+      walkshed.streets,
+      walkshed.downloaded,
+      walkshed.snapConnections,
+      walkshed.inspection,
+      walkshedsVisible,
+    ],
   );
   const locationLayers = useMemo(
     () => locationsOverlay(locations, selectedId, glyphs, { visible: pointsVisible }),
@@ -309,6 +317,7 @@ export function AppShell() {
           data-walkshed-state={walkshed.state}
           data-walkshed-count={walkshed.fillCount}
           data-walkshed-streets={walkshed.streetCount}
+          data-walkshed-snap-connections={walkshed.snapConnections?.length ?? 0}
           data-walkshed-downloaded={walkshed.downloadedCount}
         >
           <div className="map-frame">

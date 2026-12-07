@@ -644,3 +644,7 @@ li[data-selected] .location-number {
   background: inherit;
   border: 0;
 }
+
+.snap-connections-check {
+  padding-inline-start: var(--space-4);
+}

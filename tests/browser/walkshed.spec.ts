@@ -107,6 +107,48 @@ test('shows and hides reachable streets, and keeps the choice across builds', as
   await expect(showStreets(page)).toBeChecked();
 });
 
+test('shows snap connections only for current off-network points with reachable streets visible', async ({
+  page,
+}) => {
+  server = await startFeatureServer();
+  const onNode = { id: 'loc-node', name: 'On node', lng: -105, lat: 40 };
+  const offNetwork = { ...A, lng: -105.0013 };
+  await open(page, [offNetwork, onNode, R], server.layerUrl);
+  await build(page).click();
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2');
+  await openDebug(page);
+  const toggle = page.getByRole('checkbox', { name: 'Show Snap Connections' });
+  const count = 'data-walkshed-snap-connections';
+  await expect(toggle).toBeDisabled();
+  await expect(toggle).not.toBeChecked();
+  await showStreets(page).check();
+  await expect(mapArea(page)).toHaveAttribute(count, '0');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(mapArea(page)).toHaveAttribute(count, '1');
+  await showStreets(page).uncheck();
+  await expect(toggle).toBeDisabled();
+  await expect(mapArea(page)).toHaveAttribute(count, '0');
+  await showStreets(page).check();
+  await expect(toggle).toBeChecked();
+  await expect(mapArea(page)).toHaveAttribute(count, '1');
+  await page.screenshot({ path: 'data/staging/prototype/snap-connections-desktop.png' });
+
+  await page.getByRole('button', { name: 'Actions for Point A' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await page.getByLabel('Latitude').fill(String(A.lat + 0.00005));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(mapArea(page)).toHaveAttribute(count, '0');
+  await mapArea(page).getByRole('button', { name: 'Update Walksheds' }).click();
+  await expect(mapArea(page)).toHaveAttribute(count, '1');
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await toggle.scrollIntoViewIfNeeded();
+  await expect(toggle).toBeInViewport();
+  await expect(mapArea(page)).toHaveAttribute(count, '1');
+  await page.screenshot({ path: 'data/staging/prototype/snap-connections-narrow.png' });
+});
+
 test('a second build without changes reuses the loaded streets', async ({ page }) => {
   await builtOne(page);
   await build(page).click();
@@ -277,7 +319,7 @@ test('clicking a reachable street shows its details, which stay open for copying
   const card = inspector(page);
   await expect(card.getByRole('heading', { level: 2 })).toContainText('Street');
   await expect(card.locator('tr[data-reach="partly"]')).toContainText(
-    'The location snapped onto this street.',
+    'The point snapped onto this street.',
   );
   await expect(card.getByRole('row', { name: 'highway footway' })).toBeVisible();
   await expect(card.getByRole('row', { name: 'name (null)' })).toBeVisible();

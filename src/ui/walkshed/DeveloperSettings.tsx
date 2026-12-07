@@ -30,6 +30,8 @@ export interface WalkshedPanelProps {
   debug: {
     showStreets: boolean;
     onShowStreets: (on: boolean) => void;
+    showSnapConnections: boolean;
+    onShowSnapConnections: (on: boolean) => void;
     showDownloaded: boolean;
     onShowDownloaded: (on: boolean) => void;
     canInspect: boolean;
@@ -141,6 +143,15 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
             onChange={(e) => debug.onShowStreets(e.currentTarget.checked)}
           />
           Show Reachable Streets
+        </label>
+        <label className="check snap-connections-check">
+          <input
+            type="checkbox"
+            checked={debug.showSnapConnections}
+            disabled={!debug.showStreets}
+            onChange={(e) => debug.onShowSnapConnections(e.currentTarget.checked)}
+          />
+          Show Snap Connections
         </label>
         <label className="check">
           <input

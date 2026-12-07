@@ -1,3 +1,4 @@
+import type { Feature, LineString } from 'geojson';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LAYER_ADDRESS_ERROR, parseLayerUrl } from '../../adapters/featureserver/layer';
 import {
@@ -90,6 +91,7 @@ export function useWalkshed(
   const [fill, setFill] = useState<FillFeature[]>([]);
   const [fillIds, setFillIds] = useState<string[]>([]);
   const [showStreets, setShowStreets] = useState(false);
+  const [showSnapConnections, setShowSnapConnections] = useState(false);
   const [streets, setStreets] = useState<LineFeature[] | null>(null);
   const [streetIds, setStreetIds] = useState<string[] | null>(null);
   const [showDownloaded, setShowDownloaded] = useState(false);
@@ -200,6 +202,33 @@ export function useWalkshed(
       })
       .catch(() => {});
   }, [getClient, showStreets, run, view.shownIds, streetIds]);
+
+  const snapConnections = useMemo(() => {
+    if (!showStreets || !showSnapConnections || streets === null || !run) return null;
+    const currentById = new Map(locations.map((point) => [point.id, point]));
+    const originsById = new Map(run.request.locations.map((point) => [point.id, point]));
+    return run.reply.entries.flatMap<Feature<LineString, { locationId: string }>>((entry) => {
+      const { locationId, snap } = entry;
+      if (entry.status !== 'ok' || !snap || snap.distFt <= 0) return [];
+      const origin = originsById.get(locationId);
+      const current = currentById.get(locationId);
+      if (!origin || !current || current.lng !== origin.lng || current.lat !== origin.lat)
+        return [];
+      return [
+        {
+          type: 'Feature',
+          properties: { locationId },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [origin.lng, origin.lat],
+              [snap.lng, snap.lat],
+            ],
+          },
+        },
+      ];
+    });
+  }, [locations, run, showSnapConnections, showStreets, streets]);
 
   const downloadedRunId = downloaded?.runId ?? null;
   useEffect(() => {
@@ -493,6 +522,8 @@ export function useWalkshed(
     debug: {
       showStreets,
       onShowStreets: setShowStreets,
+      showSnapConnections,
+      onShowSnapConnections: setShowSnapConnections,
       showDownloaded,
       onShowDownloaded: setShowDownloaded,
       canInspect: run !== null,
@@ -512,6 +543,7 @@ export function useWalkshed(
     streets: showStreets ? streets : null,
     state,
     fillCount: fill.length,
+    snapConnections,
     streetCount: showStreets ? (streets?.length ?? 0) : 0,
     downloaded: showDownloaded ? (downloaded?.lines ?? null) : null,
     downloadedCount: showDownloaded ? (downloaded?.lines.length ?? 0) : 0,

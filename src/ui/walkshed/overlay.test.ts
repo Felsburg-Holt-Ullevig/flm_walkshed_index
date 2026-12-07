@@ -1,3 +1,4 @@
+import type { Feature, LineString } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import type { FillFeature, LineFeature } from '../../application/walkshed/protocol';
 import {
@@ -7,6 +8,8 @@ import {
   WALKSHED_FILL_LAYER_ID,
   WALKSHED_FILL_SOURCE_ID,
   WALKSHED_OUTLINE_LAYER_ID,
+  WALKSHED_SNAP_LAYER_ID,
+  WALKSHED_SNAP_SOURCE_ID,
   WALKSHED_STREETS_LAYER_ID,
   WALKSHED_STREETS_SOURCE_ID,
   walkshedOverlay,
@@ -102,4 +105,28 @@ it('hides the fill and outline together and keeps the band expression', () => {
     layout: { 'line-join': 'round' },
     paint: { 'line-color': bandColorExpression(), 'line-width': 1.5, 'line-opacity': 1 },
   });
+});
+
+it('draws a separate dashed snap layer only with reachable streets', () => {
+  const connection: Feature<LineString, { locationId: string }> = {
+    type: 'Feature',
+    properties: { locationId: 'a' },
+    geometry: {
+      type: 'LineString',
+      coordinates: [
+        [0, 0.001],
+        [0, 0],
+      ],
+    },
+  };
+  const options = { snapConnections: [connection] };
+  const overlay = walkshedOverlay([], [street], options);
+  expect(overlay.sources[WALKSHED_SNAP_SOURCE_ID]).toMatchObject({
+    data: { type: 'FeatureCollection', features: [connection] },
+  });
+  expect(overlay.onTop.at(-1)).toMatchObject({
+    id: WALKSHED_SNAP_LAYER_ID,
+    paint: { 'line-color': '#2563eb', 'line-dasharray': [2, 2] },
+  });
+  expect(walkshedOverlay([], null, options).sources[WALKSHED_SNAP_SOURCE_ID]).toBeUndefined();
 });
