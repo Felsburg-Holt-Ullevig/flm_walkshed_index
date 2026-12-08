@@ -24,7 +24,7 @@ import {
   WALKSHED_DEFAULTS,
 } from '../../domain/walkshed/settings';
 import type { MapController } from '../map/MapView';
-import type { DebugLocationRow, WalkshedPanelProps } from './DeveloperSettings';
+import type { DebugLocationRow, SourceFormError, WalkshedPanelProps } from './DeveloperSettings';
 import type { Inspection, InspectionContext } from './StreetInspector';
 
 type OkReply = Extract<BuildReply, { ok: true }>;
@@ -397,15 +397,18 @@ export function useWalkshed(
   }, [getClient, running, closeInspection]);
 
   const saveSource = useCallback(
-    (text: string, token: string): string | null => {
+    (text: string, token: string): SourceFormError | null => {
       const parsed = parseLayerUrl(text);
-      if (!parsed.ok) return LAYER_ADDRESS_ERROR;
+      if (!parsed.ok) return { field: 'address', message: LAYER_ADDRESS_ERROR };
       const url = parsed.base;
       const trimmedToken = token.trim();
       if (trimmedToken && !url.startsWith('https://'))
-        return 'Access tokens require an HTTPS address.';
+        return {
+          field: 'address',
+          message: 'Use an HTTPS layer URL when entering an access token.',
+        };
       if (trimmedToken && !/^[!-~]+$/.test(trimmedToken))
-        return 'Enter a single ArcGIS access token.';
+        return { field: 'token', message: 'Paste the token value without spaces or line breaks.' };
       sourceToken.current = trimmedToken || undefined;
       const sequence = ++sourceCheckSequence.current;
       const client = getClient();
@@ -427,7 +430,10 @@ export function useWalkshed(
                       ? ` Fields not found: ${result.missingOptional.join(', ')}.`
                       : ''),
                 }
-              : { state: 'error', text: `Could not check the layer: ${result.error}` },
+              : {
+                  state: 'error',
+                  text: `Could not check the layer: ${result.error.replace(/^Street download failed: /, '')}`,
+                },
           );
         })
         .catch(() => {

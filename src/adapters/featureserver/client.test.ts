@@ -64,6 +64,16 @@ afterEach(() => {
 });
 
 describe('FeatureServerClient.fetchSquare', () => {
+  it.each([
+    [498, 'ArcGIS rejected the token (498)'],
+    [499, 'ArcGIS requires a token (499)'],
+    [403, 'the server denied access (403)'],
+  ])('gives a specific access error for ArcGIS code %i', async (code, message) => {
+    const { fetchImpl } = fakeFetch({ error: { code, message: 'server detail' } }, []);
+    const result = await new FeatureServerClient(fetchImpl).checkLayer(LAYER, null, 1000);
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining(message) });
+  });
+
   it('authenticates metadata and posts page parameters for only the configured HTTPS layer', async () => {
     const layer = LAYER.replace('http:', 'https:');
     const { fetchImpl } = fakeFetch(METADATA, [{ body: page([1]) }]);
@@ -138,7 +148,7 @@ describe('FeatureServerClient.fetchSquare', () => {
     const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
     expect(result).toMatchObject({
       ok: false,
-      error: 'Street download failed: page 1 returned HTTP 500',
+      error: 'Street download failed: page 1 returned HTTP 500 from 127.0.0.1:8086.',
     });
   });
 

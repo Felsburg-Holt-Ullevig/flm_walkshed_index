@@ -212,8 +212,6 @@ li[data-selected] .location-number {
 .walkshed label.check {
   display: flex;
 }
-.walkshed input[type="url"],
-.walkshed-source-form input[type="password"],
 .walkshed input[inputmode] {
   display: block;
   width: 100%;
@@ -223,7 +221,19 @@ li[data-selected] .location-number {
   font: inherit;
 }
 .walkshed-source-form {
+  display: grid;
+  gap: var(--space-3);
   margin: 0.25rem 0 0.75rem;
+}
+.walkshed-source-field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.walkshed-source-field .hint,
+.walkshed-source-field .field-error {
+  margin: 0;
+  padding: 0;
 }
 .walkshed-status {
   margin: 0.5rem 0;

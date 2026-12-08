@@ -6,13 +6,18 @@ export interface DebugLocationRow {
   detail: string;
 }
 
+export interface SourceFormError {
+  field: 'address' | 'token';
+  message: string;
+}
+
 export interface WalkshedPanelProps {
   /** Whether the section starts expanded; it stays under the user's control afterwards. */
   defaultOpen?: boolean;
   sourceUrl: string | null;
   sourceCheck: { state: 'idle' | 'checking' | 'ok' | 'error'; text: string };
   /** Returns an error text, or null when the address was saved. */
-  onSaveSource: (url: string, token: string) => string | null;
+  onSaveSource: (url: string, token: string) => SourceFormError | null;
   minutesText: string;
   onMinutesText: (v: string) => void;
   minutesError: string | null;
@@ -52,7 +57,7 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
   const { sourceUrl, sourceCheck, debug } = props;
   const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<SourceFormError | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const tokenInput = useRef<HTMLInputElement>(null);
@@ -86,7 +91,10 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
     event.preventDefault();
     const error = props.onSaveSource(draft, tokenInput.current?.value ?? '');
     if (error === null) close();
-    else setFormError(error);
+    else {
+      setFormError(error);
+      (error.field === 'address' ? input : tokenInput).current?.focus();
+    }
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
@@ -100,7 +108,13 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
       <summary>Developer Settings</summary>
       <div className="panel-content">
         <p className="walkshed-source">Street source: {sourceUrl ?? 'not set'}</p>
-        {sourceCheck.state !== 'idle' && <p className="hint">{sourceCheck.text}</p>}
+        <div role="status">
+          {sourceCheck.state !== 'idle' && (
+            <p className={sourceCheck.state === 'error' ? 'field-error' : 'hint'}>
+              {sourceCheck.text}
+            </p>
+          )}
+        </div>
         <div className="button-row">
           <button
             ref={toggle}
@@ -113,26 +127,64 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
         </div>
         {formOpen && (
           <form className="walkshed-source-form" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
-            <label>
-              Street Layer Address
+            <div className="walkshed-source-field">
+              <label className="field-label" htmlFor={`${ids}-address`}>
+                Street Layer Address
+              </label>
               <input
+                id={`${ids}-address`}
+                className="field-input"
                 ref={input}
                 type="url"
                 value={draft}
-                aria-describedby={formError ? sourceErrorId : undefined}
-                onChange={(e) => setDraft(e.currentTarget.value)}
+                spellCheck={false}
+                autoComplete="off"
+                aria-invalid={formError?.field === 'address' || undefined}
+                aria-describedby={
+                  formError?.field === 'address' ? sourceErrorId : `${ids}-address-hint`
+                }
+                onChange={(e) => {
+                  setDraft(e.currentTarget.value);
+                  if (formError?.field === 'address') setFormError(null);
+                }}
               />
-            </label>
-            <label>
-              ArcGIS Access Token (optional)
-              <input ref={tokenInput} type="password" autoComplete="off" />
-            </label>
-            <p className="hint">Enter a token for this session. Saving a blank token removes it.</p>
-            {formError && (
-              <p id={sourceErrorId} className="field-error" role="alert">
-                {formError}
+              <p className="hint" id={`${ids}-address-hint`}>
+                Use the URL for the street line layer, such as one ending in /FeatureServer/0.
               </p>
-            )}
+              {formError?.field === 'address' && (
+                <p id={sourceErrorId} className="field-error" role="alert">
+                  {formError.message}
+                </p>
+              )}
+            </div>
+            <div className="walkshed-source-field">
+              <label className="field-label" htmlFor={`${ids}-token`}>
+                ArcGIS Access Token <span className="field-label__optional">(optional)</span>
+              </label>
+              <input
+                id={`${ids}-token`}
+                className="field-input"
+                ref={tokenInput}
+                type="password"
+                autoComplete="off"
+                aria-invalid={formError?.field === 'token' || undefined}
+                aria-describedby={
+                  formError?.field === 'token' ? sourceErrorId : `${ids}-token-hint`
+                }
+                onChange={() => {
+                  if (formError?.field === 'token') setFormError(null);
+                }}
+              />
+              <p className="hint" id={`${ids}-token-hint`}>
+                Paste the token value for a secured layer. Reloading or saving a blank field clears
+                it.
+              </p>
+              {formError?.field === 'token' && (
+                <p id={sourceErrorId} className="field-error" role="alert">
+                  {formError.message}
+                </p>
+              )}
+            </div>
             <div className="button-row">
               <button type="submit" disabled={props.running}>
                 Save

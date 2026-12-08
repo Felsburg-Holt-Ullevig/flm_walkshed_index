@@ -85,6 +85,7 @@ test('saves only the street layer address when a token is entered', async ({ pag
   await page.getByRole('button', { name: 'Set Street Source…' }).click();
   await expect(page.getByLabel('Street Layer Address')).toHaveValue(layer);
   await expect(field).toHaveValue('');
+  await page.screenshot({ path: 'data/staging/prototype/street-source-390.png', fullPage: true });
 });
 
 const showStreets = (page: Page) => page.getByLabel('Show Reachable Streets');
@@ -280,6 +281,9 @@ test('rejects invalid inputs without saving them', async ({ page }) => {
   await page.getByLabel('Street Layer Address').fill('http://x/foo');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(LAYER_ADDRESS_ERROR)).toBeVisible();
+  await expect(page.getByLabel('Street Layer Address')).toBeFocused();
+  await expect(page.getByLabel('Street Layer Address')).toHaveAttribute('aria-invalid', 'true');
+  await page.screenshot({ path: 'data/staging/prototype/street-source-desktop.png' });
   const saved = await page.evaluate((key) => localStorage.getItem(key), SOURCE_KEY);
   expect(JSON.parse(saved ?? '{}').url).toBe(server.layerUrl);
 });

@@ -58,6 +58,19 @@ function serverErrorMessage(what: string, err: Record<string, unknown>): string 
   return `${FAILED}${what}: server error ${code}${message}${detailPart}`;
 }
 
+function arcgisAccessError(code: unknown): string | null {
+  switch (code) {
+    case 498:
+      return `${FAILED}ArcGIS rejected the token (498). Enter a fresh token that can access this layer and is valid for this app address.`;
+    case 499:
+      return `${FAILED}ArcGIS requires a token (499). Enter an access token in Street Source and save.`;
+    case 403:
+      return `${FAILED}the server denied access (403). Verify that your account or token can query this layer.`;
+    default:
+      return null;
+  }
+}
+
 export class FeatureServerClient {
   private readonly fetchImpl: FetchLike;
   private readonly metadata = new Map<string, MetadataCheck>();
@@ -208,10 +221,18 @@ export class FeatureServerClient {
         if (timedOut) return timeoutError;
         if (signal?.aborted) return aborted;
         return {
-          error: `${FAILED}could not reach ${hostOf(requestUrl)} — is the street server running? (${token ? 'request failed' : messageOf(e)})`,
+          error: token
+            ? `${FAILED}the browser could not complete the ${what === 'metadata' ? 'layer check' : 'street query'} at ${hostOf(requestUrl)}. Check the Network tab for a blocked or failed request.`
+            : `${FAILED}could not reach ${hostOf(requestUrl)}. Check the layer URL and whether the server is running. (${messageOf(e)})`,
         };
       }
-      if (!resp.ok) return { error: `${FAILED}${what} returned HTTP ${resp.status}` };
+      if (!resp.ok) {
+        return {
+          error:
+            arcgisAccessError(resp.status) ??
+            `${FAILED}${what} returned HTTP ${resp.status} from ${hostOf(requestUrl)}.`,
+        };
+      }
       let json: unknown;
       try {
         json = await resp.json();
@@ -222,12 +243,12 @@ export class FeatureServerClient {
       }
       // ArcGIS reports many query errors as HTTP 200 with an error body.
       if (isRecord(json) && isRecord(json.error)) {
-        if (json.error.code === 498 || json.error.code === 499) {
-          return { error: `${FAILED}enter a valid ArcGIS access token in Street Source.` };
-        }
+        const accessError = arcgisAccessError(json.error.code);
+        if (accessError) return { error: accessError };
+        const code = typeof json.error.code === 'number' ? ` (code ${json.error.code})` : '';
         return {
           error: token
-            ? `${FAILED}${what}: ArcGIS rejected the authenticated request`
+            ? `${FAILED}${what}: ArcGIS rejected the authenticated request${code}.`
             : serverErrorMessage(what, json.error),
         };
       }
