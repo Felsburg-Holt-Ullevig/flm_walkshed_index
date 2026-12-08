@@ -213,6 +213,7 @@ li[data-selected] .location-number {
   display: flex;
 }
 .walkshed input[type="url"],
+.walkshed-source-form input[type="password"],
 .walkshed input[inputmode] {
   display: block;
   width: 100%;

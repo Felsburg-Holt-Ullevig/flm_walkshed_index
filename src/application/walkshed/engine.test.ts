@@ -53,6 +53,7 @@ function fakeClient(opts: { gate?: Promise<void> } = {}): StreetClient & { fetch
         .map((l) => l.feature);
       return { ok: true, payload: { features, objectIdField: 'OBJECTID' }, requests: 1, pages: 1 };
     },
+    setCredentials: () => false,
     lastMetadata(): MetadataCheck {
       return META;
     },

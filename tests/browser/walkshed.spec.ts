@@ -58,6 +58,35 @@ async function openDebug(page: Page) {
   await debug(page).locator('summary').click();
 }
 
+test('saves only the street layer address when a token is entered', async ({ page }) => {
+  const layer = 'https://streets.example.test/arcgis/rest/services/test/FeatureServer/0';
+  const token = 'synthetic-test-token';
+  await open(page, [], null, { width: 390, height: 800 });
+  await openDebug(page);
+  await page.getByRole('button', { name: 'Set Street Source…' }).click();
+  await page.getByLabel('Street Layer Address').fill(layer);
+  const field = page.getByLabel('ArcGIS Access Token (optional)');
+  await field.fill(token);
+  await field.press('Enter');
+  await expect(field).toHaveCount(0);
+  const saved = await page.evaluate(
+    (key) => ({
+      source: localStorage.getItem(key),
+      local: JSON.stringify(localStorage),
+      session: JSON.stringify(sessionStorage),
+    }),
+    SOURCE_KEY,
+  );
+  expect(saved.source).toBe(JSON.stringify({ version: 1, url: layer }));
+  expect(saved.local).not.toContain(token);
+  expect(saved.session).not.toContain(token);
+  await page.reload();
+  await openDebug(page);
+  await page.getByRole('button', { name: 'Set Street Source…' }).click();
+  await expect(page.getByLabel('Street Layer Address')).toHaveValue(layer);
+  await expect(field).toHaveValue('');
+});
+
 const showStreets = (page: Page) => page.getByLabel('Show Reachable Streets');
 
 async function builtOne(page: Page) {

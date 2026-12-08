@@ -12,7 +12,7 @@ export interface WalkshedPanelProps {
   sourceUrl: string | null;
   sourceCheck: { state: 'idle' | 'checking' | 'ok' | 'error'; text: string };
   /** Returns an error text, or null when the address was saved. */
-  onSaveSource: (url: string) => string | null;
+  onSaveSource: (url: string, token: string) => string | null;
   minutesText: string;
   onMinutesText: (v: string) => void;
   minutesError: string | null;
@@ -55,6 +55,7 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const tokenInput = useRef<HTMLInputElement>(null);
   const ids = useId();
   const sourceErrorId = `${ids}-source-error`;
 
@@ -83,7 +84,7 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const error = props.onSaveSource(draft);
+    const error = props.onSaveSource(draft, tokenInput.current?.value ?? '');
     if (error === null) close();
     else setFormError(error);
   };
@@ -122,13 +123,20 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
                 onChange={(e) => setDraft(e.currentTarget.value)}
               />
             </label>
+            <label>
+              ArcGIS Access Token (optional)
+              <input ref={tokenInput} type="password" autoComplete="off" />
+            </label>
+            <p className="hint">Enter a token for this session. Saving a blank token removes it.</p>
             {formError && (
               <p id={sourceErrorId} className="field-error" role="alert">
                 {formError}
               </p>
             )}
             <div className="button-row">
-              <button type="submit">Save</button>
+              <button type="submit" disabled={props.running}>
+                Save
+              </button>
               <button type="button" onClick={close}>
                 Cancel
               </button>

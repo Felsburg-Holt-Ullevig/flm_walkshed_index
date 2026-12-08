@@ -60,6 +60,7 @@ export const SQUARES_POST_MS = 500;
 export type Box = readonly [number, number, number, number];
 
 export interface StreetClient {
+  setCredentials(url: string | null, token?: string): boolean;
   checkLayer(url: string, signal: AbortSignal | null, timeoutMs: number): Promise<MetadataCheck>;
   fetchSquare(
     url: string,
@@ -169,6 +170,11 @@ export class WalkshedEngine {
   async handle(message: ToWorker): Promise<void> {
     switch (message.type) {
       case 'configure':
+        if (this.client.setCredentials(message.url, message.token)) {
+          this.current?.abort.abort();
+          this.loaded = null;
+          this.store.setSource(null);
+        }
         this.sourceUrl = message.url;
         this.store.setSource(message.url);
         return;

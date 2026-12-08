@@ -69,7 +69,7 @@ async function respond(event) {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || !basemapHost) return;
+  if (request.method !== 'GET' || !basemapHost || request.cache === 'no-store') return;
   if (new URL(request.url).host !== basemapHost) return;
   event.respondWith(respond(event));
 });

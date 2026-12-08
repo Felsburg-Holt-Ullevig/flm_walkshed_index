@@ -77,6 +77,8 @@ export function useWalkshed(
 ) {
   const clientRef = useRef<WalkshedClient | null>(null);
   const [sourceUrl, setSourceUrl] = useState<string | null>(() => loadWalkshedSource());
+  const sourceToken = useRef<string | undefined>(undefined);
+  const sourceCheckSequence = useRef(0);
   const [sourceCheck, setSourceCheck] = useState<WalkshedPanelProps['sourceCheck']>({
     state: 'idle',
     text: '',
@@ -132,7 +134,7 @@ export function useWalkshed(
 
   useEffect(() => {
     const client = getClient();
-    client.configure(sourceUrl);
+    client.configure(sourceUrl, sourceToken.current);
     client.setHidden(document.visibilityState === 'hidden');
   }, [getClient, sourceUrl]);
 
@@ -395,16 +397,26 @@ export function useWalkshed(
   }, [getClient, running, closeInspection]);
 
   const saveSource = useCallback(
-    (text: string): string | null => {
+    (text: string, token: string): string | null => {
       const parsed = parseLayerUrl(text);
       if (!parsed.ok) return LAYER_ADDRESS_ERROR;
       const url = parsed.base;
+      const trimmedToken = token.trim();
+      if (trimmedToken && !url.startsWith('https://'))
+        return 'Access tokens require an HTTPS address.';
+      if (trimmedToken && !/^[!-~]+$/.test(trimmedToken))
+        return 'Enter a single ArcGIS access token.';
+      sourceToken.current = trimmedToken || undefined;
+      const sequence = ++sourceCheckSequence.current;
+      const client = getClient();
+      client.configure(url, sourceToken.current);
       saveWalkshedSource(url);
       setSourceUrl(url);
       setSourceCheck({ state: 'checking', text: 'Checking the layer…' });
-      getClient()
+      client
         .checkSource(url)
         .then((result) => {
+          if (sequence !== sourceCheckSequence.current) return;
           setSourceCheck(
             result.ok
               ? {
@@ -418,12 +430,10 @@ export function useWalkshed(
               : { state: 'error', text: `Could not check the layer: ${result.error}` },
           );
         })
-        .catch((error: unknown) =>
-          setSourceCheck({
-            state: 'error',
-            text: `Could not check the layer: ${error instanceof Error ? error.message : String(error)}`,
-          }),
-        );
+        .catch(() => {
+          if (sequence !== sourceCheckSequence.current) return;
+          setSourceCheck({ state: 'error', text: 'Could not check the layer.' });
+        });
       return null;
     },
     [getClient],

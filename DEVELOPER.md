@@ -49,6 +49,8 @@ Walking uses a muted Interstate shield, omits city dots, and shows major streets
 
 The default basemap loads from the State of Colorado OIT service at `ti-cooit.img.arcgis.com`; the alternate image basemap loads from `gis.colorado.gov`. `VITE_OIT_VECTOR_BASEMAP_URL` and `VITE_OIT_RASTER_BASEMAP_URL` replace those service addresses at build time. They hold public addresses only, never credentials. See [decision 0014](docs/decisions/0014-map-renderer-and-provisional-basemap.md) and [decision 0015](docs/decisions/0015-basemap-styles-labels-and-caching.md).
 
+For a secured ArcGIS Online test layer, enter the HTTPS layer address without query parameters and paste a current token into **ArcGIS Access Token (optional)**. The app keeps the token in memory until reload or until you replace or clear it. Saving an empty token field clears the current token.
+
 In Developer Settings, enable **Show Reachable Streets** and **Show Snap Connections** to see dashed blue lines from points to their routing starts. Lines show successful runs with a nonzero snap distance and disappear when the point moves. The connection is a diagnostic and does not count toward walk time.
 
 Production builds register a service worker (`public/sw.js`) that caches basemap responses; development (`pnpm dev`) does not. To clear it, use the browser's site-data controls, or change `CACHE_NAME` in `sw.js`. `node scripts/build-place-labels.mjs` rebuilds `public/data/place-labels.geojson` from public Census and USGS services and OpenStreetMap (set `OVERPASS_URL` to use another Overpass API instance); see `public/data/README.md`.
