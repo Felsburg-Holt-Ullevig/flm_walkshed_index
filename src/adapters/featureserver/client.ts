@@ -172,6 +172,10 @@ export class FeatureServerClient {
         requestUrl.startsWith(`${credentials.url}/query?`))
         ? credentials.token
         : null;
+    const query = token ? new URL(requestUrl) : null;
+    // ArcGIS Online rejects browser preflights for some query URLs with parameters.
+    const postQuery = query?.pathname.endsWith('/query') === true;
+    const endpoint = postQuery && query ? query.origin + query.pathname : requestUrl;
     const aborted: RequestOutcome = { error: ABORTED, aborted: true };
     if (signal?.aborted) return aborted;
     const controller = new AbortController();
@@ -189,8 +193,9 @@ export class FeatureServerClient {
     try {
       let resp: Awaited<ReturnType<FetchLike>>;
       try {
-        resp = await this.fetchImpl(requestUrl, {
+        resp = await this.fetchImpl(endpoint, {
           signal: controller.signal,
+          ...(postQuery && query ? { method: 'POST', body: query.searchParams } : {}),
           ...(token
             ? {
                 headers: { 'X-Esri-Authorization': `Bearer ${token}` },

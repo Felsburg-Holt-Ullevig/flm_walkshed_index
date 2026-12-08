@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 describe('FeatureServerClient.fetchSquare', () => {
-  it('authenticates metadata and pages for only the configured HTTPS layer', async () => {
+  it('authenticates metadata and posts page parameters for only the configured HTTPS layer', async () => {
     const layer = LAYER.replace('http:', 'https:');
     const { fetchImpl } = fakeFetch(METADATA, [{ body: page([1]) }]);
     const request = vi.fn(fetchImpl);
@@ -72,6 +72,14 @@ describe('FeatureServerClient.fetchSquare', () => {
     client.setCredentials(layer, 'synthetic-test-token');
     expect((await client.fetchSquare(layer, RECT, null, OPTS)).ok).toBe(true);
     expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[0]?.[0]).toBe(`${layer}?f=json`);
+    expect(request.mock.calls[1]?.[0]).toBe(`${layer}/query`);
+    const pageRequest = request.mock.calls[1]?.[1];
+    expect(pageRequest?.method).toBe('POST');
+    expect(pageRequest?.body).toBeInstanceOf(URLSearchParams);
+    expect(String(pageRequest?.body)).toContain('resultOffset=0');
+    expect(String(pageRequest?.body)).toContain('f=geojson');
+    expect(String(pageRequest?.body)).not.toContain('synthetic-test-token');
     for (const [url, init] of request.mock.calls) {
       expect(url).not.toContain('synthetic-test-token');
       expect(init).toMatchObject({
