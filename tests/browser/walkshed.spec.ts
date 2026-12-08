@@ -116,6 +116,10 @@ test('reports rejected locations and why', async ({ page }) => {
   await openDebug(page);
   const row = debug(page).locator('tbody tr', { hasText: R.name });
   await expect(row).toContainText('No walkable street within 500 ft');
+  const results = debug(page).getByRole('table', { name: 'Point Results' });
+  await expect(results.getByRole('rowheader', { name: A.name })).toBeVisible();
+  await results.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'data/staging/prototype/dev-results-desktop.png' });
 });
 
 test('shows and hides reachable streets, and keeps the choice across builds', async ({ page }) => {
@@ -182,7 +186,7 @@ test('shows snap connections only for current off-network points with reachable 
 test('a second build without changes reuses the loaded streets', async ({ page }) => {
   await builtOne(page);
   await build(page).click();
-  await expect(debug(page).locator('.dev-timing')).toContainText('streets already loaded');
+  await expect(debug(page).locator('.dev-timing')).toContainText('Streets already loaded');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
 });
 
@@ -263,7 +267,7 @@ test('background prefetch makes the next build use downloaded squares', async ({
   await build(page).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
   const timing = await debug(page).locator('.dev-timing').textContent();
-  const match = /\((\d+) of (\d+) squares already downloaded\)/.exec(timing ?? '');
+  const match = /(\d+) of (\d+) squares already downloaded/.exec(timing ?? '');
   expect(match, timing ?? undefined).not.toBeNull();
   expect(Number(match?.[1])).toBe(Number(match?.[2]));
   expect(Number(match?.[2])).toBeGreaterThan(0);
@@ -298,7 +302,11 @@ test('fits a 390 px wide screen', async ({ page }) => {
   );
   await build(page).scrollIntoViewIfNeeded();
   await expect(build(page)).toBeVisible();
-  await debug(page).scrollIntoViewIfNeeded();
+  await build(page).click();
+  await expect(status(page)).toHaveText('Generated 1 walkshed.');
+  await debug(page).locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(debug(page).getByRole('table', { name: 'Point Results' })).toBeVisible();
   const overflow = await page
     .locator('.panel')
     .evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));

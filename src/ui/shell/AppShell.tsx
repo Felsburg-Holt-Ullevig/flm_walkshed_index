@@ -447,7 +447,10 @@ export function AppShell() {
           summary={resultsSummary({
             status: walkshed.panel.status.kind,
             hasResults: walkshed.panel.hasResults,
-            rows: walkshed.panel.debug.locations,
+            rows: walkshed.panel.debug.locations.map(({ result }) => ({
+              status: result.status,
+              detail: result.status === 'Rejected' ? result.reason : '',
+            })),
           })}
         />
       </main>

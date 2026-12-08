@@ -24,7 +24,12 @@ import {
   WALKSHED_DEFAULTS,
 } from '../../domain/walkshed/settings';
 import type { MapController } from '../map/MapView';
-import type { DebugLocationRow, SourceFormError, WalkshedPanelProps } from './DeveloperSettings';
+import type {
+  DebugLocationRow,
+  DebugRunTiming,
+  SourceFormError,
+  WalkshedPanelProps,
+} from './DeveloperSettings';
 import type { Inspection, InspectionContext } from './StreetInspector';
 
 type OkReply = Extract<BuildReply, { ok: true }>;
@@ -41,16 +46,18 @@ interface Run {
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-function timingText(totalMs: number, reply: OkReply): string {
-  const t = reply.timings;
-  const streets = reply.streets.reused
-    ? 'streets already loaded'
-    : `streets ${seconds(t.streetsMs)} (${reply.streets.squaresReady} of ${reply.streets.squaresTotal} squares already downloaded)`;
-  return (
-    `Last run: ${seconds(totalMs)} — ${streets} · network ${seconds(t.networkMs)}` +
-    ` · walksheds ${seconds(t.walkshedsMs)}` +
-    ` · drawing and messages ${seconds(Math.max(0, totalMs - t.workerMs))}`
-  );
+function runTiming(totalMs: number, reply: OkReply): DebugRunTiming {
+  const { timings, streets } = reply;
+  return {
+    total: seconds(totalMs),
+    streets: streets.reused ? 'Streets already loaded' : seconds(timings.streetsMs),
+    cachedSquares: streets.reused
+      ? null
+      : `${streets.squaresReady} of ${streets.squaresTotal} squares already downloaded`,
+    network: seconds(timings.networkMs),
+    walksheds: seconds(timings.walkshedsMs),
+    drawing: seconds(Math.max(0, totalMs - timings.workerMs)),
+  };
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
@@ -107,7 +114,7 @@ export function useWalkshed(
     text: '',
   });
   const [state, setState] = useState<WalkshedState>('idle');
-  const [timing, setTiming] = useState<string | null>(null);
+  const [timing, setTiming] = useState<DebugRunTiming | null>(null);
   const [squaresLine, setSquaresLine] = useState('');
   const [drawn, setDrawn] = useState<{ runId: number; t0: number; reply: OkReply } | null>(null);
 
@@ -298,7 +305,7 @@ export function useWalkshed(
     const idle = controller.current?.whenIdle() ?? Promise.resolve();
     idle.then(() => {
       if (!live || latestRun.current !== drawn.runId) return;
-      setTiming(timingText(performance.now() - drawn.t0, drawn.reply));
+      setTiming(runTiming(performance.now() - drawn.t0, drawn.reply));
       setState('done');
       setDrawn(null);
     });
@@ -449,12 +456,18 @@ export function useWalkshed(
     if (!run) return [];
     const names = new Map(locations.map((l) => [l.id, l.name]));
     return run.reply.entries.map((e) => ({
+      id: e.locationId,
       name: names.get(e.locationId) ?? '(deleted)',
-      status: e.status === 'ok' ? 'Built' : 'Rejected',
-      detail:
+      result:
         e.status === 'ok'
-          ? `snap ${Math.round(e.snap?.distFt ?? 0)} ft · ${e.nodeCount} nodes · grid ${Math.round(e.gridFtUsed ?? 0)} ft · ${Math.round(e.timings.snapMs + e.timings.floodMs + e.timings.shapeMs)} ms`
-          : (e.reason ?? 'Rejected'),
+          ? {
+              status: 'Built',
+              snap: `${Math.round(e.snap?.distFt ?? 0)} ft`,
+              nodes: e.nodeCount.toLocaleString(),
+              grid: `${Math.round(e.gridFtUsed ?? 0)} ft`,
+              time: `${Math.round(e.timings.snapMs + e.timings.floodMs + e.timings.shapeMs)} ms`,
+            }
+          : { status: 'Rejected', reason: e.reason ?? 'No reason reported.' },
     }));
   }, [run, locations]);
 
@@ -474,7 +487,6 @@ export function useWalkshed(
       if (s.missingOptional.length)
         lines.push(`Fields not found: ${s.missingOptional.join(', ')}.`);
     }
-    lines.push('Street data © OpenStreetMap contributors.');
     return lines;
   }, [run]);
 
