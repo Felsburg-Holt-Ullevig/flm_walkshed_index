@@ -20,7 +20,7 @@ const add = (id: string, lng = -105, lat = 39.75): LocationsAction => ({
 });
 
 describe('locationsReducer', () => {
-  it('names new locations with numbers that are never reused', () => {
+  it('continues numbering after an individual deletion', () => {
     const state = run([add('a'), add('b'), { type: 'remove', id: 'a' }, add('c')]);
     expect(state.present.locations.map(({ number, name }) => [number, name])).toEqual([
       [2, 'Point 2'],
@@ -46,11 +46,29 @@ describe('locationsReducer', () => {
     expect(state.present.locations[0]?.lng).toBe(-104.9);
   });
 
-  it('restores everything cleared in one undo step', () => {
-    let state = run([add('a'), add('b'), { type: 'clear' }]);
-    expect(state.present.locations).toHaveLength(0);
-    state = locationsReducer(state, { type: 'undo' });
-    expect(state.present.locations).toHaveLength(2);
+  it('resets numbering on clear and restores the previous sequence on undo', () => {
+    const cleared = run([add('a'), add('b'), { type: 'clear' }]);
+    expect(cleared.present).toEqual({ locations: [], nextNumber: 1 });
+    expect(run([add('c')], cleared).present.locations[0]?.name).toBe('Point 1');
+
+    const restored = run([{ type: 'undo' }], cleared);
+    expect(restored.present.locations.map(({ number }) => number)).toEqual([1, 2]);
+    expect(run([add('c')], restored).present.locations[2]?.name).toBe('Point 3');
+    expect(run([{ type: 'redo' }, add('c')], restored).present.locations[0]?.name).toBe('Point 1');
+  });
+
+  it('keeps numbers consumed by ordinary undo within each numbering sequence', () => {
+    const state = run([
+      add('a'),
+      { type: 'clear' },
+      add('b'),
+      add('c'),
+      { type: 'undo' },
+      { type: 'undo' },
+    ]);
+    const restored = run([{ type: 'undo' }], state);
+    expect(restored.present.nextNumber).toBe(2);
+    expect(run([{ type: 'redo' }, add('d')], restored).present.locations[0]?.name).toBe('Point 3');
   });
 
   it('discards redo history after a new change', () => {
