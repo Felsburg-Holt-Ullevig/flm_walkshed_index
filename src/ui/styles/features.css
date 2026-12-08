@@ -128,9 +128,6 @@
   padding: 0;
   list-style: none;
 }
-.location-list li {
-  border-top: 1px solid var(--color-divider);
-}
 .location-list li[data-selected] {
   background: var(--color-surface-subtle);
   box-shadow: inset 4px 0 0 var(--color-navy);
@@ -544,12 +541,6 @@ li[data-selected] .location-number {
   margin: 0;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-lg);
-}
-.point-list > li {
-  border-bottom: 1px solid var(--color-divider);
-}
-.point-list > li:last-child {
-  border-bottom: 0;
 }
 .point-list .location-row {
   padding: 0;

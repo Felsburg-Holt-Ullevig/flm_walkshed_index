@@ -17,7 +17,7 @@ export interface Location {
 
 export interface LocationSet {
   locations: Location[];
-  /** Number to assign to the next point. Assigned numbers are never reused. */
+  /** Number to assign to the next point in the current numbering sequence. */
   nextNumber: number;
 }
 
@@ -43,6 +43,7 @@ export type LocationsAction =
   | { type: 'redo' };
 
 export const EMPTY_SET: LocationSet = { locations: [], nextNumber: 1 };
+const CLEAR_CHANGE = 'clear all points';
 
 export function initialState(set: LocationSet = EMPTY_SET): LocationsState {
   return { present: set, past: [], future: [] };
@@ -62,6 +63,12 @@ export function inBounds(lng: number, lat: number): boolean {
 function commit(state: LocationsState, set: LocationSet, change: string): LocationsState {
   const past = [...state.past, { set: state.present, change }].slice(-MAX_HISTORY);
   return { present: set, past, future: [] };
+}
+
+function restoreSet(entry: HistoryEntry, present: LocationSet): LocationSet {
+  // Clear All separates numbering sequences in the undo history.
+  if (entry.change === CLEAR_CHANGE) return entry.set;
+  return { ...entry.set, nextNumber: Math.max(present.nextNumber, entry.set.nextNumber) };
 }
 
 export function defaultPointName(number: number): string {
@@ -152,12 +159,12 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
     }
     case 'clear':
       if (present.locations.length === 0) return state;
-      return commit(state, { ...present, locations: [] }, 'clear all points');
+      return commit(state, EMPTY_SET, CLEAR_CHANGE);
     case 'undo': {
       const entry = state.past.at(-1);
       if (!entry) return state;
       return {
-        present: { ...entry.set, nextNumber: Math.max(present.nextNumber, entry.set.nextNumber) },
+        present: restoreSet(entry, present),
         past: state.past.slice(0, -1),
         future: [{ set: present, change: entry.change }, ...state.future],
       };
@@ -166,7 +173,7 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       const entry = state.future[0];
       if (!entry) return state;
       return {
-        present: { ...entry.set, nextNumber: Math.max(present.nextNumber, entry.set.nextNumber) },
+        present: restoreSet(entry, present),
         past: [...state.past, { set: present, change: entry.change }],
         future: state.future.slice(1),
       };

@@ -136,6 +136,14 @@ test('clears all locations with an undo offer', async ({ page }) => {
   await expect(status).toContainText('Cleared 2 points.');
   await status.getByRole('button', { name: 'Undo' }).click();
   await expect(items(page)).toHaveCount(2);
+  await expect(items(page).first()).toHaveCSS('border-bottom-width', '0px');
+  await expect(items(page).last()).toHaveCSS('border-top-width', '0px');
+  await page.locator('body').press('Control+Shift+z');
+  await expect(items(page)).toHaveCount(0);
+  await page.reload();
+  await ready(page);
+  await addOnMap(page, 400, 300);
+  await expect(items(page).first()).toContainText('Point 1');
 });
 
 test('works from the keyboard and at phone width', async ({ page }) => {
@@ -158,6 +166,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
     await expect(items(page)).toHaveCount(count);
   }
   await items(page).first().getByRole('button').first().focus();
+  await expect(items(page).last()).toHaveCSS('border-top-width', '0px');
   await page.keyboard.press('Enter');
   await expect(items(page).first()).toHaveAttribute('data-selected', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
