@@ -146,17 +146,25 @@ test('clears all locations with an undo offer', async ({ page }) => {
   await expect(items(page).first()).toContainText('Point 1');
 });
 
-test('dismisses map notices and exits add mode from the keyboard', async ({ page }) => {
+test('dismisses map notices without ending add mode', async ({ page }) => {
   const add = page.getByRole('button', { name: 'Add Point', exact: true });
   const map = page.locator('.map-area');
   const status = map.getByRole('status');
   await add.click();
-  await status.getByRole('button', { name: 'Exit add point mode' }).press('Enter');
-  await expect(add).toHaveAttribute('aria-pressed', 'false');
+  await status.getByRole('button', { name: /^Dismiss message: Click the map/ }).press('Enter');
+  await expect(add).toHaveAttribute('aria-pressed', 'true');
   await expect(map).toBeFocused();
   await expect(status).not.toContainText('Click the map to add a point');
 
-  await addOnMap(page, 400, 300);
+  await page.locator('.maplibregl-canvas').click({ position: { x: 400, y: 300 } });
+  await expect(items(page)).toHaveCount(1);
+  await expect(status).not.toContainText('Click the map to add a point');
+  await page.keyboard.press('Escape');
+  await expect(add).toHaveAttribute('aria-pressed', 'false');
+  await add.click();
+  await expect(status).toContainText('Click the map to add a point');
+  await add.click();
+  await expect(add).toHaveAttribute('aria-pressed', 'false');
   const panel = page.locator('.points-panel');
   const clear = panel.getByRole('button', { name: 'Clear All', exact: true });
   await clear.click();
