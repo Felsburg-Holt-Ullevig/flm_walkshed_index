@@ -382,7 +382,6 @@ export function AppShell() {
           </div>
           <MessageStack
             onDismiss={(id) => {
-              if (id === 'add-mode') setAddMode(false);
               if (id === 'notice') setNotice(null);
               mapArea.current?.focus({ preventScroll: true });
             }}

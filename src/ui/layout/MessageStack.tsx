@@ -30,7 +30,7 @@ function MessageItem({
       <button
         type="button"
         className="message__dismiss"
-        aria-label={kind === 'mode' ? 'Exit add point mode' : `Dismiss message: ${strong ?? text}`}
+        aria-label={`Dismiss message: ${strong ?? text}`}
         onClick={() => {
           setDismissed(true);
           onDismiss();

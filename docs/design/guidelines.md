@@ -173,7 +173,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
   - Text is sentence case and short.
   - The cause comes first, then the remedy.
   - An action appears when one fixes the situation (Undo, Update Walksheds, Add Point Here).
-  - Each visible map message has a close button. Closing the add-point instruction ends add mode. Closing a notice leaves the action history available in the sidebar.
+  - Each visible map message has a close button. Closing the add-point instruction hides it while add mode stays active. Closing a notice leaves the action history available in the sidebar.
   - Nothing auto-dismisses.
 - **Motion.** 150ms for chevrons. Map transitions use MapLibre defaults. All of it is off under `prefers-reduced-motion`.
 
