@@ -146,6 +146,30 @@ test('clears all locations with an undo offer', async ({ page }) => {
   await expect(items(page).first()).toContainText('Point 1');
 });
 
+test('dismisses map notices and exits add mode from the keyboard', async ({ page }) => {
+  const add = page.getByRole('button', { name: 'Add Point', exact: true });
+  const map = page.locator('.map-area');
+  const status = map.getByRole('status');
+  await add.click();
+  await status.getByRole('button', { name: 'Exit add point mode' }).press('Enter');
+  await expect(add).toHaveAttribute('aria-pressed', 'false');
+  await expect(map).toBeFocused();
+  await expect(status).not.toContainText('Click the map to add a point');
+
+  await addOnMap(page, 400, 300);
+  const panel = page.locator('.points-panel');
+  const clear = panel.getByRole('button', { name: 'Clear All', exact: true });
+  await clear.click();
+  const dismiss = status.getByRole('button', { name: 'Dismiss message: Cleared 1 point.' });
+  await dismiss.press('Enter');
+  await expect(dismiss).toHaveCount(0);
+  await expect(items(page)).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Undo: clear all points', exact: true }).click();
+  await expect(items(page)).toHaveCount(1);
+  await clear.click();
+  await expect(dismiss).toBeVisible();
+});
+
 test('works from the keyboard and at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();

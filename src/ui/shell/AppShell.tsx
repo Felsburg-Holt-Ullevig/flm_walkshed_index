@@ -134,6 +134,7 @@ export function AppShell() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
+  const mapArea = useRef<HTMLDivElement>(null);
   const controller = useRef<MapController | null>(null);
   const [saved, setSaved] = useState(true);
 
@@ -295,7 +296,9 @@ export function AppShell() {
       <main className="app-body">
         {/* MapLibre labels its canvas as the "Map" region, so this wrapper adds no landmark. */}
         <div
+          ref={mapArea}
           className="map-area"
+          tabIndex={-1}
           data-points-visible={pointsVisible}
           data-walksheds-visible={walkshedsVisible}
           data-basemap={basemapId}
@@ -369,6 +372,11 @@ export function AppShell() {
             />
           </div>
           <MessageStack
+            onDismiss={(id) => {
+              if (id === 'add-mode') setAddMode(false);
+              if (id === 'notice') setNotice(null);
+              mapArea.current?.focus({ preventScroll: true });
+            }}
             messages={selectMapMessages({
               addMode,
               notice,
