@@ -64,6 +64,48 @@ afterEach(() => {
 });
 
 describe('FeatureServerClient.fetchSquare', () => {
+  it.each([
+    [498, 'ArcGIS rejected the token (498)'],
+    [499, 'ArcGIS requires a token (499)'],
+    [403, 'the server denied access (403)'],
+  ])('gives a specific access error for ArcGIS code %i', async (code, message) => {
+    const { fetchImpl } = fakeFetch({ error: { code, message: 'server detail' } }, []);
+    const result = await new FeatureServerClient(fetchImpl).checkLayer(LAYER, null, 1000);
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining(message) });
+  });
+
+  it('authenticates metadata and posts page parameters for only the configured HTTPS layer', async () => {
+    const layer = LAYER.replace('http:', 'https:');
+    const { fetchImpl } = fakeFetch(METADATA, [{ body: page([1]) }]);
+    const request = vi.fn(fetchImpl);
+    const client = new FeatureServerClient(request);
+    client.setCredentials(layer, 'synthetic-test-token');
+    expect((await client.fetchSquare(layer, RECT, null, OPTS)).ok).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[0]?.[0]).toBe(`${layer}?f=json`);
+    expect(request.mock.calls[1]?.[0]).toBe(`${layer}/query`);
+    const pageRequest = request.mock.calls[1]?.[1];
+    expect(pageRequest?.method).toBe('POST');
+    expect(pageRequest?.body).toBeInstanceOf(URLSearchParams);
+    expect(String(pageRequest?.body)).toContain('resultOffset=0');
+    expect(String(pageRequest?.body)).toContain('f=geojson');
+    expect(String(pageRequest?.body)).not.toContain('synthetic-test-token');
+    for (const [url, init] of request.mock.calls) {
+      expect(url).not.toContain('synthetic-test-token');
+      expect(init).toMatchObject({
+        headers: { 'X-Esri-Authorization': 'Bearer synthetic-test-token' },
+        cache: 'no-store',
+        redirect: 'error',
+      });
+    }
+    await client.checkLayer(LAYER, null, 1000);
+    expect(request.mock.lastCall?.[1].headers).toBeUndefined();
+    client.setCredentials(layer);
+    expect(client.lastMetadata(layer)).toBeNull();
+    await client.checkLayer(layer, null, 1000);
+    expect(request.mock.lastCall?.[1].headers).toBeUndefined();
+  });
+
   it('collects two pages and reuses cached metadata on the next square', async () => {
     const { fetchImpl } = fakeFetch(METADATA, [
       { body: page([1, 2], true) },
@@ -106,7 +148,7 @@ describe('FeatureServerClient.fetchSquare', () => {
     const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
     expect(result).toMatchObject({
       ok: false,
-      error: 'Street download failed: page 1 returned HTTP 500',
+      error: 'Street download failed: page 1 returned HTTP 500 from 127.0.0.1:8086.',
     });
   });
 
