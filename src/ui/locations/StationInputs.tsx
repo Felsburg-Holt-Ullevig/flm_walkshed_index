@@ -138,9 +138,7 @@ export function StationInputs(props: {
   return (
     <section className="locations" aria-label="Station inputs">
       <p className="hint step-instruction">
-        {import.meta.env.DEV
-          ? 'Upload a station file, add points on the map, enter coordinates, or load a test example.'
-          : 'Upload a station file, add points on the map, or enter coordinates.'}
+        Upload a station file, add points on the map, enter coordinates, or load a test example.
       </p>
       <div className="station-entry-actions">
         <button
@@ -181,16 +179,14 @@ export function StationInputs(props: {
           onClose={() => setUploadOpen(false)}
         />
       )}
-      {import.meta.env.DEV && (
-        <TestStationInputs
-          locations={props.locations}
-          moving={!!props.moving}
-          onReplace={(stations, presetIds) => {
-            setFilter('');
-            props.onReplaceTestStations(stations, presetIds);
-          }}
-        />
-      )}
+      <TestStationInputs
+        locations={props.locations}
+        moving={!!props.moving}
+        onReplace={(stations, presetIds) => {
+          setFilter('');
+          props.onReplaceTestStations(stations, presetIds);
+        }}
+      />
       {addForm && (
         <StationForm
           onSave={(name, lng, lat) => {

@@ -172,3 +172,37 @@ test('searches shipped place names and user locations', async ({ page }) => {
   await expect(page.getByText('No matching places.')).toBeVisible();
   await page.screenshot({ path: 'data/staging/prototype/search-desktop.png' });
 });
+
+test('public build loads all test examples and preserves custom stations', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByLabel('Name (optional)').fill('Custom station');
+  await page.getByLabel('Latitude', { exact: true }).fill('39.75');
+  await page.getByLabel('Longitude', { exact: true }).fill('-105');
+  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  const examples = page.getByRole('combobox', { name: /App testing/ });
+  const load = page.getByRole('button', { name: 'Add Test Stations', exact: true });
+  await expect(examples.locator('option')).toHaveCount(3);
+  await load.focus();
+  await page.keyboard.press('Space');
+  await expect(items(page)).toHaveCount(9);
+  await expect(load).toBeDisabled();
+  await examples.selectOption('resort');
+  await load.click();
+  await expect(items(page)).toHaveCount(3);
+  await expect(items(page).filter({ hasText: 'Custom station' })).toHaveCount(1);
+  await expect(items(page).filter({ hasText: 'Steamboat Downtown' })).toHaveCount(1);
+  await examples.selectOption('rural');
+  await load.click();
+  await expect(items(page)).toHaveCount(5);
+  await expect(items(page).filter({ hasText: 'Custom station' })).toHaveCount(1);
+  await page.getByRole('button', { name: /^Undo:/ }).click();
+  await expect(items(page)).toHaveCount(3);
+  await page.getByRole('button', { name: /^Redo:/ }).click();
+  await expect(items(page)).toHaveCount(5);
+  await page.screenshot({ path: 'output/test-examples-desktop.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await examples.scrollIntoViewIfNeeded();
+  await expect(examples).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'output/test-examples-narrow.png', fullPage: true });
+});

@@ -11,6 +11,8 @@ Station Inputs includes real local CSV, GeoJSON, KML and zipped-shapefile import
 with validation preview, duplicate review, atomic append/replace and undo.
 Map/coordinate creation, explicit draft moves, place-search confirmation,
 resizable panels, independent network display and keyboard alternatives remain.
+The Denver, Steamboat Springs and Granby test-station controls are available in
+both development and production builds; switching examples preserves custom stations.
 
 Time/Distance, crossing delay and automatic/manual updates feed the existing
 experimental geometry worker through validated settings. Without a configured

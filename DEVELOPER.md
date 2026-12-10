@@ -53,12 +53,14 @@ Production builds register a service worker (`public/sw.js`) that caches basemap
 
 Both servers bind to the local computer and use fixed ports. If a port is occupied, identify the process instead of stopping an unrelated service. Opening `index.html` directly from disk is not the application workflow; Vite serves the TypeScript entry point.
 
-### Local station examples
+### Test station examples
 
-In the Vite development app, open **Stations**, choose the Denver, Steamboat
+In the local app or public preview, open **Add Stations**, choose the Denver, Steamboat
 Springs, or Granby example below the station entry buttons, and select
 **Add Test Stations**.
-The examples append to the station list as one undoable edit. The Denver example
+Loading an example replaces previously loaded example stations as one undoable edit,
+while preserving custom stations. The examples contain placeholder locations,
+not saved projects or approved analytical results. The Denver example
 uses half-mile samples from East 6th Avenue along the [Denver street centerline](https://services-nocdn.arcgis.com/V6ZHFr6zdgNZuVG0/ArcGIS/rest/services/Denver_Streets_Centerline/FeatureServer/0).
 The Steamboat example uses points near [8th Street and Lincoln Avenue](https://www.steamboatsprings.net/DocumentCenter/View/19425/Downtown-Plan-adopted-422019#page=19)
 and [Safeway on US-40](https://local.safeway.com/safeway/co/steamboat-springs/37500-us-40.html).
