@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import type { FetchLike } from './client';
+import { DisplayNetworkLoader } from './display-network';
+
+const SOURCE = 'http://localhost:8086/streets/FeatureServer/0';
+const BOUNDS = [-105.01, 39.99, -104.99, 40.01] as const;
+const METADATA = {
+  geometryType: 'esriGeometryPolyline',
+  objectIdField: 'fid',
+  maxRecordCount: 2000,
+  fields: [{ name: 'fid', type: 'esriFieldTypeOID' }, { name: 'highway' }],
+};
+const feature = (fid: number) => ({
+  type: 'Feature',
+  properties: { fid, highway: 'footway' },
+  geometry: {
+    type: 'LineString',
+    coordinates: [
+      [-105, 40],
+      [-104.999, 40.001],
+    ],
+  },
+});
+const page = (...ids: number[]) => ({ type: 'FeatureCollection', features: ids.map(feature) });
+const response = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+
+describe('independent viewport network loading', () => {
+  it('rejects empty line geometry rather than counting it as visible network', async () => {
+    const loader = new DisplayNetworkLoader(async (url) =>
+      response(
+        url.endsWith('?f=json')
+          ? METADATA
+          : {
+              type: 'FeatureCollection',
+              features: [{ ...feature(1), geometry: { type: 'LineString', coordinates: [] } }],
+            },
+      ),
+    );
+    await expect(loader.load(SOURCE, BOUNDS, new AbortController().signal)).rejects.toThrow(
+      'displayed completely',
+    );
+  });
+  it('loads source lines without analysis, caches containing views, and separates sources', async () => {
+    const calls: string[] = [];
+    const fetcher: FetchLike = async (url) => {
+      calls.push(url);
+      return response(url.endsWith('?f=json') ? METADATA : page(1, 2));
+    };
+    const loader = new DisplayNetworkLoader(fetcher);
+    const first = await loader.load(SOURCE, BOUNDS, new AbortController().signal);
+    expect(first.features.map((line) => line.properties.fsId)).toEqual([1, 2]);
+    const query = new URL(calls[1] ?? '');
+    expect(query.searchParams.get('geometry')).toBe('-105.013000,39.987000,-104.987000,40.013000');
+    expect(query.searchParams.get('outSR')).toBe('4326');
+    expect(
+      await loader.load(SOURCE, [-105.005, 39.995, -104.995, 40.005], new AbortController().signal),
+    ).toBe(first);
+    expect(calls).toHaveLength(2);
+    await loader.load(SOURCE.replace('/streets/', '/other/'), BOUNDS, new AbortController().signal);
+    expect(calls).toHaveLength(4);
+  });
+  it('rejects malformed service geometry and retries failures instead of caching them', async () => {
+    let valid = false;
+    let queries = 0;
+    const loader = new DisplayNetworkLoader(async (url) => {
+      if (url.endsWith('?f=json')) return response(METADATA);
+      queries++;
+      return response(
+        valid
+          ? page(1)
+          : {
+              type: 'FeatureCollection',
+              features: [{ ...feature(1), geometry: { type: 'Point', coordinates: [-105, 40] } }],
+            },
+      );
+    });
+    await expect(loader.load(SOURCE, BOUNDS, new AbortController().signal)).rejects.toThrow(
+      'geometry type Point',
+    );
+    valid = true;
+    expect((await loader.load(SOURCE, BOUNDS, new AbortController().signal)).features).toHaveLength(
+      1,
+    );
+    expect(queries).toBe(2);
+  });
+  it('does not cache a late response after cancellation', async () => {
+    let complete: (() => void) | undefined;
+    let begin: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      begin = resolve;
+    });
+    let queries = 0;
+    const controller = new AbortController();
+    const loader = new DisplayNetworkLoader(async (url) => {
+      if (url.endsWith('?f=json')) return response(METADATA);
+      queries++;
+      if (queries === 1) {
+        begin?.();
+        await new Promise<void>((resolve) => {
+          complete = resolve;
+        });
+      }
+      return response(page(1));
+    });
+    const pending = loader.load(SOURCE, BOUNDS, controller.signal);
+    await started;
+    controller.abort();
+    complete?.();
+    await expect(pending).rejects.toThrow('cancelled');
+    await loader.load(SOURCE, BOUNDS, new AbortController().signal);
+    expect(queries).toBe(2);
+  });
+  it('rejects reversed bounds and invalid source addresses before requesting anything', async () => {
+    let calls = 0;
+    const loader = new DisplayNetworkLoader(async () => {
+      calls++;
+      return response(page());
+    });
+    await expect(
+      loader.load(SOURCE, [-104, 40, -105, 41], new AbortController().signal),
+    ).rejects.toThrow('extent');
+    await expect(loader.load('invalid', BOUNDS, new AbortController().signal)).rejects.toThrow(
+      'layer address',
+    );
+    expect(calls).toBe(0);
+  });
+  it('does not retain unbounded cached view histories', async () => {
+    let queries = 0;
+    const loader = new DisplayNetworkLoader(async (url) => {
+      if (url.endsWith('?f=json')) return response(METADATA);
+      queries++;
+      return response(page(1));
+    });
+    for (let i = 0; i < 7; i++)
+      await loader.load(
+        SOURCE,
+        [-105 + i, 39.99, -104.99 + i, 40.01],
+        new AbortController().signal,
+      );
+    await loader.load(SOURCE, [-105, 39.99, -104.99, 40.01], new AbortController().signal);
+    expect(queries).toBe(8);
+  });
+});

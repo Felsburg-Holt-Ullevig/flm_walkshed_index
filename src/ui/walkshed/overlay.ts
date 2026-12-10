@@ -1,9 +1,21 @@
 import type { FillFeature, LineFeature } from '../../application/walkshed/protocol';
-import { BAND_COLORS, FILL_OPACITY, STREETS_COLOR } from '../../domain/walkshed/settings';
+import { STREETS_COLOR } from '../../domain/walkshed/settings';
 import type { OverlayStyle } from '../map/compose-style';
 
 export const WALKSHED_FILL_SOURCE_ID = 'app-walkshed-fill';
 export const WALKSHED_FILL_LAYER_ID = 'app/walkshed-fill';
+export const WALKSHED_OUTLINE_LAYER_ID = 'app/walkshed-outline';
+const BAND_COLORS = ['#475569', '#64748b', '#94a3b8'];
+const FILL_OPACITY = 0.18;
+const SCORE_FILL_OPACITY = 0.62;
+export const SCORE_COLORS = ['#91c5eb', '#5aaddd', '#2e86c2', '#15558e', '#081e51'];
+
+export function scoreColor(score: number | null | undefined) {
+  if (score == null || !Number.isFinite(score)) return undefined;
+  const band = Math.max(0, Math.min(SCORE_COLORS.length - 1, Math.floor(score / 20)));
+  return SCORE_COLORS[band];
+}
+
 export const WALKSHED_STREETS_SOURCE_ID = 'app-walkshed-streets';
 export const WALKSHED_STREETS_LAYER_ID = 'app/walkshed-streets';
 export const WALKSHED_DOWNLOADED_SOURCE_ID = 'app-walkshed-downloaded';
@@ -16,6 +28,9 @@ const CASING_COLOR = '#ffffff';
 const SELECTED_COLOR = '#c2410c';
 
 export interface StreetOverlayOptions {
+  scoreColors?: readonly { id: string; color: string }[] | undefined;
+  selectedStationId?: string | null;
+  visible?: boolean;
   /** Every loaded street, drawn faintly beneath the reachable ones. */
   downloaded?: readonly LineFeature[] | null;
   /** Object id of the street being inspected. */
@@ -44,6 +59,15 @@ export function walkshedOverlay(
 ): OverlayStyle {
   const downloaded = options.downloaded ?? null;
   const selected = options.selectedFsId ?? null;
+  const scored = options.scoreColors ?? [];
+  const colors = scored.length
+    ? [
+        'match',
+        ['get', 'locationId'],
+        ...scored.flatMap((row) => [row.id, row.color]),
+        bandColorExpression(),
+      ]
+    : bandColorExpression();
   const overlay: OverlayStyle = {
     sources: {
       [WALKSHED_FILL_SOURCE_ID]: {
@@ -56,15 +80,60 @@ export function walkshedOverlay(
         id: WALKSHED_FILL_LAYER_ID,
         type: 'fill',
         source: WALKSHED_FILL_SOURCE_ID,
+        layout: { visibility: options.visible === false ? 'none' : 'visible' },
         paint: {
           // MapLibre's expression typing cannot express a match built at run time.
-          'fill-color': bandColorExpression() as unknown as string,
-          'fill-opacity': FILL_OPACITY,
+          'fill-color': colors as unknown as string,
+          'fill-opacity': scored.length
+            ? [
+                'match',
+                ['get', 'locationId'],
+                scored.map((row) => row.id),
+                SCORE_FILL_OPACITY,
+                FILL_OPACITY,
+              ]
+            : FILL_OPACITY,
+        },
+      },
+      {
+        id: WALKSHED_OUTLINE_LAYER_ID,
+        type: 'line',
+        source: WALKSHED_FILL_SOURCE_ID,
+        layout: {
+          visibility: options.visible === false ? 'none' : 'visible',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': [
+            'case',
+            ['==', ['get', 'locationId'], options.selectedStationId ?? ''],
+            '#416984',
+            bandColorExpression(),
+          ] as unknown as string,
+          'line-width': [
+            'case',
+            ['==', ['get', 'locationId'], options.selectedStationId ?? ''],
+            3,
+            1.5,
+          ],
         },
       },
     ],
     onTop: [],
   };
+  const outline = overlay.belowLabels.find((layer) => layer.id === WALKSHED_OUTLINE_LAYER_ID);
+  if (
+    outline?.type === 'line' &&
+    fill.some((feature) => feature.properties.geometryType === 'illustrative-buffer')
+  ) {
+    outline.filter = ['!=', ['get', 'geometryType'], 'illustrative-buffer'];
+    overlay.belowLabels.push({
+      ...outline,
+      id: 'app/walkshed-buffer-outline',
+      filter: ['==', ['get', 'geometryType'], 'illustrative-buffer'],
+      paint: { ...outline.paint, 'line-dasharray': [3, 2] },
+    });
+  }
   // Street layers draw above the whole basemap. Basemaps interleave road lines with early
   // label layers, so lines inserted beneath the first label were partly painted over.
   const lines = (id: string, source: string, color: string, width: number) => {

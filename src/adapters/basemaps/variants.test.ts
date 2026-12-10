@@ -70,9 +70,12 @@ function stateStyle(): BasemapStyle {
         { 'icon-color': '#000000' },
         { 'icon-image': 'ties' },
       ),
-      layer('buildings', 'fill', 'OpenStreetMap Building Footprints', {
-        'fill-color': 'rgba(204,204,204,0.4)',
-      }),
+      {
+        ...layer('buildings', 'fill', 'OpenStreetMap Building Footprints', {
+          'fill-color': 'rgba(204,204,204,0.4)',
+        }),
+        minzoom: 15.8524,
+      },
       layer(
         'road-label',
         'symbol',
@@ -156,6 +159,15 @@ describe('styleVariant', () => {
     expect(byId(result, 'city')?.paint['fill-color']).toBe('rgba(0, 0, 0, 0)');
     expect(byId(result, 'city')?.paint['fill-outline-color']).toMatch(/^rgba\(/);
     expect(byId(result, 'state-park')?.paint['fill-outline-color']).toBe('rgb(156, 189, 142)');
+  });
+
+  it('walking draws building footprints from zoom 14 without changing other variants', () => {
+    const original = stateStyle();
+    expect(byId(styleVariant(original, 'walking'), 'buildings')).toMatchObject({
+      minzoom: 14,
+    });
+    expect(byId(styleVariant(original, 'tinted'), 'buildings')).toMatchObject({ minzoom: 15.8524 });
+    expect(byId(original, 'buildings')).toMatchObject({ minzoom: 15.8524 });
   });
 
   it('walking draws trails solid and green, wide at overview zooms and easing off when close', () => {

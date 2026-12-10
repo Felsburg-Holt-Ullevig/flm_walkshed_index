@@ -22,6 +22,7 @@
     "schema:check": "node scripts/package-types.mjs --check"
   },
   "dependencies": {
+    "@mapbox/shp-write": "0.4.3",
     "@turf/area": "7.5.1",
     "@turf/buffer": "7.5.1",
     "@turf/difference": "7.5.1",
@@ -34,10 +35,12 @@
     "@turf/simplify": "7.5.1",
     "@turf/union": "7.5.1",
     "ajv": "8.20.0",
+    "fflate": "0.8.4",
     "geographiclib-geodesic": "2.2.0",
     "maplibre-gl": "6.19.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "shpjs": "6.2.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

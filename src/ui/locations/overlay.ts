@@ -1,23 +1,23 @@
+import { LOCAL_FONT_BOLD, LOCAL_FONT_REGULAR } from '../../adapters/basemaps/oit-vector';
 import type { Location } from '../../domain/locations';
 import type { OverlayStyle } from '../map/compose-style';
 
 export const LOCATIONS_SOURCE_ID = 'app-locations';
 export const LOCATION_MARKER_LAYER_ID = 'app/location-marker';
-export const LOCATION_NUMBER_LAYER_ID = 'app/location-number';
-const MARKER_FONT = 'Noto Sans Bold';
+export const LOCATION_HIT_LAYER_ID = 'app/location-hit';
 
 export function locationsGeoJSON(locations: readonly Location[], selectedId: string | null) {
   return {
     type: 'FeatureCollection' as const,
-    features: locations.map((location, index) => ({
+    features: locations.map((location) => ({
       type: 'Feature' as const,
-      properties: { id: location.id, number: index + 1, selected: location.id === selectedId },
+      properties: { id: location.id, name: location.name, selected: location.id === selectedId },
       geometry: { type: 'Point' as const, coordinates: [location.lng, location.lat] },
     })),
   };
 }
 
-/** Numbered markers drawn above basemap labels. Selection is shown by size and outline. */
+/** Station dots drawn above basemap labels. Selection is shown by size and outline. */
 export function locationsOverlay(
   locations: readonly Location[],
   selectedId: string | null,
@@ -30,28 +30,51 @@ export function locationsOverlay(
     belowLabels: [],
     onTop: [
       {
+        id: LOCATION_HIT_LAYER_ID,
+        type: 'circle',
+        source: LOCATIONS_SOURCE_ID,
+        paint: { 'circle-radius': 14, 'circle-color': 'rgba(0, 0, 0, 0)' },
+      },
+      {
         id: LOCATION_MARKER_LAYER_ID,
         type: 'circle',
         source: LOCATIONS_SOURCE_ID,
         paint: {
           'circle-color': '#001970',
-          'circle-radius': ['case', ['get', 'selected'], 14, 11],
+          'circle-radius': ['case', ['get', 'selected'], 8, 6],
           'circle-stroke-color': ['case', ['get', 'selected'], '#e57200', '#ffffff'],
-          'circle-stroke-width': ['case', ['get', 'selected'], 4, 2],
+          'circle-stroke-width': ['case', ['get', 'selected'], 3, 2],
         },
       },
       {
-        id: LOCATION_NUMBER_LAYER_ID,
+        id: 'app/location-label',
         type: 'symbol',
         source: LOCATIONS_SOURCE_ID,
+        minzoom: 13,
+        filter: ['==', ['get', 'selected'], false],
         layout: {
-          'text-field': ['to-string', ['get', 'number']],
-          'text-font': [MARKER_FONT],
-          'text-size': 11,
-          'text-allow-overlap': true,
-          'text-ignore-placement': true,
+          'text-field': ['get', 'name'],
+          'text-font': [LOCAL_FONT_REGULAR],
+          'text-size': 12,
+          'text-anchor': 'left',
+          'text-offset': [1, 0],
         },
-        paint: { 'text-color': '#ffffff' },
+        paint: { 'text-color': '#263b49', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+      },
+      {
+        id: 'app/location-selected-label',
+        type: 'symbol',
+        source: LOCATIONS_SOURCE_ID,
+        filter: ['==', ['get', 'selected'], true],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': [LOCAL_FONT_BOLD],
+          'text-size': 12,
+          'text-anchor': 'left',
+          'text-offset': [1, 0],
+          'text-allow-overlap': true,
+        },
+        paint: { 'text-color': '#263b49', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
       },
     ],
     glyphs,

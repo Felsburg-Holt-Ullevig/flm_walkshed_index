@@ -1,0 +1,720 @@
+import { readFile } from 'node:fs/promises';
+import { expect, type Page, test } from '@playwright/test';
+import { stubServices } from './stubs';
+
+const evidence = 'docs/planning/handoff-uiux-evidence/implemented';
+const csv =
+  'id,name,longitude,latitude\n001,Station A,-105,39.753\n002,Station B,-105.003,39.754\n003,Station C,-104.999,39.756';
+async function upload(page: Page, text = csv) {
+  await page.getByRole('button', { name: 'Upload Station File', exact: true }).click();
+  await page
+    .getByLabel('Choose station file')
+    .setInputFiles({ name: 'stations.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+}
+async function stations(page: Page) {
+  await upload(page);
+  await page.getByRole('button', { name: 'Import 3 stations', exact: true }).click();
+}
+async function generate(page: Page) {
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
+  await expect(page.locator('.walkshed-status')).toContainText('Built 3');
+}
+test.beforeEach(async ({ page }) => {
+  await stubServices(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.map-area')).toHaveAttribute('data-basemap-state', 'ready');
+});
+test('WF01 required controls, keyboard upload preview, invalid correction and atomic undo', async ({
+  page,
+}) => {
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Generate Walksheds', exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Time', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Distance', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Run Walkshed Index', exact: true }),
+  ).toBeDisabled();
+  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await page.screenshot({ path: `${evidence}/wf01.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Upload Station File', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('button', { name: 'Upload Station File', exact: true }),
+  ).toBeFocused();
+  await upload(page, `${csv}\n004,Invalid,105,39.7`);
+  await expect(page.getByRole('status').filter({ hasText: 'need correction' })).toContainText(
+    '3 valid · 1 need correction',
+  );
+  await expect(page.getByLabel('Include record 4')).toBeDisabled();
+  await page.screenshot({ path: `${evidence}/wf02-upload.png`, fullPage: true });
+  await page.getByLabel('Longitude for record 4').fill('-105.1');
+  await page.getByLabel('Include record 4').check();
+  await page.getByRole('button', { name: 'Import 4 stations', exact: true }).click();
+  await expect(page.locator('.location-list li')).toHaveCount(4);
+  await page.getByRole('button', { name: /^Undo:/ }).click();
+  await expect(page.locator('.location-list li')).toHaveCount(0);
+});
+test('workflow bar labels each panel and preserves station edits and settings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1077, height: 650 });
+  const tabs = page.getByRole('tablist', { name: 'Analysis steps' });
+  const stationTab = tabs.getByRole('tab', { name: '1 Add Stations' });
+  const walkshedTab = tabs.getByRole('tab', { name: '2 Create Walksheds' });
+  const indexTab = tabs.getByRole('tab', { name: '3 Run Index Analysis' });
+  await expect(stationTab).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs).toHaveCSS('display', 'flex');
+  await expect(page.locator('#sidebar-content > [role="tabpanel"] h2')).toHaveCount(0);
+  await expect(stationTab).toHaveCSS('border-bottom-color', 'rgb(52, 86, 109)');
+  const activeNumber = stationTab.locator('.analysis-tab-number');
+  await expect(activeNumber).toHaveCSS('border-radius', '50%');
+  await expect(activeNumber).toHaveCSS('background-color', 'rgb(52, 86, 109)');
+  await expect(activeNumber).toHaveCSS('color', 'rgb(255, 255, 255)');
+  const entryButtons = page.locator('.station-entry-actions button');
+  await expect(entryButtons).toHaveText([
+    'Upload Station File',
+    'Add Station on Map',
+    'Add by Coordinates',
+  ]);
+  const rows = await entryButtons.evaluateAll((buttons) =>
+    buttons.map((button) => button.getBoundingClientRect().top),
+  );
+  expect(new Set(rows).size).toBe(3);
+  await page.screenshot({ path: `${evidence}/wf01-step-tabs.png`, fullPage: true });
+
+  const records = Array.from(
+    { length: 21 },
+    (_, index) => `${index + 1},Station ${index + 1},-104.95,39.${7530 - index}`,
+  );
+  await upload(page, ['id,name,longitude,latitude', ...records].join('\n'));
+  await page.getByRole('button', { name: 'Import 21 stations', exact: true }).click();
+  await expect(page.locator('.station-count')).toHaveText('21 stations');
+
+  await expect(
+    page.getByRole('tabpanel', { name: '1 Add Stations', includeHidden: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Configure Walksheds' })).toHaveCount(0);
+  await page.locator('.location-list li').last().scrollIntoViewIfNeeded();
+  await expect(tabs).toBeInViewport();
+  await stationTab.press('ArrowRight');
+  await expect(walkshedTab).toBeFocused();
+  await expect(walkshedTab).toHaveAttribute('aria-selected', 'true');
+  await expect(walkshedTab).toHaveCSS('border-bottom-color', 'rgb(52, 86, 109)');
+  await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
+  await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
+  await expect(page.locator('.advanced-settings > summary')).toHaveText('Advanced settings');
+  await expect(page.getByRole('tabpanel', { name: '2 Create Walksheds' })).toBeVisible();
+  await expect(
+    page.getByRole('tabpanel', { name: '1 Add Stations', includeHidden: true }),
+  ).toBeHidden();
+  await page.getByLabel('Walk time (minutes)').fill('17');
+  await walkshedTab.press('End');
+  await expect(indexTab).toBeFocused();
+  await expect(indexTab).toHaveCSS('border-bottom-color', 'rgb(52, 86, 109)');
+  await expect(page.getByRole('tabpanel', { name: '3 Run Index Analysis' })).toBeVisible();
+  await indexTab.press('Home');
+  await expect(stationTab).toBeFocused();
+
+  const firstStation = page.locator('.location-list li').first();
+  await firstStation.locator('.location-row').click();
+  await firstStation.getByRole('button', { name: 'Edit', exact: true }).click();
+  await firstStation.getByLabel('Name', { exact: true }).fill('Updated station');
+  await firstStation.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(firstStation).toContainText('Updated station');
+  await expect(page.locator('.station-count')).toHaveText('21 stations');
+  await walkshedTab.click();
+  await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('17');
+});
+
+test('append, duplicate inclusion, replacement cancellation and shapefile upload', async ({
+  page,
+}) => {
+  await stations(page);
+  await upload(page);
+  await expect(page.getByLabel('Include record 1')).not.toBeChecked();
+  await page.getByRole('radio', { name: 'Replace existing stations' }).check();
+  await page.getByLabel('Include record 1').check();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('.location-list li')).toHaveCount(3);
+  const shp = await import('@mapbox/shp-write');
+  const bytes = await shp.zip(
+    {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { id: '004', name: 'Shapefile station' },
+          geometry: { type: 'Point', coordinates: [-105.1, 39.8] },
+        },
+      ],
+    },
+    { outputType: 'uint8array', compression: 'STORE' },
+  );
+  await page.getByRole('button', { name: 'Upload Station File', exact: true }).click();
+  await page.getByLabel('Choose station file').setInputFiles({
+    name: 'station.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(bytes),
+  });
+  await expect(page.getByLabel('Name for record 1')).toHaveValue('Shapefile station');
+  await page.getByRole('radio', { name: 'Replace existing stations' }).check();
+  await page.getByRole('button', { name: 'Replace 1 station', exact: true }).click();
+  await expect(page.locator('.location-list li')).toHaveCount(1);
+  await expect(page.locator('.location-name')).toHaveText('Shapefile station');
+});
+test('switching Append and Replace updates default selections and keeps explicit choices', async ({
+  page,
+}) => {
+  await stations(page);
+  await upload(
+    page,
+    'id,name,longitude,latitude\n001,Updated Station A,-105,39.753\n004,New station,-105.02,39.76\n004,Repeated in file,-105.03,39.76',
+  );
+  const existing = page.getByLabel('Include record 1');
+  const newStation = page.getByLabel('Include record 2');
+  const repeated = page.getByLabel('Include record 3');
+  const append = page.getByRole('radio', { name: 'Append to 3 stations' });
+  const replace = page.getByRole('radio', { name: 'Replace existing stations' });
+  await expect(newStation).toBeChecked();
+  await expect(existing).not.toBeChecked();
+  await newStation.uncheck();
+  await replace.check();
+  await expect(existing).toBeChecked();
+  await expect(newStation).not.toBeChecked();
+  await expect(repeated).not.toBeChecked();
+  const commit = page.getByRole('button', { name: 'Replace 1 station', exact: true });
+  await expect(commit).toBeEnabled();
+  await append.check();
+  await expect(existing).not.toBeChecked();
+  await expect(page.getByRole('button', { name: /^Import.*stations$/ })).toBeDisabled();
+  await repeated.check();
+  await replace.check();
+  await expect(repeated).toBeChecked();
+  await repeated.uncheck();
+  await commit.click();
+  await expect(page.locator('.location-name')).toHaveText(['Updated Station A']);
+});
+
+test('WF03 through WF09: modes, first runs, comparison, details, selected export and local project restore', async ({
+  page,
+}) => {
+  await stations(page);
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('button', { name: 'Distance', exact: true }).click();
+  await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
+  await page.locator('.advanced-settings > summary').click();
+  await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Street-crossing delay (seconds)', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Automatically Update Results')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Reset defaults' })).toBeVisible();
+  await page.screenshot({ path: `${evidence}/wf03-distance.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Time', exact: true }).click();
+  await page.getByLabel('Automatically Update Results').uncheck();
+  await page.locator('.advanced-settings > summary').click();
+  await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+  await page.screenshot({ path: `${evidence}/wf04.png`, fullPage: true });
+  await expect(page.locator('.walkshed-status')).toContainText('Built 3');
+  await expect(page.locator('.workspace-results')).toHaveCount(0);
+  const exportWalksheds = page.getByRole('button', { name: 'Export Walksheds', exact: true });
+  await exportWalksheds.press('Enter');
+  const walkshedExport = page.getByRole('dialog', { name: 'Export Walksheds' });
+  await expect(walkshedExport.getByRole('checkbox', { name: 'Excel (.xlsx)' })).toHaveCount(0);
+  await expect(walkshedExport.getByRole('checkbox', { name: 'GeoJSON (.geojson)' })).toBeChecked();
+  await expect(walkshedExport.getByRole('checkbox', { name: 'Shapefile (.zip)' })).toBeEnabled();
+  await page.screenshot({ path: `${evidence}/wf09-geometry.png`, fullPage: true });
+  await page.keyboard.press('Escape');
+  await expect(exportWalksheds).toBeFocused();
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await expect(page.getByRole('button', { name: 'Run Walkshed Index', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Overall Index Score', exact: true })).toHaveCount(
+    0,
+  );
+  await page.screenshot({ path: `${evidence}/wf05.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cancel index', exact: true })).toBeVisible();
+  await expect(page.locator('.workspace-results')).toHaveCount(0);
+  await page.screenshot({ path: `${evidence}/wf06.png`, fullPage: true });
+  const comparison = page.getByRole('table', { name: 'Walkshed index comparison' });
+  const results = page.getByRole('region', { name: 'Walkshed Index Results Table' });
+  await expect(comparison).toBeVisible();
+  await expect(comparison.locator('thead .column-heading')).toHaveText([
+    'Station',
+    'Overall rank',
+    'Overall Index Score',
+    'Sub-index 1: Population',
+    'Sub-index 2: Transit Ridership',
+    'Sub-index 3: Traffic Safety',
+  ]);
+  await expect(
+    results.getByText(/Analysis Summary|Illustrative index results|0 selected/),
+  ).toHaveCount(0);
+  const scoreWidths = () =>
+    comparison
+      .getByRole('columnheader')
+      .evaluateAll((headers) =>
+        headers.slice(2).map((header) => header.getBoundingClientRect().width),
+      );
+  const desktopWidths = await scoreWidths();
+  expect(Math.max(...desktopWidths) - Math.min(...desktopWidths)).toBeLessThan(1);
+  const selectAll = comparison.getByRole('checkbox', { name: 'Select all stations for export' });
+  await selectAll.press('Space');
+  const expectCountAboveStation = async (count: number) => {
+    const status = results.getByText(`${count} selected`, { exact: true });
+    await expect(status).toBeVisible();
+    const countBox = await status.boundingBox();
+    const stationBox = await comparison
+      .getByRole('button', { name: 'Station', exact: true })
+      .boundingBox();
+    if (!countBox || !stationBox) throw new Error('Missing selection count or Station heading');
+    const textLeft = await status.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().left;
+    });
+    expect(Math.abs(textLeft - stationBox.x)).toBeLessThan(3);
+    expect(countBox.y + countBox.height).toBeLessThan(stationBox.y);
+  };
+  await expectCountAboveStation(3);
+  await selectAll.press('Space');
+  await expect(results.getByText(/\d selected/)).toHaveCount(0);
+  const resultsSeparator = page.getByRole('separator', { name: 'Resize results panel' });
+  await resultsSeparator.press('Home');
+  await expect(resultsSeparator).toHaveAttribute('aria-valuenow', '150');
+  const scores = page.locator('.comparison-table tbody td.score-overall');
+  await expect(scores.first()).toHaveText('100');
+  await expect(scores.last()).toHaveText('0');
+  const originalScores = await scores.allTextContents();
+  const overallHeading = comparison.getByRole('columnheader').filter({
+    has: page.getByRole('button', { name: 'Overall Index Score', exact: true }),
+  });
+  const overallSort = comparison.getByRole('button', { name: 'Overall Index Score', exact: true });
+  const triangleEdge = (edge: 'top' | 'bottom') =>
+    overallSort.evaluate(
+      (button, side) =>
+        getComputedStyle(button, '::after').getPropertyValue(`border-${side}-width`),
+      edge,
+    );
+  expect(await triangleEdge('top')).toBe('5px');
+  await overallSort.press('Enter');
+  await expect(overallHeading).toHaveAttribute('aria-sort', 'ascending');
+  await expect(scores).toHaveText([...originalScores].reverse());
+  expect(await triangleEdge('bottom')).toBe('5px');
+  await overallHeading.click({ button: 'right' });
+  const ascending = comparison.getByRole('button', { name: 'Sort ascending', exact: true });
+  await expect(ascending).toBeFocused();
+  await page.keyboard.press('Tab');
+  const descending = comparison.getByRole('button', { name: 'Sort descending', exact: true });
+  await expect(descending).toBeFocused();
+  await descending.press('Enter');
+  await expect(overallHeading).toHaveAttribute('aria-sort', 'descending');
+  await expect(scores).toHaveText(originalScores);
+  await expect(overallSort).toBeFocused();
+  expect(await triangleEdge('top')).toBe('5px');
+  const resultsToggle = results.getByRole('button', { name: 'Walkshed Index Results Table' });
+  const expectCenteredToggle = async () => {
+    const header = await results.locator('header').boundingBox();
+    const button = await resultsToggle.boundingBox();
+    if (!header || !button) throw new Error('Missing results title');
+    expect(Math.abs(header.x + header.width / 2 - (button.x + button.width / 2))).toBeLessThan(1);
+  };
+  await expectCenteredToggle();
+  await resultsToggle.press('Enter');
+  await expect(comparison).toBeHidden();
+  await expectCenteredToggle();
+  await resultsToggle.press('Enter');
+  await expect(comparison).toBeVisible();
+  await expectCenteredToggle();
+  await resultsSeparator.press('End');
+  await page.getByLabel('Export Station A', { exact: true }).check();
+  const scoreSelector = results.locator('header').getByLabel('Color Walksheds By');
+  await expect(scoreSelector).toBeVisible();
+  await scoreSelector.selectOption('component-1');
+  await expect(page.locator('.workspace-legend')).toContainText(
+    'Walkshed Index Score · Sub-index 2: Transit Ridership',
+  );
+  await expect(scores).toHaveText(originalScores);
+  const scoreKey = page.locator('.score-ramp');
+  await expect(scoreKey.locator('small')).toHaveText([
+    '0\u201319',
+    '20\u201339',
+    '40\u201359',
+    '60\u201379',
+    '80\u2013100',
+  ]);
+  const aligned = await scoreKey.locator('div').evaluateAll((bands) =>
+    bands.every((band) => {
+      const swatch = band.querySelector('span')?.getBoundingClientRect();
+      const label = band.querySelector('small')?.getBoundingClientRect();
+      return (
+        swatch && label && Math.abs(swatch.x + swatch.width / 2 - (label.x + label.width / 2)) < 1
+      );
+    }),
+  );
+  expect(aligned).toBe(true);
+  await expect(
+    page.getByText(/Lower to higher illustrative|Network walkshed \u00b7 unscored/),
+  ).toHaveCount(0);
+  await expect(page.locator('.score-ramp span').last()).toHaveCSS(
+    'background-color',
+    'rgb(8, 30, 81)',
+  );
+  await page.screenshot({ path: `${evidence}/wf07.png`, fullPage: true });
+  const stationB = page.locator('.comparison-table tbody tr').filter({ hasText: 'Station B' });
+  const stationBScore = await stationB.locator('td.score-overall').textContent();
+  const stationBName = stationB.locator('.table-station');
+  await resultsSeparator.press('Home');
+  await stationBName.press('Enter');
+  const detail = page.getByRole('region', { name: 'Station Detail', exact: true });
+  await expect(detail).toContainText(`Overall Index Score ${stationBScore}`);
+  const back = detail.getByRole('button', { name: 'Back to comparison', exact: true });
+  await expect(back).toBeFocused();
+  await expect(detail.getByText('Sample metrics', { exact: true })).toBeVisible();
+  const subIndices = detail.locator('details');
+  const detailScrolls = () =>
+    page.locator('#geometry-results').evaluate((panel) => panel.scrollHeight > panel.clientHeight);
+  expect(await detailScrolls()).toBe(false);
+  for (const [index, unit] of ['people', 'boardings/day', 'crashes'].entries()) {
+    const group = subIndices.nth(index);
+    await group.locator('summary').press('Enter');
+    await expect(group.locator('dd').first()).toContainText(unit);
+    await expect(group.locator('dd').last()).toHaveText(/^\d[\d,]* /);
+  }
+  expect(await detailScrolls()).toBe(false);
+  await expect(detail.getByText(/Shared areas may overlap/)).toBeInViewport();
+  const metrics = subIndices.first().locator('dl');
+  const metricBox = await metrics.boundingBox();
+  if (!metricBox) throw new Error('Missing sample metric rows');
+  expect(metricBox.width).toBeLessThan(320);
+  await page.screenshot({ path: `${evidence}/wf08.png`, fullPage: true });
+  const expectHeightAfterBack = async () => {
+    const before = await results.boundingBox();
+    await back.press('Enter');
+    await expect(stationBName).toBeFocused();
+    const after = await results.boundingBox();
+    if (!before || !after) throw new Error('Results panel was not visible');
+    expect(Math.abs(before.height - after.height)).toBeLessThan(1);
+  };
+  await expectHeightAfterBack();
+  await expect(comparison).toBeVisible();
+  await expect(page.getByLabel('Export Station A', { exact: true })).toBeChecked();
+  await page.getByRole('button', { name: 'Export Results', exact: true }).click();
+  await page.getByRole('radio', { name: /Selected Stations Only/ }).check();
+  await page.getByRole('checkbox', { name: 'CSV (.csv)', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'GeoJSON (.geojson)', exact: true }).check();
+  await page.screenshot({ path: `${evidence}/wf09-index.png`, fullPage: true });
+  const resultDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Download Results/ }).click();
+  expect((await resultDownload).suggestedFilename()).toMatch(/\.zip$/);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  const projectName = page.getByRole('textbox', { name: 'Project name' });
+  await projectName.fill('Station comparison');
+  await page.getByRole('button', { name: 'Save / Open Project', exact: true }).click();
+  const projectDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save Project', exact: true }).click();
+  const file = await projectDownload;
+  const path = await file.path();
+  if (!path) throw Error('Missing downloaded project');
+  const bytes = await readFile(path);
+  const saved = JSON.parse(bytes.toString());
+  expect(saved.locations.locations[0].sourceId).toBe('001');
+  expect(saved.index.rows[1].overall).toBe(Number(stationBScore));
+  saved.view.columns = ['component-1'];
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Save / Open Project', exact: true }).click();
+  await page.getByRole('button', { name: 'New Project', exact: true }).click();
+  await expect(projectName).toHaveValue('Test Project');
+  await expect(page.locator('.location-list li')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save / Open Project', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Project', exact: true }).click();
+  await page.getByLabel('Choose project JSON').setInputFiles({
+    name: 'saved.flm.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(saved)),
+  });
+  await page.screenshot({ path: `${evidence}/var04-open.png`, fullPage: true });
+  await page.getByRole('dialog').getByRole('button', { name: 'Open Project', exact: true }).click();
+  await expect(page.locator('.location-list li')).toHaveCount(3);
+  await expect(scores).toHaveText(originalScores);
+  await expect(projectName).toHaveValue('Station comparison');
+  await expect(
+    comparison.getByRole('button', { name: 'Sub-index 3: Traffic Safety', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Export Station A', { exact: true })).toBeChecked();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectCenteredToggle();
+  await expectCountAboveStation(1);
+  await scoreSelector.press('Home');
+  await expect(scoreSelector).toHaveValue('overall');
+  await expect(page.locator('.workspace-legend')).toContainText('Walkshed Index Score');
+  await expect(scores).toHaveText(originalScores);
+  await scoreSelector.scrollIntoViewIfNeeded();
+  const selectorBox = await scoreSelector.boundingBox();
+  const exportBox = await results.getByRole('button', { name: 'Export Results' }).boundingBox();
+  if (!selectorBox || !exportBox) throw new Error('Missing results header controls');
+  expect(selectorBox.x + selectorBox.width).toBeLessThan(exportBox.x);
+  expect(selectorBox.y).toBeLessThan(exportBox.y + exportBox.height);
+  await page.screenshot({ path: `${evidence}/wf07-score-selector-narrow.png` });
+  await comparison.scrollIntoViewIfNeeded();
+  const narrowWidths = await scoreWidths();
+  expect(Math.max(...narrowWidths) - Math.min(...narrowWidths)).toBeLessThan(1);
+  const lastColumn = comparison.getByRole('button', {
+    name: 'Sub-index 3: Traffic Safety',
+    exact: true,
+  });
+  await lastColumn.scrollIntoViewIfNeeded();
+  await expect(lastColumn).toBeInViewport();
+  await lastColumn.click({ trial: true });
+  const narrowTrigger = lastColumn;
+  await narrowTrigger.click({ button: 'right' });
+  await expect(comparison.getByRole('button', { name: 'Sort ascending' })).toBeFocused();
+  const triggerBox = await narrowTrigger.boundingBox();
+  const menuBox = await comparison
+    .getByRole('group', { name: 'Sort Sub-index 3: Traffic Safety' })
+    .boundingBox();
+  if (!triggerBox || !menuBox) throw new Error('Missing column sort menu');
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(390);
+  expect(Math.abs(menuBox.y - (triggerBox.y + triggerBox.height))).toBeLessThan(8);
+  await page.screenshot({ path: `${evidence}/wf07-sort-narrow.png` });
+  await page.keyboard.press('Escape');
+  await comparison.getByRole('button', { name: 'Station', exact: true }).click({ trial: true });
+  await page.screenshot({ path: `${evidence}/wf07-narrow.png` });
+  await stationBName.press('Enter');
+  await subIndices.first().locator('summary').press('Enter');
+  await metrics.scrollIntoViewIfNeeded();
+  await expect(metrics.getByText('Population', { exact: true })).toBeInViewport();
+  await expect(metrics.getByText(/people/)).toBeInViewport();
+  expect(await detailScrolls()).toBe(false);
+  expect(await detail.evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true);
+  await page.screenshot({ path: `${evidence}/wf08-narrow.png` });
+  await expectHeightAfterBack();
+});
+test('stale manual results and invalid project protect current workspace', async ({ page }) => {
+  await stations(page);
+  await generate(page);
+  await page.locator('.advanced-settings > summary').click();
+  await page.getByLabel('Automatically Update Results').uncheck();
+  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
+  await expect(page.locator('.stale-banner')).toContainText('out of date');
+  await page.getByRole('button', { name: 'Save / Open Project', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Project', exact: true }).click();
+  await page.screenshot({ path: `${evidence}/var04-unsaved.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Continue Without Saving', exact: true }).click();
+  await page.getByLabel('Choose project JSON').setInputFiles({
+    name: 'bad.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version":999}'),
+  });
+  await expect(page.getByRole('dialog')).toContainText('incompatible');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('.location-list li')).toHaveCount(3);
+});
+test('narrow layout and upload dialog remain usable without page overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: `${evidence}/narrow-initial.png`, fullPage: true });
+  await upload(page);
+  await page.screenshot({ path: `${evidence}/narrow-upload.png`, fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.keyboard.press('Escape');
+  await stations(page);
+  await generate(page);
+  await page.screenshot({ path: `${evidence}/narrow-results.png`, fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('automatic updates run only initiated stages and initial index cancellation retains geometry', async ({
+  page,
+}) => {
+  await stations(page);
+  await generate(page);
+  const warnings = await page.evaluateHandle(() => {
+    const seen: string[] = [];
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node instanceof HTMLElement && node.classList.contains('stale-banner')) {
+            seen.push(node.textContent ?? '');
+          }
+        }
+      }
+    });
+    observer.observe(document.querySelector('.map-feedback') as HTMLElement, {
+      childList: true,
+    });
+    return seen;
+  });
+  const summary = page.locator('.analysis-summary');
+  const status = page.locator('.walkshed-status');
+  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
+  await expect(status).toHaveAttribute('data-kind', 'running');
+  await expect(status).toContainText('Built 3');
+  await page.getByRole('button', { name: 'Distance', exact: true }).click();
+  await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
+  await expect(status).toHaveAttribute('data-kind', 'running');
+  await expect(status).toContainText('Built 3');
+  await expect(summary).toHaveCount(0);
+  expect(await warnings.jsonValue()).toEqual([]);
+  await warnings.dispose();
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await expect(page.getByRole('button', { name: 'Run Walkshed Index', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Overall Index Score', exact: true })).toHaveCount(
+    0,
+  );
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel index', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Overall Index Score', exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.locator('.map-area')).toHaveAttribute('data-walkshed-count', '3');
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  const scores = page.locator('.comparison-table tbody td.score-overall');
+  await expect(scores.first()).toHaveText('100');
+  await expect(summary).toHaveCount(0);
+  const originalScores = await scores.allTextContents();
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('button', { name: 'Time', exact: true }).click();
+  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('25');
+  const indexProgress = page
+    .locator('.workspace-results header')
+    .getByText('Running Walkshed Index…');
+  await expect(indexProgress).toBeVisible();
+  await expect(indexProgress).toBeHidden();
+  await expect(page.locator('.stale-banner')).toHaveCount(0, { timeout: 5000 });
+  await expect(scores).toHaveText(originalScores);
+});
+
+test('WF03 pairs all four discrete sliders with custom numeric values and keyboard steps', async ({
+  page,
+}) => {
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  const time = page.getByRole('slider', { name: 'Walking time slider', exact: true });
+  await expect(time).toHaveValue('10');
+  await time.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByLabel('Walk time (minutes)', { exact: true })).toHaveValue('15');
+  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('17');
+  await expect(time).toHaveValue('17');
+  await page.locator('.advanced-settings > summary').click();
+  const speed = page.getByRole('slider', { name: 'Walking speed slider', exact: true });
+  await speed.focus();
+  await page.keyboard.press('ArrowRight');
+  const speedInput = page.getByLabel('Walking speed (mph)', { exact: true });
+  await expect(speedInput).toHaveValue('2.9');
+  await page.keyboard.press('ArrowLeft');
+  await expect(speedInput).toHaveValue('2.8');
+  await page.keyboard.press('ArrowLeft');
+  await expect(speedInput).toHaveValue('2.7');
+  await page.getByLabel('Walking speed (mph)', { exact: true }).fill('2.7');
+  await expect(speed).toHaveValue('2.7');
+  const crossing = page.getByRole('slider', { name: 'Street-crossing delay slider', exact: true });
+  await crossing.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByLabel('Street-crossing delay (seconds)', { exact: true })).toHaveValue(
+    '1',
+  );
+  await speedInput.fill('invalid');
+  await expect(speed).toHaveValue('2.7');
+  await speedInput.fill('2.7');
+  await page.getByRole('button', { name: 'Distance', exact: true }).click();
+  await expect(speed).toHaveCount(0);
+  await expect(crossing).toHaveCount(0);
+  const distance = page.getByRole('slider', { name: 'Walking distance slider', exact: true });
+  const distanceInput = page.getByLabel('Walking distance (miles)', { exact: true });
+  await distance.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(distanceInput).toHaveValue('0.75');
+  await distanceInput.fill('0.6');
+  await expect(distance).toHaveValue('0.6');
+  await distance.press('End');
+  await expect(distanceInput).toHaveValue('5');
+  await distanceInput.fill('5.01');
+  await expect(distanceInput).toHaveAccessibleDescription('Enter a distance from 0.25 to 5 miles.');
+  await expect(distance).toHaveValue('5');
+  await page.getByRole('button', { name: 'Time', exact: true }).click();
+  await expect(speedInput).toHaveValue('2.7');
+  await expect(page.getByLabel('Street-crossing delay (seconds)', { exact: true })).toHaveValue(
+    '1',
+  );
+});
+
+test('VAR02 optional transit files expose status, unmatched IDs, remove and templates', async ({
+  page,
+}) => {
+  await stations(page);
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  const indexPanel = page.getByRole('tabpanel', { name: '3 Run Index Analysis', exact: true });
+  const advanced = indexPanel.locator('summary').filter({ hasText: 'Advanced settings' });
+  const runIndex = indexPanel.getByRole('button', { name: 'Run Walkshed Index' });
+  const runBox = await runIndex.boundingBox();
+  const advancedBox = await advanced.boundingBox();
+  if (!runBox || !advancedBox) throw new Error('Missing Index Analysis controls');
+  expect(runBox.y + runBox.height).toBeLessThan(advancedBox.y);
+  await expect(indexPanel.getByLabel('Existing ridership')).toBeHidden();
+  await advanced.press('Enter');
+  await expect(indexPanel.getByText('Optional Transit Data', { exact: true })).toBeVisible();
+  await page.getByLabel('Existing ridership', { exact: true }).setInputFiles({
+    name: 'ridership.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('station_id,ridership\n001,120\n002,'),
+  });
+  await expect(page.locator('.optional-transit')).toContainText('ridership.csv · 2 records');
+  await page.getByLabel('Forecasted ridership', { exact: true }).setInputFiles({
+    name: 'forecast.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('station_id,forecast\n999,50'),
+  });
+  await expect(page.locator('.optional-transit')).toContainText('Unmatched station IDs: 999');
+  await expect(page.getByRole('link', { name: 'Download input template' })).toBeVisible();
+  await page.screenshot({ path: `${evidence}/var02-transit.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Remove forecast', exact: true }).click();
+  await expect(page.locator('.optional-transit')).not.toContainText('Unmatched station IDs');
+  await expect(
+    page.getByRole('button', { name: 'Run Walkshed Index', exact: true }),
+  ).toBeDisabled();
+});
+
+test('VAR05 overlapping polygons offer a chooser without changing export checkboxes', async ({
+  page,
+}) => {
+  await stations(page);
+  await generate(page);
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  await expect(page.locator('.comparison-table')).toBeVisible();
+  for (const zoom of [15, 14]) {
+    await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+    await expect
+      .poll(async () => Number(await page.getByTestId('map').getAttribute('data-zoom')))
+      .toBeLessThanOrEqual(zoom + 0.01);
+  }
+  const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
+    ?.split(',')
+    .map(Number);
+  const box = await page.locator('.maplibregl-canvas').boundingBox();
+  if (!bounds || !box) throw Error('Map bounds unavailable');
+  const [west, south, east, north] = bounds;
+  if (west === undefined || south === undefined || east === undefined || north === undefined)
+    throw Error('Invalid bounds');
+  const mercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  await page.locator('.maplibregl-canvas').click({
+    position: {
+      x: ((-105.004 - west) / (east - west)) * box.width,
+      y: ((mercator(north) - mercator(39.751)) / (mercator(north) - mercator(south))) * box.height,
+    },
+  });
+  await expect(page.getByRole('dialog', { name: 'Choose a walkshed' })).toBeVisible();
+  await page.screenshot({ path: `${evidence}/var05-overlap.png`, fullPage: true });
+  await page.getByRole('dialog').getByRole('button', { name: 'Station A', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Station Detail', exact: true })).toContainText(
+    'Station A',
+  );
+  await page.getByRole('button', { name: 'Back to comparison', exact: true }).click();
+  await expect(page.getByLabel('Export Station A', { exact: true })).not.toBeChecked();
+});

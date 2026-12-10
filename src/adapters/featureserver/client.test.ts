@@ -64,6 +64,18 @@ afterEach(() => {
 });
 
 describe('FeatureServerClient.fetchSquare', () => {
+  it('applies display-only page and feature limits without returning a partial success', async () => {
+    const { fetchImpl, calls } = fakeFetch({ ...METADATA, maxRecordCount: 100000 }, [
+      { body: page([1, 2]) },
+    ]);
+    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, {
+      ...OPTS,
+      maxPageSize: 1000,
+      maxFeatures: 1,
+    });
+    expect(new URL(calls[1] ?? '').searchParams.get('resultRecordCount')).toBe('1000');
+    expect(result).toMatchObject({ ok: false, tooBig: true });
+  });
   it('collects two pages and reuses cached metadata on the next square', async () => {
     const { fetchImpl } = fakeFetch(METADATA, [
       { body: page([1, 2], true) },

@@ -32,7 +32,7 @@ import {
   budgetKm,
   FT_TO_KM,
   KM_PER_MILE,
-  MAX_MINUTES,
+  maxBudgetMinutes,
   reachKm,
   SNAP_MAX_KM,
   shapeKm,
@@ -285,7 +285,7 @@ export class WalkshedEngine {
     if (request.locations.length === 0) return fail('Add at least one location.', false);
     try {
       const speed = request.walkSpeedMph;
-      const budgets = activeBudgets(request.visibleMinutes, request.hiddenMinutes);
+      const budgets = activeBudgets(request.visibleMinutes, request.hiddenMinutes, request.mode);
       const reach = reachKm(Math.max(...budgets), speed);
       const boxes: Box[] = request.locations.map((location) => {
         const box = reachBox(location.lng, location.lat, reach);
@@ -299,7 +299,7 @@ export class WalkshedEngine {
 
       const shape = shapeKm(request.shape);
       const budgetsKm = budgets.map((minutes) => budgetKm(minutes, speed));
-      const displayedMinutes = Math.min(request.visibleMinutes, MAX_MINUTES);
+      const displayedMinutes = Math.min(request.visibleMinutes, maxBudgetMinutes(request.mode));
       const streetsBudgetKm = budgetKm(displayedMinutes, speed);
       const penaltyKm = crossingPenaltyKm(request.crossing, speed * KM_PER_MILE);
       const reports: EntryReport[] = [];

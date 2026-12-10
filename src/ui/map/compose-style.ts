@@ -48,6 +48,7 @@ export const BACKGROUND_COLOR = '#f2f2f0';
 export function composeStyle(
   basemap: BasemapStyle | null,
   overlays: OverlayStyle,
+  quietBasemapTrails = false,
 ): StyleSpecification {
   for (const id of Object.keys(overlays.sources))
     if (id.startsWith('basemap')) throw Error(`Overlay source ID is reserved: ${id}`);
@@ -55,7 +56,23 @@ export function composeStyle(
     if (layer.id.startsWith('basemap') || layer.id === BACKGROUND_LAYER_ID)
       throw Error(`Overlay layer ID is reserved: ${layer.id}`);
 
-  const baseLayers = basemap?.layers ?? [];
+  const baseLayers = (basemap?.layers ?? []).map((layer) => {
+    if (
+      !quietBasemapTrails ||
+      layer.type !== 'line' ||
+      !layer['source-layer']?.startsWith('COTREX')
+    )
+      return layer;
+    return {
+      ...layer,
+      paint: {
+        ...layer.paint,
+        'line-color': '#81957b',
+        'line-width': 1.1,
+        'line-opacity': 0.66,
+      },
+    };
+  });
   const firstLabel = baseLayers.findIndex((layer) => layer.type === 'symbol');
   const split = firstLabel === -1 ? baseLayers.length : firstLabel;
   const style: StyleSpecification = {

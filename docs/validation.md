@@ -214,3 +214,65 @@ Task 5.7 recorded 473 Python, 16 TypeScript and eight Chromium tests passing,
 alongside schema/lint/build and package validation. The readiness review independently
 checked artifact hashes and exact GIS/allocation parity; it did not rerun all suites.
 No authoritative scores, production readiness or distribution approval follows.
+
+## Stage-one workspace checks
+
+The December 8 concept refinement adds browser regressions for invalid walking
+drafts preserving valid results/export, walking-setting rerun cancellation,
+pending initial station rows, mixed current/uncalculated rows, map notice/legend
+separation at reduced widths, offscreen row-selection panning, and temporary
+station reveal without changing layer preferences. Existing map/street/source
+checks remain applicable. Labels and the concise empty/generated workspace also
+require desktop/narrow visual inspection. These checks do not approve scoring,
+regional geometry accuracy, formal accessibility or the deferred full workflow.
+
+Decision 0022 adds pure typed-coordinate validation and browser coverage in
+`tests/browser/workspace.spec.ts` for statewide extent, separate index gating,
+keyboard panel resizing, collapse, coordinate entry, clear cancellation, draft
+map move rollback, fit-to-all despite filtering, layers and Help focus return.
+The existing location, shell and synthetic FeatureServer suites retain their
+integration assertions using the new station controls. Tests create stations
+through the UI rather than relying on automatic browser recovery. Place-label
+attribution is checked after navigating from statewide to local scale.
+
+Run `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, then
+`pnpm test:browser`. The street-server suite requires a real Python interpreter
+with SQLite R-tree support; set `PYTHON` if the system command is only a Windows
+Store shortcut. Desktop/narrow visual and keyboard review, 400% zoom-equivalent
+reflow and forced-colors inspection supplement these checks. These tests do not
+establish WCAG conformance or validate regional walkshed accuracy.
+
+## Viewport pedestrian-network display checks
+
+Decision 0023 adds `display-network.test.ts` for full-view caching, source identity,
+cancellation, invalid geometry and cache eviction, plus a display-limit case in
+`client.test.ts`. The optional paging limits do not alter existing analysis defaults.
+`tests/browser/network-layer.spec.ts` exercises the real synthetic street server:
+generation gating, clearing, keyboard toggle/cache reuse, viewport
+changes, retention of analytical geometry, display-error isolation/retry, and a
+late reply after layer disablement. Analytical fault-injection checks disable the
+separate display layer to ensure injected query failures target analysis requests.
+Desktop/narrow rendering and a real street-source build are inspected separately.
+
+Display-boundary tests in `network-scope.test.ts` cover the 1,000-foot context margin,
+exact crossing-line clipping, holes, separate station areas, view intersections
+and preservation of input geometry. This boundary has no analytical meaning.
+
+## Required concept workflows
+
+Decision 0024 adds adapter tests for mixed station records, atomic import undo,
+project round trips/version rejection, Time/Distance independence, workbook
+structure, literal CSV cells, transit missing values and real shapefile export
+reimport. `handoff-controls.spec.ts` exercises WF-01 through WF-09 using explicit
+illustrative results: required controls, keyboard upload, validation/correction,
+append/replace/cancel, real ZIP import, settings, independent stage initiation,
+processing/cancellation, comparison/detail, selected multi-format export,
+project restoration and narrow layout. `walkshed.spec.ts` checks explicit buffer
+confirmation with the real synthetic network fixture. Existing network, station,
+shell and keyboard checks remain applicable. Export assertions now use the
+specified Export Results dialog and permit eligible partial spatial exports.
+
+Run the shared commands above. Check each screen against its specification and
+wireframe before guided acceptance; passing tests do not establish visual
+conformity. Record simulated index behavior, real file operations, open method
+and PDF gates, and untested browser/accessibility/performance cases separately.

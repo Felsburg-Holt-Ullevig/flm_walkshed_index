@@ -171,6 +171,8 @@ input[type="checkbox"] {
   right: 0;
   margin: 0.25rem 0 0;
   padding: 0.25rem 0;
+  max-height: min(15rem, 40dvh);
+  overflow-y: auto;
   border: 1px solid var(--control-border);
   border-radius: 4px;
   background: var(--surface);
@@ -202,6 +204,10 @@ input[type="checkbox"] {
 .place-search [role="option"][aria-selected="true"] {
   background: var(--cdot-dark-blue);
   color: #fff;
+}
+.option-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .option-kind {
   flex: none;

@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   lazy,
   Suspense,
   useCallback,
@@ -8,7 +9,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { BasemapId } from '../../adapters/basemaps/basemap';
 import {
   basemapById,
   basemapFromAddress,
@@ -18,120 +18,269 @@ import {
   prefetchBasemap,
 } from '../../adapters/basemaps/registry';
 import { loadPlaceIndex } from '../../adapters/places-index';
-import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
+import { projectFingerprint } from '../../adapters/project-file';
+import type { WorkspaceDocument } from '../../application/workspace-document';
 import {
   initialState,
   type Location,
   locationsReducer,
-  MAX_LOCATIONS,
   redoChange,
   undoChange,
 } from '../../domain/locations';
 import { type Place, zoomFor } from '../../domain/place-search';
-import { LocationsPanel } from '../locations/LocationsPanel';
+import { DEFAULT_WORKSPACE_SETTINGS } from '../../domain/walkshed/input-mode';
 import { locationsOverlay } from '../locations/overlay';
+import { StationInputs } from '../locations/StationInputs';
 import { mergeOverlays } from '../map/compose-style';
-import type {
-  BasemapState,
-  FeatureInspection,
-  LocationInteraction,
-  MapController,
-} from '../map/MapView';
+import type { BasemapState, LocationInteraction, MapController, MapViewport } from '../map/MapView';
+import { NETWORK_COLOR, networkOverlay } from '../map/network-overlay';
+import { useNetworkLayer } from '../map/use-network-layer';
+import { ExportResults } from '../results/ExportResults';
+import { COMPARISON_SUB_INDICES } from '../results/illustrative-index';
+import { ResultsPanel } from '../results/ResultsPanel';
+import { TransitInputs } from '../results/TransitInputs';
+import { useConceptResults } from '../results/use-concept-results';
 import { PlaceSearch } from '../search/PlaceSearch';
-import { WALKSHED_INSPECT_LAYER_IDS, walkshedOverlay } from '../walkshed/overlay';
+import {
+  SCORE_COLORS,
+  scoreColor,
+  WALKSHED_INSPECT_LAYER_IDS,
+  walkshedOverlay,
+} from '../walkshed/overlay';
 import { StreetInspector } from '../walkshed/StreetInspector';
 import { useWalkshed } from '../walkshed/use-walkshed';
 import { WalkshedPanel } from '../walkshed/WalkshedPanel';
+import { Modal } from '../workspace/Modal';
+import { ProjectMenu } from '../workspace/ProjectMenu';
+import { ResizeHandle } from '../workspace/ResizeHandle';
+import './workspace.css';
 
-// The map engine is the largest dependency; loading it separately lets the page shell render first.
 const MapView = lazy(() =>
   import('../map/MapView').then((module) => ({ default: module.MapView })),
 );
-
-function statusMessage(id: BasemapId, state: BasemapState): string {
-  const basemap = basemapById(id);
-  switch (state.kind) {
-    case 'loading':
-      return id === 'oit-raster'
-        ? 'Loading basemap images. The state map server can take up to a minute in dense areas.'
-        : 'Loading basemap.';
-    case 'ready':
-      return id === 'none' ? 'No basemap selected.' : `Basemap style loaded: ${basemap.label}.`;
-    case 'partial':
-      return `${state.failedTiles} basemap ${state.failedTiles === 1 ? 'tile' : 'tiles'} did not load. Locations still display.`;
-    case 'unavailable':
-      return `Basemap unavailable (${state.reason}). Locations still display.`;
-  }
-}
-
-/** Records a choice in the address so the current view can be shared as a link. */
-function setAddressParam(name: string, value: string | null): void {
-  const url = new URL(window.location.href);
-  if (value === null) url.searchParams.delete(name);
-  else url.searchParams.set(name, value);
-  window.history.replaceState(null, '', url);
-}
-
-// Matches the stacked layout breakpoint in styles.css.
-const NARROW_QUERY = '(max-width: 48rem)';
-
-const isNarrow = () => window.matchMedia(NARROW_QUERY).matches;
-
-function isTextField(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target instanceof HTMLTextAreaElement ||
-      (target instanceof HTMLInputElement &&
-        !['checkbox', 'radio', 'button'].includes(target.type)))
-  );
-}
-
 interface Notice {
   text: string;
   action?: { label: string; run: () => void };
 }
+const DEFAULT_PROJECT_NAME = 'Test Project';
+const isNarrow = () => window.matchMedia('(max-width: 48rem)').matches;
+const analysisTabs = [
+  { id: 'stations', label: 'Add Stations' },
+  { id: 'walksheds', label: 'Create Walksheds' },
+  { id: 'index', label: 'Run Index Analysis' },
+] as const;
+type AnalysisTab = (typeof analysisTabs)[number]['id'];
 
 export function AppShell() {
   const [startOpen] = useState(() => !isNarrow());
-  // The basemap style comes from the address (e.g. ?basemap=dark) and otherwise the default. The
-  // page offers no control to change it.
   const [basemapId] = useState(() => basemapFromAddress(window.location.search));
   const [labels, setLabels] = useState(() => labelsFromAddress(window.location.search));
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const chooseLabels = useCallback((walkshed: boolean) => {
-    setLabels(walkshed ? 'walkshed' : 'original');
-    setAddressParam('labels', walkshed ? null : 'original');
-  }, []);
-  // Starts the slow style request during the first render, before the lazily loaded map engine
-  // arrives. A state initializer is used because it runs exactly once per mount, during render,
-  // which is earlier than an effect; prefetchBasemap ignores repeat calls (as in Strict Mode).
   useState(() => prefetchBasemap(basemapId));
   const [basemapState, setBasemapState] = useState<BasemapState>({ kind: 'loading' });
-  const onBasemapState = useCallback((state: BasemapState) => setBasemapState(state), []);
-
-  const [history, dispatch] = useReducer(locationsReducer, undefined, () =>
-    initialState(loadLocations() ?? undefined),
-  );
+  const [history, dispatch] = useReducer(locationsReducer, undefined, () => initialState());
   const locations = history.present.locations;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
+  const [moving, setMoving] = useState<Location | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [analysisTab, setAnalysisTab] = useState<AnalysisTab>('stations');
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(304);
+  const [resultsHeight, setResultsHeight] = useState(180);
+  const [viewport, setViewport] = useState({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
+  const [layers, setLayers] = useState({
+    stations: true,
+    walksheds: true,
+    basemap: true,
+    network: true,
+  });
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const [projectName, setProjectName] = useState(DEFAULT_PROJECT_NAME);
+  const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState<'walksheds' | 'results' | null>(null);
+  const [bufferId, setBufferId] = useState<string | null>(null);
+  const [overlapIds, setOverlapIds] = useState<string[]>([]);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const resultsContent = useRef<HTMLDivElement>(null);
+  const layersTrigger = useRef<HTMLButtonElement>(null);
+  const legendRef = useRef<HTMLDetailsElement>(null);
   const controller = useRef<MapController | null>(null);
-  const [saved, setSaved] = useState(true);
-
-  useEffect(() => setSaved(saveLocations(history.present)), [history.present]);
+  const pendingNavigation = useRef<((map: MapController) => void) | null>(null);
+  const navigate = useCallback((action: (map: MapController) => void) => {
+    if (controller.current) action(controller.current);
+    else pendingNavigation.current = action;
+  }, []);
+  const mapReady = useCallback(() => {
+    if (controller.current && pendingNavigation.current) {
+      const action = pendingNavigation.current;
+      pendingNavigation.current = null;
+      action(controller.current);
+    }
+  }, []);
+  const walkshed = useWalkshed(locations, controller);
+  const [mapViewport, setMapViewport] = useState<MapViewport | null>(null);
+  const readyIds = [
+    ...new Set(
+      walkshed.fill
+        .map((feature) => feature.properties.locationId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  const geometryKey = JSON.stringify([
+    walkshed.savedRun?.record ?? null,
+    locations.map(({ id, lng, lat }) => [id, lng, lat]),
+    walkshed.savedRun?.request ?? null,
+  ]);
+  const concept = useConceptResults(
+    locations,
+    readyIds,
+    geometryKey,
+    walkshed.panel.stale,
+    walkshed.panel.running,
+    walkshed.panel.autoUpdate,
+  );
+  const hasIndex = concept.index !== null;
+  const getProject = (): WorkspaceDocument => ({
+    format: 'flm-concept-project',
+    version: 1,
+    appVersion: __APP_COMMIT__,
+    name: projectName.trim() || DEFAULT_PROJECT_NAME,
+    locations: history.present,
+    settings: walkshed.settings,
+    run: walkshed.savedRun,
+    view: {
+      bounds: mapViewport ? [...mapViewport.bounds] : [-109.1, 36.9, -101.9, 41.1],
+      zoom: mapViewport?.zoom ?? 6,
+      layers,
+      sidebarOpen,
+      resultsOpen,
+      sidebarWidth,
+      resultsHeight: Math.min(resultsHeight, 420),
+      selectedId,
+      detailId: concept.detailId,
+      exportIds: concept.selected,
+      mappedIndex: concept.mappedIndex,
+      sortKey: concept.sortKey,
+      sortDirection: concept.sortDirection,
+      columns: COMPARISON_SUB_INDICES.map(({ key }) => key),
+    },
+    index: concept.index,
+    transit: concept.transit,
+  });
+  const fingerprint = projectFingerprint(getProject());
+  const initialFingerprint = useRef(fingerprint);
+  const dirty = fingerprint !== (savedFingerprint ?? initialFingerprint.current);
   useEffect(() => {
-    if (selectedId && !locations.some((location) => location.id === selectedId))
-      setSelectedId(null);
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  const openProject = (document: WorkspaceDocument) => {
+    dispatch({ type: 'restore', set: document.locations });
+    walkshed.restore(document.settings, document.run);
+    concept.restore(document);
+    setProjectName(document.name);
+    setLayers(document.view.layers);
+    setSidebarOpen(document.view.sidebarOpen);
+    setAnalysisTab('stations');
+    sidebarRef.current?.scrollTo({ top: 0 });
+    setResultsOpen(document.view.resultsOpen);
+    setSidebarWidth(document.view.sidebarWidth);
+    setResultsHeight(document.view.resultsHeight);
+    setSelectedId(document.view.selectedId);
+    setMoving(null);
+    setAddMode(false);
+    setNotice(null);
+    setSavedFingerprint(projectFingerprint(document));
+    requestAnimationFrame(() => {
+      navigate((map) => map.restoreView(document.view.bounds, document.view.zoom));
+      setResultsOpen(document.view.resultsOpen);
+    });
+  };
+  const newProject = () => {
+    const fresh = {
+      ...getProject(),
+      name: DEFAULT_PROJECT_NAME,
+      locations: { locations: [], nextNumber: 1 },
+      settings: { ...DEFAULT_WORKSPACE_SETTINGS },
+      run: null,
+      index: null,
+      transit: { existing: null, forecast: null },
+    };
+    dispatch({ type: 'restore', set: fresh.locations });
+    walkshed.restore(fresh.settings, null);
+    concept.reset();
+    setProjectName(fresh.name);
+    setLayers({ stations: true, walksheds: true, basemap: true, network: true });
+    setSidebarOpen(true);
+    setAnalysisTab('stations');
+    sidebarRef.current?.scrollTo({ top: 0 });
+    setResultsOpen(false);
+    setSidebarWidth(304);
+    setResultsHeight(180);
+    setSelectedId(null);
+    setMoving(null);
+    setAddMode(false);
+    setNotice(null);
+    setSavedFingerprint(projectFingerprint(fresh));
+    requestAnimationFrame(() =>
+      controller.current?.fitLocations([
+        { lng: -109.1, lat: 36.9 },
+        { lng: -101.9, lat: 41.1 },
+      ]),
+    );
+  };
+  const network = useNetworkLayer(
+    walkshed.panel.sourceUrl,
+    layers.network,
+    mapViewport,
+    walkshed.fill,
+  );
+  const showNetwork = network.collection !== null;
+  useEffect(() => {
+    const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+  useEffect(() => {
+    if (selectedId && !locations.some((station) => station.id === selectedId)) setSelectedId(null);
   }, [locations, selectedId]);
   useEffect(() => {
-    if (addMode && locations.length >= MAX_LOCATIONS) setAddMode(false);
-  }, [addMode, locations.length]);
-
-  const add = useCallback((lng: number, lat: number) => {
+    const legend = legendRef.current;
+    if (!legend) return;
+    const observer = new ResizeObserver(() => {
+      legend.parentElement?.style.setProperty(
+        '--workspace-legend-height',
+        `${legend.getBoundingClientRect().height}px`,
+      );
+    });
+    observer.observe(legend);
+    return () => observer.disconnect();
+  }, []);
+  const selectStation = useCallback(
+    (id: string | null) => {
+      setSelectedId(id);
+      concept.setDetailId(hasIndex ? id : null);
+      const station = locations.find((item) => item.id === id);
+      if (station) controller.current?.revealLocation(station.lng, station.lat);
+    },
+    [locations, concept.setDetailId, hasIndex],
+  );
+  const add = useCallback((lng: number, lat: number, name?: string) => {
     const id = crypto.randomUUID();
-    dispatch({ type: 'add', id, lng, lat });
+    dispatch({ type: 'add', id, lng, lat, ...(name ? { name } : {}) });
     setSelectedId(id);
+    setLayers((current) => ({ ...current, stations: true }));
     setNotice(null);
   }, []);
   const undo = useCallback(() => {
@@ -142,70 +291,113 @@ export function AppShell() {
     dispatch({ type: 'redo' });
     setNotice(null);
   }, []);
-  const toggleAddMode = useCallback(() => {
-    setAddMode((on) => {
-      if (!on && isNarrow())
-        document.querySelector('.map-area')?.scrollIntoView({ block: 'nearest' });
-      return !on;
-    });
-  }, []);
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && addMode) {
+      if (event.key === 'Escape') {
         setAddMode(false);
+        setMoving(null);
         return;
       }
-      if (!(event.ctrlKey || event.metaKey) || isTextField(event.target)) return;
-      const key = event.key.toLowerCase();
-      if (key === 'z' && !event.shiftKey) undo();
-      else if ((key === 'z' && event.shiftKey) || key === 'y') redo();
+      const target = event.target;
+      if (
+        moving ||
+        !(event.ctrlKey || event.metaKey) ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable || target.matches('input,textarea')))
+      )
+        return;
+      if (event.key.toLowerCase() === 'z' && !event.shiftKey) undo();
+      else if (
+        (event.key.toLowerCase() === 'z' && event.shiftKey) ||
+        event.key.toLowerCase() === 'y'
+      )
+        redo();
       else return;
       event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [addMode, undo, redo]);
-
-  const walkshed = useWalkshed(locations, controller);
-  const glyphs = useMemo(() => localGlyphsUrl(), []);
-  const walkshedLayers = useMemo(
-    () =>
-      walkshedOverlay(walkshed.fill, walkshed.streets, {
-        downloaded: walkshed.downloaded,
-        selectedFsId: walkshed.inspection?.fsId ?? null,
+  }, [moving, undo, redo]);
+  const displayedLocations = useMemo(
+    () => locations.map((station) => (station.id === moving?.id ? moving : station)),
+    [locations, moving],
+  );
+  const overlays = useMemo(() => {
+    const markers = locationsOverlay(displayedLocations, selectedId, localGlyphsUrl());
+    if (!layers.stations)
+      for (const layer of markers.onTop)
+        if ('filter' in layer || layer.type === 'circle' || layer.type === 'symbol')
+          layer.filter = ['==', ['get', 'id'], selectedId ?? ''];
+    const polygons = walkshedOverlay(walkshed.fill, walkshed.streets, {
+      downloaded: walkshed.downloaded,
+      selectedFsId: walkshed.inspection?.fsId ?? null,
+      visible: layers.walksheds || selectedId !== null,
+      selectedStationId: selectedId,
+      scoreColors: concept.index?.rows.flatMap((row) => {
+        const score =
+          concept.mappedIndex === 'overall'
+            ? row.overall
+            : row.components[Number(concept.mappedIndex.split('-')[1])];
+        const color = scoreColor(score);
+        return color ? [{ id: row.stationId, color }] : [];
       }),
-    [walkshed.fill, walkshed.streets, walkshed.downloaded, walkshed.inspection],
-  );
-  const locationLayers = useMemo(
-    () => locationsOverlay(locations, selectedId, glyphs),
-    [locations, selectedId, glyphs],
-  );
-  const overlays = useMemo(
-    () => mergeOverlays(walkshedLayers, locationLayers),
-    [walkshedLayers, locationLayers],
-  );
+    });
+    if (!layers.walksheds && selectedId)
+      for (const layer of polygons.belowLabels)
+        if (layer.type === 'fill' || layer.type === 'line')
+          layer.filter = [
+            'all',
+            layer.filter ?? true,
+            ['==', ['get', 'locationId'], selectedId],
+          ] as NonNullable<typeof layer.filter>;
+    return mergeOverlays(polygons, ...(showNetwork ? [networkOverlay()] : []), markers);
+  }, [
+    displayedLocations,
+    selectedId,
+    layers.stations,
+    layers.walksheds,
+    walkshed.fill,
+    walkshed.streets,
+    walkshed.downloaded,
+    walkshed.inspection,
+    showNetwork,
+    concept.index,
+    concept.mappedIndex,
+  ]);
   const interaction = useMemo<LocationInteraction>(
     () => ({
-      items: locations,
+      items: displayedLocations,
       selectedId,
       addMode,
+      moveId: moving?.id ?? null,
       onAdd: add,
-      onSelect: setSelectedId,
-      onMove: (id, lng, lat) => dispatch({ type: 'move', id, lng, lat }),
+      onSelect: selectStation,
+      onInspect: (ids) => {
+        if (ids.length === 1 && ids[0]) {
+          selectStation(ids[0]);
+          if (hasIndex) setResultsOpen(true);
+        } else setOverlapIds(ids);
+      },
+      onMove: (id, lng, lat) =>
+        setMoving((current) => (current?.id === id ? { ...current, lng, lat } : current)),
     }),
-    [locations, selectedId, addMode, add],
+    [displayedLocations, selectedId, addMode, moving, add, selectStation, hasIndex],
   );
-
-  const pick = walkshed.inspect;
-  const featureInspection = useMemo<FeatureInspection | undefined>(
-    () => (pick ? { layers: WALKSHED_INSPECT_LAYER_IDS, onPick: pick } : undefined),
-    [pick],
-  );
-
   const [places, setPlaces] = useState<Place[]>([]);
   const [placesError, setPlacesError] = useState<string | null>(null);
-  const loadPlaces = useCallback(() => {
+  const searchable = useMemo<Place[]>(
+    () => [
+      ...locations.map((station) => ({
+        ...station,
+        kind: 'location' as const,
+        tier: 0,
+        locationId: station.id,
+      })),
+      ...places,
+    ],
+    [locations, places],
+  );
+  const loadPlaces = () => {
     loadPlaceIndex(placeLabelsUrl()).then(
       (loaded) => {
         setPlaces(loaded);
@@ -213,157 +405,810 @@ export function AppShell() {
       },
       (error: unknown) => setPlacesError(error instanceof Error ? error.message : String(error)),
     );
-  }, []);
-  const searchable = useMemo<Place[]>(
-    () => [
-      ...locations.map((location) => ({
-        name: location.name,
-        kind: 'location' as const,
-        tier: 0,
-        lng: location.lng,
-        lat: location.lat,
-        locationId: location.id,
-      })),
-      ...places,
-    ],
-    [locations, places],
-  );
-  const choosePlace = useCallback(
-    (place: Place) => {
-      controller.current?.flyTo(place.lng, place.lat, zoomFor(place));
-      setAddMode(false);
-      if (place.locationId) {
-        setSelectedId(place.locationId);
-        setNotice(null);
-        return;
-      }
+  };
+  const choosePlace = (place: Place) => {
+    navigate((map) => map.flyTo(place.lng, place.lat, zoomFor(place)));
+    setAddMode(false);
+    if (place.locationId) {
+      setSelectedId(place.locationId);
+      setNotice(null);
+    } else
       setNotice({
         text: `Showing ${place.name}.`,
-        action: { label: 'Add location here', run: () => add(place.lng, place.lat) },
+        action: { label: 'Add Station Here', run: () => add(place.lng, place.lat) },
       });
-    },
-    [add],
-  );
-
-  const shownNotice: Notice | null = addMode
-    ? { text: 'Click the map to add a location. Press Esc to stop.' }
+  };
+  const activeBasemap = layers.basemap ? basemapId : 'none';
+  const basemapText =
+    basemapState.kind === 'ready'
+      ? activeBasemap === 'none'
+        ? 'No basemap selected.'
+        : `Basemap style loaded: ${basemapById(activeBasemap).label}.`
+      : basemapState.kind === 'partial'
+        ? `${basemapState.failedTiles} basemap tiles did not load. Stations still display.`
+        : basemapState.kind === 'unavailable'
+          ? `Basemap unavailable (${basemapState.reason}). Stations still display.`
+          : 'Loading basemap.';
+  const shownNotice = addMode
+    ? { text: 'Click the map to add a station. Press Esc to stop.' }
     : notice;
-
+  const sidebarToggleLabel = sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar';
+  const sidebarMax = Math.max(280, Math.min(540, Math.floor(viewport.width * 0.45)));
+  const resultsStatus = concept.running
+    ? 'Running Walkshed Index\u2026'
+    : walkshed.panel.running
+      ? 'Generating walksheds\u2026'
+      : walkshed.panel.stale || concept.stale
+        ? 'Out of date'
+        : '';
+  const mappedSubIndex = COMPARISON_SUB_INDICES.find(({ key }) => key === concept.mappedIndex);
+  const selectedCount = resultsOpen ? concept.selected.length : 0;
+  const narrow = isNarrow();
+  const availableResultsHeight = Math.max(150, viewport.height - 288);
+  const resultsMax = Math.min(
+    availableResultsHeight,
+    Math.max(150, Math.min(420, Math.floor(viewport.height * 0.5)), resultsHeight),
+  );
+  const panelProps = {
+    ...walkshed.panel,
+    canBuild: walkshed.panel.canBuild && !moving,
+    debug: {
+      ...walkshed.panel.debug,
+      canDownload:
+        walkshed.panel.debug.canDownload &&
+        !walkshed.panel.stale &&
+        !walkshed.panel.running &&
+        !moving,
+    },
+  };
+  const eligibleExportIds =
+    moving || panelProps.running
+      ? []
+      : readyIds.filter((id) => !panelProps.debug.locations.find((row) => row.id === id)?.outdated);
+  const bufferEligibleIds = moving ? [] : walkshed.bufferEligibleIds;
+  const style = {
+    '--workspace-sidebar': sidebarOpen ? `${Math.min(sidebarWidth, sidebarMax)}px` : '3.25rem',
+    '--workspace-results': `${narrow ? resultsHeight : Math.min(resultsHeight, resultsMax)}px`,
+    '--workspace-results-max': `${availableResultsHeight}px`,
+  } as CSSProperties;
+  const showAnalysisTab = (tab: AnalysisTab) => {
+    setSidebarOpen(true);
+    setAnalysisTab(tab);
+    if (tab !== 'stations') setAddMode(false);
+    sidebarRef.current?.scrollTo({ top: 0 });
+  };
+  const revealAnalysisTab = (tab: AnalysisTab) => {
+    showAnalysisTab(tab);
+    requestAnimationFrame(() => {
+      document.getElementById(`analysis-tab-${tab}`)?.focus();
+    });
+  };
+  const manualWalkshedUpdate = panelProps.stale &&
+    !panelProps.autoUpdate &&
+    !panelProps.running && (
+      <div className={`stale-banner${narrow ? ' stale-banner-above-map' : ''}`}>
+        <div role="status">
+          <strong>Walksheds are out of date.</strong> Click Update Walksheds to see new results.
+        </div>
+        <button
+          type="button"
+          disabled={!panelProps.canBuild}
+          onClick={() => {
+            revealAnalysisTab('walksheds');
+            panelProps.onBuild();
+          }}
+        >
+          Update Walksheds
+        </button>
+      </div>
+    );
   return (
-    <div className="app">
+    <div className="app workspace" style={style}>
       <a className="skip-link" href="#panel">
-        Skip to locations
+        Skip to analysis controls
       </a>
       <header className="app-header">
-        <h1>First/Last Mile Walkshed Index</h1>
-        <PlaceSearch
-          places={searchable}
-          error={placesError}
-          onFocus={loadPlaces}
-          onChoose={choosePlace}
-        />
+        <div className="app-brand">
+          <img
+            className="brand-mark"
+            src={`${import.meta.env.BASE_URL}cdot-logo.png`}
+            alt="Colorado Department of Transportation"
+            width={3044}
+            height={667}
+          />
+          <div>
+            <h1>First/Last Mile Walkshed Index</h1>
+            <p>Concept preview</p>
+          </div>
+        </div>
+        <div className="project-controls">
+          <div className="project-label">
+            <input
+              className="project-name"
+              aria-label="Project name"
+              value={projectName}
+              onChange={(event) => setProjectName(event.currentTarget.value)}
+            />
+            <span className="project-save-status">
+              {dirty ? 'Not saved' : savedFingerprint ? 'Saved' : 'New workspace'}
+            </span>
+          </div>
+          <ProjectMenu
+            dirty={dirty}
+            getProject={getProject}
+            onSaved={() => setSavedFingerprint(fingerprint)}
+            onNew={newProject}
+            onOpen={openProject}
+          />
+        </div>
+        <nav aria-label="Guidance">
+          <a
+            href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/methodology.md"
+            target="_blank"
+            rel="noopener"
+          >
+            Methodology<span className="visually-hidden"> (opens in a new tab)</span>
+          </a>
+          <a
+            href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/prototype-overview.md"
+            target="_blank"
+            rel="noopener"
+          >
+            User Guide<span className="visually-hidden"> (opens in a new tab)</span>
+          </a>
+          <button type="button" onClick={() => setHelpOpen(true)}>
+            Help
+          </button>
+        </nav>
       </header>
+      <div className="workflow-bar">
+        <div className="analysis-tabs" role="tablist" aria-label="Analysis steps">
+          {analysisTabs.map(({ id, label }, index) => (
+            <button
+              type="button"
+              role="tab"
+              key={id}
+              id={`analysis-tab-${id}`}
+              aria-controls={`analysis-panel-${id}`}
+              aria-selected={analysisTab === id}
+              tabIndex={analysisTab === id ? 0 : -1}
+              onClick={() => {
+                showAnalysisTab(id);
+                if (narrow) {
+                  requestAnimationFrame(() => {
+                    sidebarRef.current?.scrollIntoView({ block: 'start' });
+                  });
+                }
+              }}
+              onKeyDown={(event) => {
+                const targets: Record<string, number | undefined> = {
+                  ArrowLeft: (index + analysisTabs.length - 1) % analysisTabs.length,
+                  ArrowRight: (index + 1) % analysisTabs.length,
+                  Home: 0,
+                  End: analysisTabs.length - 1,
+                };
+                const target = targets[event.key];
+                if (target === undefined) return;
+                event.preventDefault();
+                const tab = analysisTabs[target];
+                if (tab) revealAnalysisTab(tab.id);
+              }}
+            >
+              <span className="analysis-tab-number">{index + 1}</span>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="sidebar-toggle"
+          aria-expanded={sidebarOpen}
+          aria-controls="sidebar-content"
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          aria-label={sidebarToggleLabel}
+          title={sidebarToggleLabel}
+        >
+          {sidebarOpen ? '‹' : '›'}
+        </button>
+      </div>
+      {!noticeDismissed && (
+        <div className="narrow-guidance">
+          For the full workspace, use a larger screen. Station controls remain available here.
+          <button
+            type="button"
+            aria-label="Dismiss larger-screen guidance"
+            onClick={() => setNoticeDismissed(true)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       <main className="app-body">
         <aside
           id="panel"
+          ref={sidebarRef}
           className="panel"
-          aria-label="Locations, walksheds and map options"
+          aria-label="Station and analysis controls"
           tabIndex={-1}
         >
-          <LocationsPanel
-            locations={locations}
-            selectedId={selectedId}
-            addMode={addMode}
-            undoChange={undoChange(history)}
-            redoChange={redoChange(history)}
-            onToggleAddMode={toggleAddMode}
-            onSelect={setSelectedId}
-            onZoomTo={(location: Location) => controller.current?.flyTo(location.lng, location.lat)}
-            onEdit={(id, name, lng, lat) => dispatch({ type: 'edit', id, name, lng, lat })}
-            onRemove={(id) => dispatch({ type: 'remove', id })}
-            onUndo={undo}
-            onRedo={redo}
-            onClear={() => {
-              const count = locations.length;
-              dispatch({ type: 'clear' });
-              setAddMode(false);
-              setNotice({
-                text: `Cleared ${count} ${count === 1 ? 'location' : 'locations'}.`,
-                action: { label: 'Undo', run: undo },
-              });
-            }}
-          />
-          {!saved && (
-            <p className="hint panel-content">
-              Browser storage is unavailable; locations will not be kept after reload.
-            </p>
-          )}
-          <WalkshedPanel {...walkshed.panel} defaultOpen={startOpen} />
-          {/* Narrow screens stack the panel above the map, so the options start collapsed there. */}
-          <details className="panel-options" open={startOpen}>
-            <summary>Map options</summary>
-            <div className="panel-content">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={labels === 'walkshed'}
-                  onChange={(event) => chooseLabels(event.currentTarget.checked)}
-                />
-                <span>Walkshed labels</span>
-              </label>
+          <div id="sidebar-content" hidden={!sidebarOpen}>
+            <div
+              id="analysis-panel-stations"
+              role="tabpanel"
+              aria-labelledby="analysis-tab-stations"
+              hidden={analysisTab !== 'stations'}
+              className="workflow-step"
+            >
+              <StationInputs
+                locations={locations}
+                selectedId={selectedId}
+                addMode={addMode}
+                moving={moving}
+                undoChange={undoChange(history)}
+                redoChange={redoChange(history)}
+                onToggleAddMode={() => {
+                  setLayers((current) => ({ ...current, stations: true }));
+                  setAddMode(!addMode);
+                  if (!addMode && isNarrow())
+                    document.querySelector('.map-area')?.scrollIntoView({ block: 'nearest' });
+                }}
+                onImport={(stations, mode) => {
+                  dispatch({ type: 'import', locations: stations, mode });
+                  if (mode === 'replace') {
+                    walkshed.panel.onClear();
+                    concept.reset();
+                  }
+                  setSelectedId(null);
+                  setAddMode(false);
+                  setMoving(null);
+                  setLayers((current) => ({ ...current, stations: true }));
+                  navigate((map) =>
+                    map.fitLocations(mode === 'append' ? [...locations, ...stations] : stations),
+                  );
+                }}
+                onReplaceTestStations={(stations, presetIds) => {
+                  dispatch({ type: 'replace-test-stations', locations: stations, presetIds });
+                  setSelectedId(null);
+                  setAddMode(false);
+                  setLayers((current) => ({ ...current, stations: true }));
+                  navigate((map) => map.fitLocations(stations));
+                }}
+                onAdd={(lng, lat, name) => {
+                  add(lng, lat, name);
+                  navigate((map) => map.flyTo(lng, lat));
+                }}
+                onSelect={selectStation}
+                onZoomTo={(station) => controller.current?.flyTo(station.lng, station.lat)}
+                onEdit={(id, name, lng, lat) => dispatch({ type: 'edit', id, name, lng, lat })}
+                onStartMove={(station) => {
+                  setAddMode(false);
+                  setLayers((current) => ({ ...current, stations: true }));
+                  setMoving(station);
+                }}
+                onFinishMove={(save) => {
+                  if (save && moving)
+                    dispatch({ type: 'move', id: moving.id, lng: moving.lng, lat: moving.lat });
+                  setMoving(null);
+                }}
+                onRemove={(id) => dispatch({ type: 'remove', id })}
+                onUndo={undo}
+                onRedo={redo}
+                onClear={() => {
+                  const count = locations.length;
+                  dispatch({ type: 'clear' });
+                  walkshed.panel.onClear();
+                  concept.reset();
+                  setAddMode(false);
+                  setSelectedId(null);
+                  setNotice({
+                    text: `Cleared ${count} stations.`,
+                    action: { label: 'Undo station removal', run: undo },
+                  });
+                }}
+              />
             </div>
-          </details>
-          <p className="build panel-content">Build {__APP_COMMIT__}</p>
-        </aside>
-        {/* MapLibre labels its canvas as the "Map" region, so this wrapper adds no landmark. */}
-        <div
-          className="map-area"
-          data-basemap={basemapId}
-          data-basemap-state={basemapState.kind}
-          data-walkshed-state={walkshed.state}
-          data-walkshed-count={walkshed.fillCount}
-          data-walkshed-streets={walkshed.streetCount}
-          data-walkshed-downloaded={walkshed.downloadedCount}
-        >
-          <Suspense fallback={null}>
-            <MapView
-              basemapId={basemapId}
-              labels={labels}
-              overlays={overlays}
-              onBasemapState={onBasemapState}
-              locations={interaction}
-              controller={controller}
-              inspect={featureInspection}
-            />
-          </Suspense>
-          {walkshed.inspection && walkshed.inspectionContext && (
-            <StreetInspector
-              key={walkshed.inspection.fsId}
-              inspection={walkshed.inspection}
-              context={walkshed.inspectionContext}
-              onClose={walkshed.closeInspection}
-            />
-          )}
-          <div
-            role="status"
-            className="map-status"
-            data-kind={shownNotice ? 'notice' : basemapState.kind}
-          >
-            {shownNotice ? (
-              <>
-                {shownNotice.text}
-                {shownNotice.action && (
-                  <button type="button" className="notice-action" onClick={shownNotice.action.run}>
-                    {shownNotice.action.label}
-                  </button>
+            <div
+              id="analysis-panel-walksheds"
+              role="tabpanel"
+              aria-labelledby="analysis-tab-walksheds"
+              hidden={analysisTab !== 'walksheds'}
+            >
+              <WalkshedPanel
+                {...panelProps}
+                exportAction={{
+                  enabled: eligibleExportIds.length > 0,
+                  open: () => setExportOpen('walksheds'),
+                }}
+                bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
+              />
+            </div>
+            <div
+              id="analysis-panel-index"
+              role="tabpanel"
+              aria-labelledby="analysis-tab-index"
+              hidden={analysisTab !== 'index'}
+              className="workflow-step"
+            >
+              <div className="step-content">
+                <p className="hint step-instruction">
+                  After generating walksheds, select Run Walkshed Index to compare sample scores
+                  across stations.
+                </p>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={
+                    !readyIds.length ||
+                    walkshed.panel.stale ||
+                    walkshed.panel.running ||
+                    concept.running ||
+                    !!moving
+                  }
+                  onClick={() => {
+                    if (!hasIndex) setResultsOpen(true);
+                    void concept.run();
+                  }}
+                >
+                  {concept.index ? 'Update Walkshed Index' : 'Run Walkshed Index'}
+                </button>
+                {concept.running && (
+                  <p role="status">
+                    Running Walkshed Index…{' '}
+                    <button type="button" onClick={concept.cancel}>
+                      Cancel index
+                    </button>
+                  </p>
                 )}
-              </>
-            ) : (
-              statusMessage(basemapId, basemapState)
-            )}
+                <TransitInputs state={concept} locations={locations} />
+              </div>
+            </div>
           </div>
+        </aside>
+        {sidebarOpen && (
+          <ResizeHandle
+            axis="sidebar"
+            controls="panel"
+            min={280}
+            max={sidebarMax}
+            value={Math.min(sidebarWidth, sidebarMax)}
+            onChange={setSidebarWidth}
+          />
+        )}
+        <div className="map-and-results">
+          {narrow && manualWalkshedUpdate}
+          <div
+            className="map-area"
+            data-basemap={activeBasemap}
+            data-basemap-state={basemapState.kind}
+            data-stations-visible={layers.stations}
+            data-walksheds-visible={layers.walksheds}
+            data-walkshed-state={walkshed.state}
+            data-walkshed-count={walkshed.fillCount}
+            data-walkshed-streets={walkshed.streetCount}
+            data-walkshed-downloaded={walkshed.downloadedCount}
+            data-network-state={network.kind}
+            data-network-count={network.collection?.features.length ?? 0}
+          >
+            <Suspense fallback={<p className="map-loading">Loading map…</p>}>
+              <MapView
+                basemapId={activeBasemap}
+                labels={labels}
+                overlays={overlays}
+                networkCollection={network.collection}
+                onControllerReady={mapReady}
+                onBasemapState={setBasemapState}
+                onViewport={setMapViewport}
+                locations={interaction}
+                controller={controller}
+                inspect={
+                  walkshed.inspect
+                    ? { layers: WALKSHED_INSPECT_LAYER_IDS, onPick: walkshed.inspect }
+                    : undefined
+                }
+              />
+            </Suspense>
+            <div className="map-search">
+              <PlaceSearch
+                places={searchable}
+                error={placesError}
+                onFocus={loadPlaces}
+                onChoose={choosePlace}
+              />
+            </div>
+            <fieldset className="workspace-map-controls" aria-label="Map navigation">
+              <div className="zoom-controls">
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  onClick={() => controller.current?.zoomIn()}
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={() => controller.current?.zoomOut()}
+                >
+                  −
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={!locations.length}
+                onClick={() => controller.current?.fitLocations(locations)}
+              >
+                Fit map to stations
+              </button>
+              <button
+                ref={layersTrigger}
+                type="button"
+                aria-expanded={layersOpen}
+                aria-controls="workspace-layers"
+                onClick={() => setLayersOpen(!layersOpen)}
+              >
+                Layers
+              </button>
+              {layersOpen && (
+                <fieldset
+                  className="workspace-layers"
+                  aria-label="Map layers"
+                  id="workspace-layers"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.stopPropagation();
+                      setLayersOpen(false);
+                      layersTrigger.current?.focus();
+                    }
+                  }}
+                >
+                  <h2>Map layers</h2>
+                  {(['basemap', 'stations', 'walksheds'] as const).map((layer) => (
+                    <label className="check" key={layer}>
+                      <input
+                        type="checkbox"
+                        checked={layers[layer]}
+                        onChange={(event) =>
+                          setLayers({ ...layers, [layer]: event.currentTarget.checked })
+                        }
+                      />
+                      {layer === 'basemap'
+                        ? 'Colorado basemap'
+                        : layer === 'stations'
+                          ? 'Stations'
+                          : 'Walksheds'}
+                    </label>
+                  ))}
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={layers.network}
+                      disabled={!walkshed.panel.sourceUrl}
+                      onChange={(event) =>
+                        setLayers({ ...layers, network: event.currentTarget.checked })
+                      }
+                    />
+                    Pedestrian network
+                  </label>
+                  {!walkshed.panel.sourceUrl && (
+                    <p className="hint">
+                      Open Help and expand Developer Settings to connect a street source.
+                    </p>
+                  )}
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={labels === 'walkshed'}
+                      onChange={(event) => {
+                        const next = event.currentTarget.checked;
+                        setLabels(next ? 'walkshed' : 'original');
+                        const url = new URL(window.location.href);
+                        if (next) url.searchParams.delete('labels');
+                        else url.searchParams.set('labels', 'original');
+                        window.history.replaceState(null, '', url);
+                      }}
+                    />
+                    Walkshed labels
+                  </label>
+                </fieldset>
+              )}
+            </fieldset>
+            <div className="map-feedback">
+              {
+                <div
+                  className={`map-status${!shownNotice && basemapState.kind === 'ready' ? ' visually-hidden' : ''}`}
+                  role="status"
+                >
+                  {shownNotice ? (
+                    <>
+                      {shownNotice.text}
+                      {shownNotice.action && (
+                        <button
+                          type="button"
+                          className="notice-action"
+                          onClick={shownNotice.action.run}
+                        >
+                          {shownNotice.action.label}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    basemapText
+                  )}
+                </div>
+              }
+              {layers.network &&
+                walkshed.panel.hasResults &&
+                walkshed.panel.sourceUrl &&
+                network.message && (
+                  <p className="network-display-status" role="status">
+                    {network.message}
+                    {network.kind === 'error' && (
+                      <button type="button" onClick={network.retry}>
+                        Retry network layer
+                      </button>
+                    )}
+                  </p>
+                )}
+              {!narrow && manualWalkshedUpdate}
+              {!panelProps.stale && concept.stale && (
+                <div className="stale-banner">
+                  <strong>Index results are out of date.</strong>
+                  <button type="button" onClick={() => revealAnalysisTab('index')}>
+                    Review update controls
+                  </button>
+                </div>
+              )}
+              {moving && (
+                <div className="move-map-banner">
+                  Moving {moving.name} · Save or Cancel in Station Inputs.
+                </div>
+              )}
+              {walkshed.inspection && walkshed.inspectionContext && (
+                <StreetInspector
+                  key={walkshed.inspection.fsId}
+                  inspection={walkshed.inspection}
+                  context={walkshed.inspectionContext}
+                  onClose={walkshed.closeInspection}
+                />
+              )}
+            </div>
+            <details
+              ref={legendRef}
+              className="workspace-legend"
+              open={startOpen && walkshed.panel.hasResults}
+            >
+              <summary>Legend</summary>
+              <div>
+                {concept.index && (
+                  <>
+                    <p className="results-kind">
+                      Walkshed Index Score
+                      {mappedSubIndex && ` \u00b7 ${mappedSubIndex.label}`}
+                      {concept.stale ? ' \u00b7 Out of date' : ''}
+                    </p>
+                    <div className="score-ramp">
+                      {SCORE_COLORS.map((color, index) => (
+                        <div key={color}>
+                          <span className="score-swatch" style={{ background: color }} />
+                          <small>
+                            {`${index * 20}\u2013${index === SCORE_COLORS.length - 1 ? 100 : index * 20 + 19}`}
+                          </small>
+                        </div>
+                      ))}
+                    </div>
+                    {concept.mappedIndex !== 'overall' && (
+                      <button type="button" onClick={() => concept.setMappedIndex('overall')}>
+                        Return to Overall Index
+                      </button>
+                    )}
+                  </>
+                )}
+                {walkshed.fill.some((f) => f.properties.geometryType === 'illustrative-buffer') && (
+                  <p>Dashed: illustrative circular buffer</p>
+                )}
+                <p>
+                  <span className="legend-station" />
+                  Station
+                </p>
+                <p>
+                  <span className="legend-selected" />
+                  Selected station
+                </p>
+                {layers.network && walkshed.panel.sourceUrl && (
+                  <p>
+                    <span className="legend-network" style={{ background: NETWORK_COLOR }} />
+                    Pedestrian network
+                  </p>
+                )}
+              </div>
+            </details>
+          </div>
+          {hasIndex && (
+            <section className="workspace-results" aria-labelledby="results-heading">
+              {resultsOpen && (
+                <ResizeHandle
+                  axis="results"
+                  controls="geometry-results"
+                  min={150}
+                  max={resultsMax}
+                  value={Math.min(resultsHeight, resultsMax)}
+                  onChange={setResultsHeight}
+                />
+              )}
+              <header>
+                <h2 id="results-heading">
+                  <button
+                    type="button"
+                    aria-expanded={resultsOpen}
+                    aria-controls="geometry-results"
+                    onClick={() => setResultsOpen(!resultsOpen)}
+                  >
+                    <span aria-hidden="true">{resultsOpen ? '\u25be' : '\u25b8'}</span> Walkshed
+                    Index Results Table
+                  </button>
+                </h2>
+                <div className="results-meta" hidden={!selectedCount && !resultsStatus}>
+                  {selectedCount > 0 && (
+                    <span className="results-selection-count" role="status">
+                      {selectedCount} selected
+                    </span>
+                  )}
+                  {resultsStatus && <span role="status">{resultsStatus}</span>}
+                </div>
+                {resultsOpen && (
+                  <div className="results-actions">
+                    <label className="score-selector">
+                      Color Walksheds By
+                      <select
+                        value={concept.mappedIndex}
+                        onChange={(event) => concept.setMappedIndex(event.currentTarget.value)}
+                      >
+                        <option value="overall">Overall Walkshed Index</option>
+                        {COMPARISON_SUB_INDICES.map(({ key, label }) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setExportOpen('results')}
+                      disabled={!walkshed.savedRun || walkshed.panel.running}
+                    >
+                      Export Results
+                    </button>
+                  </div>
+                )}
+              </header>
+              <div ref={resultsContent} id="geometry-results" hidden={!resultsOpen}>
+                {walkshed.panel.hasResults || walkshed.panel.running ? (
+                  <ResultsPanel
+                    locations={locations}
+                    state={concept}
+                    selectedId={selectedId}
+                    onBuffer={setBufferId}
+                    bufferEligibleIds={bufferEligibleIds}
+                    run={walkshed.savedRun}
+                    running={walkshed.panel.running}
+                    statuses={walkshed.panel.debug.locations}
+                    onInspect={selectStation}
+                    onBackToComparison={() => {
+                      const height = resultsContent.current?.offsetHeight;
+                      if (height) setResultsHeight(Math.max(150, height));
+                      concept.setDetailId(null);
+                    }}
+                  />
+                ) : (
+                  <p className="empty-state">No walksheds yet.</p>
+                )}
+              </div>
+            </section>
+          )}
         </div>
       </main>
+      {helpOpen && (
+        <Modal title="Help" onClose={() => setHelpOpen(false)}>
+          <h3>Get started</h3>
+          <ol>
+            <li>Add stations using coordinates, the map or a place-search result.</li>
+            <li>
+              For network-based geometry, connect a street layer in Developer Settings below.
+              Without a configured layer, the concept uses explicitly illustrative shapes.
+            </li>
+            <li>Choose a walking time and select Generate Walksheds.</li>
+            <li>
+              Review geometry on the map and use Export Walksheds to download it. Run the index to
+              open the results panel.
+            </li>
+          </ol>
+          <h3>Keyboard access</h3>
+          <p>
+            Use Add by Coordinates and Edit without interacting with the map. Resize panel
+            separators with arrow keys; Home and End choose the limits. Escape cancels map placement
+            or a draft move. Ctrl+Z undoes station edits.
+          </p>
+          <h3>Concept data</h3>
+          <p>
+            Uploads and local project files work in this concept. With a configured street source,
+            generation uses the experimental network engine; otherwise shapes are illustrative.
+            Index values are generated samples for interface review. Time/distance and crossing
+            controls use provisional prototype ranges. Save Project downloads a JSON file; no
+            account or server-side project storage is used. Street requests send analysis-area
+            rectangles to the configured server.
+          </p>
+          <WalkshedPanel
+            {...panelProps}
+            developer
+            debug={{
+              ...panelProps.debug,
+              onInspect: (id) => {
+                setHelpOpen(false);
+                panelProps.debug.onInspect(id);
+              },
+            }}
+          />
+          <p>Build {__APP_COMMIT__}</p>
+        </Modal>
+      )}
+      {exportOpen && (
+        <ExportResults
+          getProject={getProject}
+          selected={concept.selected}
+          eligibleIds={eligibleExportIds}
+          geometryOnly={exportOpen === 'walksheds'}
+          indexEligible={
+            exportOpen === 'results' &&
+            hasIndex &&
+            !concept.stale &&
+            !concept.running &&
+            !walkshed.panel.running &&
+            !moving
+          }
+          onClose={() => setExportOpen(null)}
+        />
+      )}
+      {bufferId && (
+        <Modal title="Generate Circular Buffer" onClose={() => setBufferId(null)}>
+          <p>
+            This illustrative straight-line buffer does not account for network connectivity or
+            barriers. The concept uses distance, or time × walking speed, without crossing delay.
+            Final radius and scoring eligibility require methodology approval.
+          </p>
+          <div className="button-row">
+            <button
+              type="button"
+              disabled={!bufferEligibleIds.includes(bufferId)}
+              onClick={() => {
+                walkshed.buffer(bufferId);
+                setBufferId(null);
+              }}
+            >
+              Generate illustrative buffer
+            </button>
+            <button type="button" onClick={() => setBufferId(null)}>
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      )}
+      {overlapIds.length > 0 && (
+        <Modal title="Choose a walkshed" onClose={() => setOverlapIds([])}>
+          {overlapIds.map((id) => (
+            <button
+              type="button"
+              key={id}
+              onClick={() => {
+                selectStation(id);
+                if (hasIndex) setResultsOpen(true);
+                setOverlapIds([]);
+              }}
+            >
+              {locations.find((station) => station.id === id)?.name ?? 'Station'}
+            </button>
+          ))}
+        </Modal>
+      )}
     </div>
   );
 }

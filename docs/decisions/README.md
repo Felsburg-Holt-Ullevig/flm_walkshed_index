@@ -49,3 +49,6 @@ The concrete condition that would reopen the decision.
 | 0015 | [Basemap styles, labels and caching](0015-basemap-styles-labels-and-caching.md) | Proposed for the prototype; data and typography approval pending | 2026-11-25 |
 | 0016 | [Remove the "Add at center" button](0016-remove-add-at-center-button.md) | Accepted for the prototype; keyboard alternative pending | 2026-11-30 |
 | 0017 | [Experimental browser walkshed polygons from a FeatureServer street layer](0017-experimental-browser-walkshed-polygons.md) | Accepted for experimental development | 2026-12-04 |
+| 0022 | [Stage-one analysis workspace](0022-stage-one-analysis-workspace.md) | Accepted for the stage-one prototype | 2026-12-07 |
+| 0023 | [Viewport pedestrian-network display](0023-viewport-pedestrian-network-layer.md) | Accepted for the local prototype | 2026-12-07 |
+| 0024 | [Required concept workflows](0024-required-concept-workflows.md) | Implemented for local interface review; analytical promotion pending | 2026-12-08 |

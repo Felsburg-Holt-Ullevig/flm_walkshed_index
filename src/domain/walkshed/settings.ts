@@ -4,6 +4,9 @@ export const KM_PER_MILE = 1.609344; // international mile
 export const FT_TO_KM = 0.0003048; // international foot
 export const M2_PER_ACRE = 4046.86;
 export const MAX_MINUTES = 60;
+export const MIN_DISTANCE_MILES = 0.25;
+export const MAX_DISTANCE_MILES = 5;
+export type BudgetMode = 'time' | 'distance';
 export const SNAP_MAX_FT = 500;
 // Written as a literal rather than SNAP_MAX_FT * FT_TO_KM so the snap limit is the
 // documented constant itself, not a product of two floating-point factors.
@@ -34,14 +37,14 @@ export interface CrossingSettings {
 }
 
 export const WALKSHED_DEFAULTS: {
-  readonly visibleMinutes: 15;
+  readonly visibleMinutes: 10;
   readonly hiddenMinutes: readonly (number | null)[];
   readonly walkSpeedMph: 2.8;
   readonly shape: Readonly<ShapeSettingsFt>;
   readonly crossing: Readonly<CrossingSettings>;
   readonly flattenOverlaps: false;
 } = {
-  visibleMinutes: 15,
+  visibleMinutes: 10,
   hiddenMinutes: [null, null],
   walkSpeedMph: 2.8,
   shape: { holeAcres: 10, gridFt: 80, offStreetFt: 330 },
@@ -53,19 +56,31 @@ export const BAND_COLORS: readonly string[] = ['#1e40af', '#3b82f6', '#93c5fd'];
 export const FILL_OPACITY = 0.3;
 export const STREETS_COLOR = '#16a34a';
 
+/** The worker represents distance budgets as equivalent minutes at the default speed. */
+export function maxBudgetMinutes(mode: BudgetMode = 'time'): number {
+  return mode === 'distance'
+    ? (MAX_DISTANCE_MILES / WALKSHED_DEFAULTS.walkSpeedMph) * 60
+    : MAX_MINUTES;
+}
+
 /**
  * Budgets in use for a build: the visible one plus any hidden ones, valid values only,
  * ascending and without duplicates. A missing or zero value in the list is ignored so an
  * empty hidden slot never adds a budget. If nothing valid remains, the visible budget is
  * used, capped at the maximum, so a build always has at least one budget.
  */
-export function activeBudgets(visible: number, hidden: readonly (number | null)[]): number[] {
+export function activeBudgets(
+  visible: number,
+  hidden: readonly (number | null)[],
+  mode?: BudgetMode,
+): number[] {
+  const max = maxBudgetMinutes(mode);
   const values: number[] = [];
   for (const minutes of [visible, ...hidden]) {
-    if (minutes !== null && minutes > 0) values.push(Math.min(minutes, MAX_MINUTES));
+    if (minutes !== null && minutes > 0) values.push(Math.min(minutes, max));
   }
   const unique = [...new Set(values)].sort((a, b) => a - b);
-  if (unique.length === 0) return [Math.min(visible, MAX_MINUTES)];
+  if (unique.length === 0) return [Math.min(visible, max)];
   return unique;
 }
 
@@ -105,6 +120,11 @@ export function parseMinutes(
   return { ok: true, value };
 }
 
+export function parseDistance(text: string): number | null {
+  const value = Number(text);
+  return value >= MIN_DISTANCE_MILES && value <= MAX_DISTANCE_MILES ? value : null;
+}
+
 /**
  * Accepts a finite walking speed in the allowed range. The empty string is rejected
  * explicitly because Number('') is 0 and would otherwise rely on the range check alone.
@@ -121,6 +141,7 @@ export function parseSpeed(
 }
 
 export interface SignatureInput {
+  mode?: BudgetMode;
   visibleMinutes: number;
   hiddenMinutes: readonly (number | null)[];
   walkSpeedMph: number;
@@ -141,7 +162,7 @@ export function locationSignature(
   return [
     location.lng.toFixed(6),
     location.lat.toFixed(6),
-    activeBudgets(s.visibleMinutes, s.hiddenMinutes).join(','),
+    activeBudgets(s.visibleMinutes, s.hiddenMinutes, s.mode).join(','),
     String(s.walkSpeedMph),
     s.sourceUrl,
     `${s.shape.holeAcres}:${s.shape.gridFt}:${s.shape.offStreetFt}`,

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
 import { kindLabel, MIN_QUERY_LENGTH, type Place, searchPlaces } from '../../domain/place-search';
 
 interface PlaceSearchProps {
@@ -19,6 +19,11 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
   const results = useMemo(() => searchPlaces(places, query), [places, query]);
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
   const expanded = open && searching;
+  useEffect(() => {
+    if (expanded && active >= 0) {
+      document.getElementById(`${id}-option-${active}`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [active, expanded, id]);
 
   const choose = (place: Place) => {
     setQuery(place.name);
@@ -112,10 +117,12 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
           </div>
         ))}
       </div>
-      <p className="visually-hidden" aria-live="polite">
+      <p
+        className={error || (expanded && !results.length) ? 'search-error' : 'visually-hidden'}
+        aria-live="polite"
+      >
         {summary}
       </p>
-      {error && <p className="search-error">{summary}</p>}
     </div>
   );
 }

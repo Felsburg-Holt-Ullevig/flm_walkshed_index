@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SquareResult } from '../../adapters/featureserver/client';
 import type { MetadataCheck } from '../../adapters/featureserver/layer';
+import { DEFAULT_WORKSPACE_SETTINGS, geometryInputs } from '../../domain/walkshed/input-mode';
+import { budgetKm, KM_PER_MILE } from '../../domain/walkshed/settings';
 import { SYNTHETIC_ORIGIN, syntheticNetwork } from '../../domain/walkshed/synthetic-network';
 import { type StreetClient, WalkshedEngine } from './engine';
 import type { BuildReply, BuildRequest, FromWorker } from './protocol';
@@ -139,6 +141,28 @@ describe('WalkshedEngine', () => {
     expect(reply.entries.map((e) => e.status)).toEqual(['ok', 'rejected']);
     expect(reply.entries[1]?.reason).toBe('No walkable street within 500 ft');
     expect(reply.fill.map((f) => f.properties.locationId)).toEqual(['A']);
+    engine.dispose();
+  });
+
+  it('uses the full five-mile distance budget for the displayed network walkshed', async () => {
+    const { engine, built } = setup(fakeClient());
+    const geometry = geometryInputs({
+      ...DEFAULT_WORKSPACE_SETTINGS,
+      mode: 'distance',
+      distanceMiles: 5,
+    });
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({
+      type: 'build',
+      runId: 1,
+      request: { ...request([A]), mode: 'distance', visibleMinutes: geometry.visibleMinutes },
+    });
+    const result = built(1);
+    if (!result?.ok) throw new Error('build failed');
+    expect(result.entries[0]?.status).toBe('ok');
+    const displayedMinutes = result.fill[0]?.properties.minutes;
+    expect(displayedMinutes).toBe(geometry.visibleMinutes);
+    expect(budgetKm(displayedMinutes ?? 0, geometry.speedMph)).toBeCloseTo(5 * KM_PER_MILE);
     engine.dispose();
   });
 

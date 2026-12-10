@@ -1,0 +1,247 @@
+import { expect, type Page, test } from '@playwright/test';
+import { stubServices } from './stubs';
+
+async function addStation(page: Page, lat = '39.753', lng = '-105', name = 'Union') {
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByLabel('Name (optional)').fill(name);
+  await page.getByLabel('Latitude', { exact: true }).fill(lat);
+  await page.getByLabel('Longitude', { exact: true }).fill(lng);
+  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+}
+test.beforeEach(async ({ page }) => {
+  await stubServices(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.map-area')).toHaveAttribute('data-basemap-state', 'ready');
+});
+
+test('opens statewide with separate unavailable index and keyboard-resizable panels', async ({
+  page,
+}) => {
+  const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
+    ?.split(',')
+    .map(Number);
+  expect(bounds?.[0]).toBeLessThan(-109);
+  expect(bounds?.[2]).toBeGreaterThan(-102);
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await expect(page.getByRole('button', { name: 'Generate Walksheds' })).toBeDisabled();
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await expect(page.getByRole('button', { name: 'Run Walkshed Index' })).toBeDisabled();
+  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  const sidebar = page.getByRole('separator', { name: 'Resize station controls' });
+  await sidebar.focus();
+  const before = Number(await sidebar.getAttribute('aria-valuenow'));
+  await page.keyboard.press('ArrowRight');
+  await expect(sidebar).toHaveAttribute('aria-valuenow', String(before + 10));
+  await expect(page.getByRole('button', { name: 'Walkshed Index Results Table' })).toHaveCount(0);
+  await expect(page.getByRole('separator', { name: 'Resize results panel' })).toHaveCount(0);
+  await expect(page.getByText('Analysis workspace', { exact: true })).toHaveCount(0);
+  const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
+  await expect(collapse).toHaveAttribute('title', 'Collapse sidebar');
+  await collapse.press('Enter');
+  await expect(page.getByRole('button', { name: 'Add by Coordinates' })).toBeHidden();
+  const expand = page.getByRole('button', { name: 'Expand sidebar' });
+  await expect(expand).toHaveAttribute('title', 'Expand sidebar');
+  const walksheds = page.getByRole('tab', { name: '2 Create Walksheds' });
+  await expect(walksheds).toBeInViewport();
+  await walksheds.click();
+  await expect(page.getByRole('tabpanel', { name: '2 Create Walksheds' })).toBeVisible();
+  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await expect(page.getByRole('button', { name: 'Add by Coordinates' })).toBeVisible();
+});
+
+test('adds with keyboard, rejects invalid coordinates and preserves stations on cancelled clearing', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Add by Coordinates' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Name (optional)')).toBeFocused();
+  await page.getByLabel('Latitude', { exact: true }).fill('39.7');
+  await page.getByLabel('Longitude', { exact: true }).fill('105');
+  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Longitude must be negative');
+  await page.getByLabel('Longitude', { exact: true }).fill('-105');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.location-name')).toHaveText('Station 1');
+  await page.getByRole('button', { name: 'Clear All', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('.location-list li')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Clear All', exact: true })).toBeFocused();
+});
+
+test('a map move is a draft until saved and Escape restores the original position', async ({
+  page,
+}) => {
+  await addStation(page);
+  const coords = page.locator('.location-coords');
+  const original = await coords.textContent();
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await page.locator('.maplibregl-canvas').click({ position: { x: 400, y: 250 } });
+  await expect(coords).not.toHaveText(original ?? '');
+  await page.keyboard.press('Escape');
+  await expect(coords).toHaveText(original ?? '');
+  await expect(page.getByRole('button', { name: 'Save move' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Undo:/ })).toHaveAttribute(
+    'aria-label',
+    'Undo: add Union',
+  );
+});
+
+test('layer controls and fit-to-all do not change analysis inputs or filter scope', async ({
+  page,
+}) => {
+  await addStation(page);
+  await addStation(page, '40.1', '-105.2', 'North');
+  const filter = page.getByLabel('Filter stations');
+  await expect(filter).toHaveAttribute('placeholder', 'Station name');
+  await filter.fill('No matching station');
+  await expect(page.getByText('No station names match.')).toBeVisible();
+  await filter.fill('Union');
+  await expect(page.locator('.location-list li')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Fit map to stations' }).click();
+  await expect
+    .poll(async () => {
+      const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
+        ?.split(',')
+        .map(Number);
+      return (
+        !!bounds &&
+        (bounds[0] ?? 0) <= -105.2 &&
+        (bounds[2] ?? -180) >= -105 &&
+        (bounds[1] ?? 90) <= 39.753 &&
+        (bounds[3] ?? 0) >= 40.1
+      );
+    })
+    .toBe(true);
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Stations', exact: true }).uncheck();
+  await expect(page.locator('.map-area')).toHaveAttribute('data-stations-visible', 'false');
+  await expect(page.locator('.station-count')).toContainText('2 stations');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Layers', exact: true })).toBeFocused();
+});
+
+test('the Project menu fits on a phone and closes with Escape or Tab', async ({ page }) => {
+  const trigger = page.getByRole('button', { name: 'Save / Open Project', exact: true });
+  const projectName = page.getByRole('textbox', { name: 'Project name' });
+  const brandBox = await page.locator('.app-brand').boundingBox();
+  const controlsBox = await page.locator('.project-controls').boundingBox();
+  const guidanceBox = await page.getByRole('navigation', { name: 'Guidance' }).boundingBox();
+  if (!brandBox || !controlsBox || !guidanceBox) throw Error('Header controls are missing');
+  expect(controlsBox.x - (brandBox.x + brandBox.width)).toBeLessThan(30);
+  expect(guidanceBox.x + guidanceBox.width).toBeGreaterThan(1400);
+  await page.screenshot({ path: 'test-results/project-header-desktop.png' });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(projectName).toHaveValue('Test Project');
+  await projectName.fill('Downtown station comparison');
+  const projectStatus = page.locator('.project-save-status');
+  await expect(projectStatus).toHaveText('Not saved');
+  const nameBox = await projectName.boundingBox();
+  const statusBox = await projectStatus.boundingBox();
+  const projectBox = await trigger.boundingBox();
+  if (!nameBox || !statusBox || !projectBox) throw Error('Project controls have no visible bounds');
+  expect(nameBox.x + nameBox.width).toBeLessThan(projectBox.x);
+  expect(statusBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
+  await page.screenshot({ path: 'test-results/project-header-narrow.png' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const actions = page.getByRole('group', { name: 'Project actions' });
+  await expect(actions).toBeVisible();
+  const bounds = await actions.boundingBox();
+  if (!bounds) throw Error('Project menu has no visible bounds');
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(actions).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'New Project', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(actions).toHaveCount(0);
+});
+
+test('Help returns focus and the workspace reflows at zoom-equivalent widths', async ({ page }) => {
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Help' })).toContainText(
+    'Street requests send analysis-area rectangles',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused();
+  for (const width of [1280, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+    const tabs = page.getByRole('tablist', { name: 'Analysis steps' }).getByRole('tab');
+    for (const tab of await tabs.all()) {
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(tab).toBeInViewport();
+      const labelFits = await tab.evaluate((button) => {
+        const label = button.lastElementChild;
+        return (
+          !!label && label.getBoundingClientRect().right <= button.getBoundingClientRect().right
+        );
+      });
+      expect(labelFits).toBe(true);
+      await expect(page.getByRole('tabpanel')).toBeInViewport();
+    }
+  }
+});
+
+test('selecting an offscreen station pans to it without changing the zoom', async ({ page }) => {
+  await addStation(page);
+  await addStation(page, '40.1', '-105.2', 'North');
+  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
+        ?.split(',')
+        .map(Number);
+      return !!bounds && (bounds[1] ?? 90) <= 40.1 && (bounds[3] ?? 0) >= 40.1;
+    })
+    .toBe(true);
+  const zoom = Number(await page.getByTestId('map').getAttribute('data-zoom'));
+  await page.locator('.location-row').filter({ hasText: 'Union' }).click();
+  await expect
+    .poll(async () => {
+      const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
+        ?.split(',')
+        .map(Number);
+      return (
+        !!bounds &&
+        (bounds[0] ?? 0) <= -105 &&
+        (bounds[2] ?? -180) >= -105 &&
+        (bounds[1] ?? 90) <= 39.753 &&
+        (bounds[3] ?? 0) >= 39.753
+      );
+    })
+    .toBe(true);
+  expect(Number(await page.getByTestId('map').getAttribute('data-zoom'))).toBe(zoom);
+});
+
+test('hidden stations are temporarily revealed for inspection without changing layer preferences', async ({
+  page,
+}) => {
+  await addStation(page);
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Stations', exact: true }).uncheck();
+  await page.keyboard.press('Escape');
+  await page.locator('.location-row').click();
+  await expect(page.locator('.location-row')).toHaveAttribute('aria-pressed', 'false');
+  const hidden = await page.locator('.maplibregl-canvas').screenshot();
+  await page.locator('.location-row').click();
+  await expect(page.locator('.location-row')).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(async () => (await page.locator('.maplibregl-canvas').screenshot()).equals(hidden))
+    .toBe(false);
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Stations', exact: true })).not.toBeChecked();
+  await page.screenshot({
+    path: 'docs/planning/handoff-uiux-evidence/concept-pass/04-hidden-station-inspection.png',
+  });
+});

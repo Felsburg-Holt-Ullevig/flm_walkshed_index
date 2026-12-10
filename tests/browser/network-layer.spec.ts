@@ -1,0 +1,234 @@
+import { expect, type Page, type Request, test } from '@playwright/test';
+import { type FeatureServer, startFeatureServer } from './featureserver-server';
+import { stubServices } from './stubs';
+
+let server: FeatureServer | null = null;
+const area = (page: Page) => page.locator('.map-area');
+async function generate(page: Page) {
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
+}
+function isDisplayQuery(request: Request): boolean {
+  const url = new URL(request.url());
+  if (!url.pathname.endsWith('/FeatureServer/0/query')) return false;
+  const bounds = url.searchParams.get('geometry')?.split(',').map(Number);
+  // Analysis downloads fixed 0.01-degree squares. Display requests the padded viewport.
+  return !!bounds && Math.abs((bounds[2] ?? 0) - (bounds[0] ?? 0) - 0.01) > 0.000005;
+}
+async function addAtFixture(page: Page) {
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByLabel('Latitude', { exact: true }).fill('40.0007');
+  await page.getByLabel('Longitude', { exact: true }).fill('-104.9993');
+  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+}
+test.beforeEach(async ({ page }) => {
+  server = await startFeatureServer();
+  await stubServices(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(
+    (source) =>
+      localStorage.setItem(
+        'flm-walkshed-index:walkshed-source',
+        JSON.stringify({ version: 1, url: source }),
+      ),
+    server.layerUrl,
+  );
+});
+test.afterEach(async () => {
+  await server?.stop();
+  server = null;
+});
+
+test('shows network only after generation with an independent keyboard layer toggle', async ({
+  page,
+}) => {
+  let queries = 0;
+  page.on('request', (request) => {
+    if (isDisplayQuery(request)) queries++;
+  });
+  await page.goto('/');
+  await expect(area(page)).toHaveAttribute('data-network-state', 'walkshed');
+  // Keep the empty concept workspace quiet; layer state still records the prerequisite.
+  await expect(page.locator('.network-display-status')).toHaveCount(0);
+  expect(queries).toBe(0);
+  await addAtFixture(page);
+  await expect(area(page)).toHaveAttribute('data-network-state', 'walkshed');
+  expect(queries).toBe(0);
+  await generate(page);
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  await expect
+    .poll(async () => Number(await area(page).getAttribute('data-network-count')))
+    .toBeGreaterThan(0);
+  await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  const toggle = page.getByRole('checkbox', { name: 'Pedestrian network', exact: true });
+  await expect(toggle).toBeChecked();
+  const before = await page.locator('.maplibregl-canvas').screenshot();
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(area(page)).toHaveAttribute('data-network-state', 'off');
+  await expect(area(page)).toHaveAttribute('data-network-count', '0');
+  await expect
+    .poll(async () => (await page.locator('.maplibregl-canvas').screenshot()).equals(before))
+    .toBe(false);
+  const count = queries;
+  await page.keyboard.press('Space');
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  expect(queries).toBe(count);
+  await expect(page.locator('.station-count')).toContainText('1 station');
+  await page.screenshot({ path: 'data/staging/prototype/network-layer-desktop.png' });
+  await page.getByRole('button', { name: 'Clear walksheds', exact: true }).click();
+  await expect(area(page)).toHaveAttribute('data-network-state', 'walkshed');
+  await expect(area(page)).toHaveAttribute('data-network-count', '0');
+});
+
+test('retains analytical geometry while navigating and toggling the display', async ({ page }) => {
+  const boxes = new Set<string>();
+  page.on('request', (request) => {
+    if (isDisplayQuery(request))
+      boxes.add(new URL(request.url()).searchParams.get('geometry') ?? '');
+  });
+  await page.goto('/');
+  await addAtFixture(page);
+  await generate(page);
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  expect(boxes.size).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Pedestrian network', exact: true }).uncheck();
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+  await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
+});
+
+test('keeps streets visible while panning and while a wider display request is pending', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await addAtFixture(page);
+  const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
+  const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
+  const zoom = () => page.getByTestId('map').getAttribute('data-zoom');
+  for (const target of ['16.00', '17.00', '18.00']) {
+    await zoomIn.click();
+    await expect.poll(zoom).toBe(target);
+  }
+  await generate(page);
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  const count = Number(await area(page).getAttribute('data-network-count'));
+  expect(count).toBeGreaterThan(0);
+  const disappeared = await area(page).evaluateHandle((element) => {
+    const counts: string[] = [];
+    new MutationObserver(() => {
+      if (element.getAttribute('data-network-count') === '0') counts.push('hidden');
+    }).observe(element, { attributes: true, attributeFilter: ['data-network-count'] });
+    return counts;
+  });
+
+  let heldRequests = 0;
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname.endsWith('/FeatureServer/0/query'),
+    async (route) => {
+      if (isDisplayQuery(route.request())) {
+        heldRequests++;
+        await held;
+      }
+      await route.continue().catch(() => {});
+    },
+  );
+  try {
+    const canvas = page.locator('.maplibregl-canvas');
+    await canvas.focus();
+    const before = await page.getByTestId('map').getAttribute('data-bounds');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('map')).not.toHaveAttribute('data-bounds', before ?? '');
+    for (const target of ['17.00', '16.00']) {
+      await zoomOut.click();
+      await expect.poll(zoom).toBe(target);
+    }
+    await expect.poll(() => heldRequests).toBeGreaterThan(0);
+    await expect(area(page)).toHaveAttribute('data-network-count', String(count));
+    await expect(page.getByText('Loading pedestrian network…')).toHaveCount(0);
+  } finally {
+    release?.();
+  }
+  await expect
+    .poll(async () => Number(await area(page).getAttribute('data-network-count')))
+    .toBeGreaterThanOrEqual(count);
+  expect(await disappeared.jsonValue()).toEqual([]);
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+});
+
+test('display retrieval failure does not block walkshed generation and has a working retry', async ({
+  page,
+}) => {
+  let failDisplay = true;
+  await page.route(
+    (url) => url.pathname.endsWith('/FeatureServer/0/query'),
+    (route) =>
+      failDisplay && isDisplayQuery(route.request())
+        ? route.fulfill({ status: 503, body: 'Display unavailable' })
+        : route.continue(),
+  );
+  await page.goto('/');
+  await addAtFixture(page);
+  await generate(page);
+  await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+  await expect(area(page)).toHaveAttribute('data-network-state', 'error');
+  await expect(page.locator('.network-display-status')).toContainText('HTTP 503');
+  await expect(page.getByRole('button', { name: 'Retry network layer' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry network layer' }).click();
+  failDisplay = false;
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+});
+
+test('a delayed response cannot restore a layer that was turned off', async ({ page }) => {
+  let release: (() => void) | undefined;
+  let started: (() => void) | undefined;
+  let finished: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const pending = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const done = new Promise<void>((resolve) => {
+    finished = resolve;
+  });
+  await page.route(
+    (url) => url.pathname.endsWith('/FeatureServer/0/query'),
+    async (route) => {
+      if (!isDisplayQuery(route.request())) return route.continue();
+      started?.();
+      await held;
+      await route
+        .fulfill({
+          contentType: 'application/json',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: JSON.stringify({ type: 'FeatureCollection', features: [] }),
+        })
+        .catch(() => {});
+      finished?.();
+    },
+  );
+  await page.goto('/');
+  await addAtFixture(page);
+  await generate(page);
+  await pending;
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Pedestrian network', exact: true }).uncheck();
+  release?.();
+  await done;
+  await expect(area(page)).toHaveAttribute('data-network-state', 'off');
+  await expect(area(page)).toHaveAttribute('data-network-count', '0');
+});

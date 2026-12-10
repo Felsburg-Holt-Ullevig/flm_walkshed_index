@@ -7,7 +7,7 @@ const ready = (page: Page) =>
 
 /** Adds a location by clicking the map in add mode, then leaves add mode. */
 async function addOnMap(page: Page, x: number, y: number) {
-  await page.getByRole('button', { name: 'Add on map' }).click();
+  await page.getByRole('button', { name: 'Add Station on Map' }).click();
   await page.locator('.maplibregl-canvas').click({ position: { x, y } });
   await page.keyboard.press('Escape');
 }
@@ -21,12 +21,12 @@ test.beforeEach(async ({ page }) => {
   await ready(page);
 });
 
-test('adds locations on the map and keeps them after reload', async ({ page }) => {
-  const add = page.getByRole('button', { name: 'Add on map' });
+test('adds stations on the map without automatic recovery after reload', async ({ page }) => {
+  const add = page.getByRole('button', { name: 'Add Station on Map' });
   await add.click();
   await expect(add).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.map-area').getByRole('status')).toContainText(
-    'Click the map to add a location',
+    'Click the map to add a station',
   );
   const map = page.locator('.maplibregl-canvas');
   await map.click({ position: { x: 300, y: 300 } });
@@ -38,13 +38,14 @@ test('adds locations on the map and keeps them after reload', async ({ page }) =
 
   await addOnMap(page, 600, 250);
   await expect(items(page)).toHaveCount(3);
-  await expect(page.getByRole('heading', { name: /Locations/ })).toContainText('3 of 100');
+  await expect(page.locator('.station-count')).toContainText('3 stations');
   await page.screenshot({ path: 'data/staging/prototype/locations-desktop.png' });
 
   await page.reload();
   await ready(page);
-  await expect(items(page)).toHaveCount(3);
-  await expect(items(page).nth(2)).toContainText('Location 3');
+  await expect(items(page)).toHaveCount(0);
+  await expect(page.locator('.station-count')).toHaveCount(0);
+  await expect(page.getByText('No stations yet.')).toHaveCount(0);
 });
 
 test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
@@ -56,6 +57,7 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   const coords = row.locator('.location-coords');
   const start = await coords.textContent();
 
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
   // Drag the marker from where it was placed, the middle of the map.
   const cx = canvas.x + canvas.width / 2;
   const cy = canvas.y + canvas.height / 2;
@@ -70,16 +72,17 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.mouse.move(cx + 60, cy + 40, { steps: 5 });
   await page.mouse.up();
   await expect(coords).not.toHaveText(start ?? '');
+  await page.getByRole('button', { name: 'Save move' }).click();
   await expect(items(page)).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Undo: move Location 1' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Undo: move Station 1' })).toBeEnabled();
   await page.getByRole('button', { name: /^Undo/ }).click();
   await expect(coords).toHaveText(start ?? '');
   await page.getByRole('button', { name: /^Redo/ }).click();
   await expect(coords).not.toHaveText(start ?? '');
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(page.getByLabel('Name')).toBeFocused();
-  await page.getByLabel('Name').fill('Union Station');
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+  await page.getByLabel('Name', { exact: true }).fill('Union Station');
   await page.getByLabel('Latitude').fill('39.7530');
   await page.getByLabel('Longitude').fill('-105.0002');
   await page.keyboard.press('Enter');
@@ -103,12 +106,18 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
 test('clears all locations with an undo offer', async ({ page }) => {
   await addOnMap(page, 400, 300);
   await addOnMap(page, 700, 300);
-  await page.locator('.locations').getByRole('button', { name: 'Clear' }).click();
+  await page.locator('.locations').getByRole('button', { name: 'Clear All', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Clear all stations', exact: true })
+    .click();
   await expect(items(page)).toHaveCount(0);
+  await expect(page.locator('.station-count')).toHaveCount(0);
   const status = page.locator('.map-area').getByRole('status');
-  await expect(status).toContainText('Cleared 2 locations.');
-  await status.getByRole('button', { name: 'Undo' }).click();
+  await expect(status).toContainText('Cleared 2 stations.');
+  await status.getByRole('button', { name: 'Undo station removal' }).click();
   await expect(items(page)).toHaveCount(2);
+  await expect(page.locator('.station-count')).toHaveText('2 stations');
 });
 
 test('works from the keyboard and at phone width', async ({ page }) => {
@@ -120,7 +129,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   const offer = page
     .locator('.map-area')
     .getByRole('status')
-    .getByRole('button', { name: 'Add location here' });
+    .getByRole('button', { name: 'Add Station Here' });
   for (let count = 1; count <= 2; count++) {
     await search.fill('golde');
     // Place names load on first focus, so wait for a result before choosing it.
@@ -151,15 +160,15 @@ test('searches shipped place names and user locations', async ({ page }) => {
   await expect(search).toHaveAttribute('aria-expanded', 'false');
   const status = page.locator('.map-area').getByRole('status');
   await expect(status).toContainText('Showing Golden.');
-  await status.getByRole('button', { name: 'Add location here' }).click();
+  await status.getByRole('button', { name: 'Add Station Here' }).click();
   await expect(items(page)).toHaveCount(1);
 
-  await search.fill('location 1');
+  await search.fill('station 1');
   await expect(options.first()).toContainText('Your location');
   await options.first().click();
   await expect(items(page).first()).toHaveAttribute('data-selected', 'true');
 
   await search.fill('zzzz');
-  await expect(page.getByText('No matching places.')).toBeAttached();
+  await expect(page.getByText('No matching places.')).toBeVisible();
   await page.screenshot({ path: 'data/staging/prototype/search-desktop.png' });
 });

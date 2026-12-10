@@ -16,12 +16,24 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   );
   await expect(page.getByRole('group', { name: 'Basemap style' })).toHaveCount(0);
   await expect(page.getByRole('radio')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeChecked();
-  await expect(page.getByText(/^Build [0-9a-f]|^Build local$/)).toBeVisible();
+  const logo = page.getByRole('img', { name: 'Colorado Department of Transportation' });
+  await expect(logo).toBeVisible();
+  await expect
+    .poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBe(3044);
+  await expect(
+    page.locator('#sidebar-content').getByText(/Developer Settings|^Build /),
+  ).toHaveCount(0);
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-walking');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
   await expect(status(page)).toHaveText('Basemap style loaded: Walking focus.');
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
+  // Local place-label credits appear when those scale-dependent layers are visible.
+  await page.getByRole('combobox', { name: 'Search places' }).fill('Golden');
+  await expect(page.getByRole('option').first()).toContainText('Golden');
+  await page.getByRole('option').first().click();
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('U.S. Census Bureau');
   expect(new Set(requested)).toEqual(new Set([VECTOR_HOST]));
   expect(errors).toEqual([]);
@@ -54,6 +66,7 @@ test('takes the basemap style from the address and records the label choice in i
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-walking');
 
   await page.goto('/?basemap=dark');
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
   await page.getByRole('checkbox', { name: /Walkshed labels/ }).uncheck();
   await expect(page).toHaveURL(/labels=original/);
   await expect(page).toHaveURL(/basemap=dark/);
@@ -62,6 +75,7 @@ test('takes the basemap style from the address and records the label choice in i
   // A shared link reopens the same choices.
   await page.reload();
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-dark');
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).not.toBeChecked();
 });
 
@@ -102,12 +116,13 @@ test('supports keyboard use of the panel and label option', async ({ page }) => 
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
 
   await page.keyboard.press('Tab');
-  const skip = page.getByRole('link', { name: 'Skip to locations' });
+  const skip = page.getByRole('link', { name: 'Skip to analysis controls' });
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
   await page.keyboard.press('Enter');
   await expect(page.locator('#panel')).toBeFocused();
 
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
   await page.getByRole('checkbox', { name: /Walkshed labels/ }).focus();
   await page.keyboard.press('Space');
   await expect(page).toHaveURL(/labels=original/);
@@ -126,9 +141,13 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
     await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeHidden();
     const box = await mapArea(page).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThan(300);
+    const legend = await page.locator('.workspace-legend').boundingBox();
+    const attribution = await page.locator('.maplibregl-ctrl-attrib').boundingBox();
+    if (!legend || !attribution) throw new Error('Missing legend or attribution');
+    expect(legend.y + legend.height).toBeLessThan(attribution.y);
     // The map follows the header, place search and Locations controls.
     expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(500);
-    await page.getByText('Map options', { exact: true }).click();
+    await page.getByRole('button', { name: 'Layers', exact: true }).click();
     await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

@@ -90,7 +90,7 @@ export class FeatureServerClient {
     url: string,
     rect: readonly number[],
     signal: AbortSignal | null,
-    opts: { pageCap: number; timeoutMs: number },
+    opts: { pageCap: number; timeoutMs: number; maxPageSize?: number; maxFeatures?: number },
   ): Promise<SquareResult> {
     let requests = 0;
     let pages = 0;
@@ -115,7 +115,14 @@ export class FeatureServerClient {
         pages++;
         const what = `page ${n}`;
         const outcome = await this.requestJson(
-          pageUrl(url, rect, offset, oidField, meta.outFields, meta.maxRecordCount),
+          pageUrl(
+            url,
+            rect,
+            offset,
+            oidField,
+            meta.outFields,
+            Math.min(meta.maxRecordCount, opts.maxPageSize ?? meta.maxRecordCount),
+          ),
           what,
           signal,
           opts.timeoutMs,
@@ -125,6 +132,11 @@ export class FeatureServerClient {
         const check = validatePage(page, oidField);
         if (!check.ok) return fail(`${FAILED}${what}: ${check.error}`);
         const pageFeatures = isRecord(page) && Array.isArray(page.features) ? page.features : [];
+        if (
+          opts.maxFeatures !== undefined &&
+          features.length + pageFeatures.length > opts.maxFeatures
+        )
+          return fail('too big', true);
         for (const feature of pageFeatures) {
           const properties = isRecord(feature) ? feature.properties : undefined;
           const id = String(isRecord(properties) ? properties[oidField] : '');

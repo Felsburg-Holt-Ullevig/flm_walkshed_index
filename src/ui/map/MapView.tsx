@@ -4,7 +4,6 @@ import {
   type MapLayerMouseEvent,
   type MapLayerTouchEvent,
   Map as MapLibreMap,
-  NavigationControl,
   ScaleControl,
   setWorkerUrl,
 } from 'maplibre-gl';
@@ -16,13 +15,13 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { BasemapId, BasemapStyle } from '../../adapters/basemaps/basemap';
 import type { LabelPreset } from '../../adapters/basemaps/labels';
 import { basemapById } from '../../adapters/basemaps/registry';
+import type { NetworkBounds } from '../../adapters/featureserver/display-network';
+import type { StreetCollection } from '../../adapters/featureserver/layer';
 import type { Location } from '../../domain/locations';
-import {
-  LOCATION_MARKER_LAYER_ID,
-  LOCATIONS_SOURCE_ID,
-  locationsGeoJSON,
-} from '../locations/overlay';
+import { LOCATION_HIT_LAYER_ID, LOCATIONS_SOURCE_ID, locationsGeoJSON } from '../locations/overlay';
+import { WALKSHED_FILL_LAYER_ID } from '../walkshed/overlay';
 import { composeStyle, type OverlayStyle } from './compose-style';
+import { NETWORK_SOURCE_ID } from './network-overlay';
 
 setWorkerUrl(workerUrl);
 
@@ -32,14 +31,22 @@ export type BasemapState =
   | { kind: 'partial'; failedTiles: number }
   | { kind: 'unavailable'; reason: string };
 
+export interface MapViewport {
+  bounds: NetworkBounds;
+  zoom: number;
+}
+
 interface MapViewProps {
   basemapId: BasemapId;
   labels: LabelPreset;
   overlays: OverlayStyle;
+  networkCollection: StreetCollection | null;
   onBasemapState: (state: BasemapState) => void;
   locations?: LocationInteraction;
   controller?: RefObject<MapController | null>;
   inspect?: FeatureInspection | undefined;
+  onViewport?: (viewport: MapViewport) => void;
+  onControllerReady?: () => void;
 }
 
 /** Clicking a feature in one of these layers reports its numeric `fsId` property. */
@@ -53,15 +60,24 @@ export interface FeatureInspection {
 const PICK_TOLERANCE_PX = 4;
 
 export interface LocationInteraction {
+  onInspect?: (ids: string[]) => void;
   items: readonly Location[];
   selectedId: string | null;
   addMode: boolean;
+  /** Only this station can be moved; coordinates remain a draft until the UI saves. */
+  moveId?: string | null;
   onAdd: (lng: number, lat: number) => void;
   onSelect: (id: string | null) => void;
   onMove: (id: string, lng: number, lat: number) => void;
 }
 
 export interface MapController {
+  restoreView: (bounds: readonly [number, number, number, number], zoom: number) => void;
+  /** Pan only when a selected station is outside the visible map. */
+  revealLocation: (lng: number, lat: number) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fitLocations: (locations: readonly { lng: number; lat: number }[]) => void;
   /** Without a zoom, zooms in to at least street level. */
   flyTo: (lng: number, lat: number, zoom?: number) => void;
   /**
@@ -72,8 +88,11 @@ export interface MapController {
   whenIdle: () => Promise<void>;
 }
 
-/** Opening view: downtown Denver at a station-area scale. */
-const INITIAL_VIEW = { center: [-105.0, 39.7535] as [number, number], zoom: 14 };
+/** Statewide opening extent; map navigation never limits analytical retrieval. */
+const INITIAL_BOUNDS: [[number, number], [number, number]] = [
+  [-109.1, 36.9],
+  [-101.9, 41.1],
+];
 
 // Colorado with a margin; the state basemap has no content beyond its borders.
 const MAX_BOUNDS: [[number, number], [number, number]] = [
@@ -95,16 +114,29 @@ export function MapView({
   basemapId,
   labels,
   overlays,
+  networkCollection,
   onBasemapState,
   locations,
   controller,
   inspect,
+  onViewport,
+  onControllerReady,
 }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loaded, setLoaded] = useState<LoadedBasemap | null>(null);
   const report = useRef(onBasemapState);
   const overlaysRef = useRef(overlays);
+  const appliedStyle = useRef<{
+    map: MapLibreMap;
+    loaded: LoadedBasemap | null;
+    overlays: OverlayStyle;
+    quietBasemapTrails: boolean;
+  } | null>(null);
+  const viewportReport = useRef(onViewport);
+  useEffect(() => {
+    viewportReport.current = onViewport;
+  }, [onViewport]);
   // Tile failures for the current basemap; reset whenever a different basemap is applied.
   const tileFailures = useRef(0);
   const lastReport = useRef('');
@@ -128,8 +160,8 @@ export function MapView({
     const map = new MapLibreMap({
       container: container.current,
       style: composeStyle(null, overlaysRef.current),
-      center: INITIAL_VIEW.center,
-      zoom: INITIAL_VIEW.zoom,
+      bounds: INITIAL_BOUNDS,
+      fitBoundsOptions: { padding: 28 },
       maxBounds: MAX_BOUNDS,
       dragRotate: false,
       pitchWithRotate: false,
@@ -138,9 +170,31 @@ export function MapView({
     });
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
-    map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    // Top left: the attribution line along the bottom wraps and would cover it.
-    map.addControl(new ScaleControl({ unit: 'imperial', maxWidth: 120 }), 'top-left');
+    map.addControl(new ScaleControl({ unit: 'imperial', maxWidth: 120 }), 'bottom-right');
+    const observeSize = new ResizeObserver(() => map.resize());
+    observeSize.observe(container.current);
+    // Attribution wraps as sources and viewport size change. Keep overlays above its full height.
+    const attributionCorner = container.current.querySelector('.maplibregl-ctrl-bottom-right');
+    const observeAttribution = new ResizeObserver(() => {
+      if (attributionCorner)
+        container.current?.parentElement?.style.setProperty(
+          '--map-attribution-height',
+          `${attributionCorner.getBoundingClientRect().height}px`,
+        );
+    });
+    if (attributionCorner) observeAttribution.observe(attributionCorner);
+    const recordView = () => {
+      if (!container.current) return;
+      container.current.dataset.zoom = map.getZoom().toFixed(2);
+      container.current.dataset.bounds = map.getBounds().toArray().flat().join(',');
+      const bounds = map.getBounds();
+      viewportReport.current?.({
+        bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
+        zoom: map.getZoom(),
+      });
+    };
+    map.on('moveend', recordView);
+    map.on('load', recordView);
     map.on('error', (event: MapEventType['error']) => {
       const sourceId = (event as { sourceId?: unknown }).sourceId;
       if (typeof sourceId === 'string' && sourceId.startsWith('basemap')) tileFailures.current++;
@@ -148,6 +202,8 @@ export function MapView({
     });
     mapRef.current = map;
     return () => {
+      observeSize.disconnect();
+      observeAttribution.disconnect();
       mapRef.current = null;
       map.remove();
     };
@@ -156,10 +212,51 @@ export function MapView({
   useEffect(() => {
     if (!controller) return;
     controller.current = {
+      restoreView: (bounds, zoom) =>
+        mapRef.current?.jumpTo({
+          center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
+          zoom,
+        }),
+      revealLocation: (lng, lat) => {
+        const map = mapRef.current;
+        if (map && !map.getBounds().contains([lng, lat]))
+          map.panTo([lng, lat], {
+            animate: false,
+          });
+      },
+      zoomIn: () =>
+        mapRef.current?.zoomIn({
+          animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        }),
+      zoomOut: () =>
+        mapRef.current?.zoomOut({
+          animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        }),
+      fitLocations: (items) => {
+        if (!items.length) return;
+        mapRef.current?.fitBounds(
+          [
+            [
+              Math.min(...items.map((item) => item.lng)),
+              Math.min(...items.map((item) => item.lat)),
+            ],
+            [
+              Math.max(...items.map((item) => item.lng)),
+              Math.max(...items.map((item) => item.lat)),
+            ],
+          ],
+          {
+            padding: 64,
+            maxZoom: 16,
+            animate: false,
+          },
+        );
+      },
       flyTo: (lng, lat, zoom) =>
         mapRef.current?.flyTo({
           center: [lng, lat],
           zoom: zoom ?? Math.max(mapRef.current.getZoom(), 15),
+          animate: false,
         }),
       whenIdle: () =>
         new Promise<void>((resolve) => {
@@ -172,10 +269,11 @@ export function MapView({
           map.triggerRepaint();
         }),
     };
+    onControllerReady?.();
     return () => {
       controller.current = null;
     };
-  }, [controller]);
+  }, [controller, onControllerReady]);
 
   const inspection = useRef(inspect);
   useEffect(() => {
@@ -197,9 +295,9 @@ export function MapView({
     // The click that follows a drag's release must not add or deselect.
     let suppressClick = false;
     const markerAt = (point: { x: number; y: number }): string | null => {
-      if (!map.getLayer(LOCATION_MARKER_LAYER_ID)) return null;
+      if (!map.getLayer(LOCATION_HIT_LAYER_ID)) return null;
       const id = map.queryRenderedFeatures([point.x, point.y], {
-        layers: [LOCATION_MARKER_LAYER_ID],
+        layers: [LOCATION_HIT_LAYER_ID],
       })[0]?.properties?.id;
       return typeof id === 'string' ? id : null;
     };
@@ -226,6 +324,10 @@ export function MapView({
         return;
       }
       const id = markerAt(event.point);
+      if (current.moveId) {
+        current.onMove(current.moveId, event.lngLat.lng, event.lngLat.lat);
+        return;
+      }
       if (id) {
         current.onSelect(id);
         return;
@@ -236,12 +338,25 @@ export function MapView({
       }
       const fsId = pickableAt(event.point);
       if (fsId !== null) inspection.current?.onPick(fsId);
-      else current.onSelect(null);
+      else {
+        const ids = map.getLayer(WALKSHED_FILL_LAYER_ID)
+          ? [
+              ...new Set(
+                map
+                  .queryRenderedFeatures(event.point, { layers: [WALKSHED_FILL_LAYER_ID] })
+                  .map((feature) => feature.properties?.locationId)
+                  .filter((id): id is string => typeof id === 'string'),
+              ),
+            ]
+          : [];
+        if (ids.length && current.onInspect) current.onInspect(ids);
+        else current.onSelect(null);
+      }
     };
     const start = (event: MapLayerMouseEvent | MapLayerTouchEvent) => {
       if ('points' in event && event.points.length !== 1) return;
       const id = markerAt(event.point);
-      if (!id || !interaction.current) return;
+      if (!id || interaction.current?.moveId !== id) return;
       event.preventDefault();
       dragging = { id, moved: false };
       suppressClick = false;
@@ -270,10 +385,13 @@ export function MapView({
     };
     const hover = (event: MapLayerMouseEvent) => {
       if (dragging) return;
-      const over = markerAt(event.point) !== null;
+      const marker = markerAt(event.point);
+      const over = marker !== null;
       const addMode = interaction.current?.addMode === true;
       map.getCanvas().style.cursor = over
-        ? 'grab'
+        ? interaction.current?.moveId === marker
+          ? 'grab'
+          : 'pointer'
         : addMode
           ? 'crosshair'
           : pickableAt(event.point) !== null
@@ -325,13 +443,37 @@ export function MapView({
     overlaysRef.current = overlays;
     const map = mapRef.current;
     if (!map) return;
+    const quietBasemapTrails =
+      loaded?.id === 'oit-vector-walking' && (networkCollection?.features.length ?? 0) > 0;
+    const previous = appliedStyle.current;
+    const networkSource = map.getSource<GeoJSONSource>(NETWORK_SOURCE_ID);
+    if (
+      previous?.map === map &&
+      previous.loaded === loaded &&
+      previous.overlays === overlays &&
+      previous.quietBasemapTrails === quietBasemapTrails &&
+      networkSource &&
+      networkCollection
+    ) {
+      // Keep the layers and basemap intact while MapLibre processes the new streets.
+      void networkSource
+        .setData(networkCollection)
+        .catch((error: unknown) => console.warn('Could not update pedestrian network', error));
+      return;
+    }
+    const style = composeStyle(loaded?.style ?? null, overlays, quietBasemapTrails);
+    const source = style.sources[NETWORK_SOURCE_ID];
+    if (source?.type === 'geojson' && networkCollection) {
+      style.sources[NETWORK_SOURCE_ID] = { ...source, data: networkCollection };
+    }
     // A diff needs a fully loaded current style; otherwise rebuild without attempting one.
-    map.setStyle(composeStyle(loaded?.style ?? null, overlays), {
+    map.setStyle(style, {
       diff: map.isStyleLoaded() === true,
     });
+    appliedStyle.current = { map, loaded, overlays, quietBasemapTrails };
     // An unchanged style draws nothing; request a frame so an idle event still follows.
     map.triggerRepaint();
-  }, [loaded, overlays]);
+  }, [loaded, overlays, networkCollection]);
 
   // Report the basemap ready, or partly failed, each time the map finishes loading tiles.
   useEffect(() => {

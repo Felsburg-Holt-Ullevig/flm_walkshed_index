@@ -97,6 +97,6 @@ describe('locationSignature', () => {
         crossing: WALKSHED_DEFAULTS.crossing,
       },
     );
-    expect(signature).toBe('-104.989600|39.750200|15|2.8|u|10:80:330|0:0');
+    expect(signature).toBe('-104.989600|39.750200|10|2.8|u|10:80:330|0:0');
   });
 });

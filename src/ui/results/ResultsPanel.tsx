@@ -1,0 +1,323 @@
+import { type CSSProperties, Fragment, useRef } from 'react';
+import type { SavedWalkshed } from '../../application/walkshed/protocol';
+import type { Location } from '../../domain/locations';
+
+import {
+  COMPARISON_SUB_INDICES,
+  illustrativeMetrics,
+  OVERALL_INDEX_LABEL,
+} from './illustrative-index';
+import { SortableColumnHeader } from './SortableColumnHeader';
+import type { ConceptResultsState } from './use-concept-results';
+
+export function ResultsPanel({
+  locations,
+
+  state,
+
+  run,
+
+  running,
+
+  statuses,
+
+  onInspect,
+  onBackToComparison,
+
+  selectedId,
+
+  onBuffer,
+  bufferEligibleIds,
+}: {
+  locations: readonly Location[];
+
+  state: ConceptResultsState;
+
+  run: SavedWalkshed | null;
+
+  running: boolean;
+
+  statuses: readonly { id: string; status: string; detail: string; outdated: boolean }[];
+
+  onInspect: (id: string) => void;
+  onBackToComparison: () => void;
+
+  selectedId: string | null;
+
+  onBuffer: (id: string) => void;
+  bufferEligibleIds: readonly string[];
+}) {
+  const showScores = !!state.index || state.running;
+
+  const focusDetail = useRef(false);
+  const returnToStation = useRef<string | null>(null);
+
+  const all = locations.length > 0 && state.selected.length === locations.length;
+
+  const indexRows = state.index?.rows ?? [];
+
+  const ranked = [...indexRows]
+
+    .filter((row) => row.overall !== null)
+
+    .sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0));
+
+  const rank = (id: string) => {
+    const i = ranked.findIndex((row) => row.stationId === id);
+
+    return i < 0 ? null : i + 1;
+  };
+
+  const value = (id: string, key: string): string | number | null => {
+    const station = locations.find((row) => row.id === id);
+
+    const row = indexRows.find((row) => row.stationId === id);
+
+    return key === 'name'
+      ? (station?.name ?? '')
+      : key === 'rank'
+        ? rank(id)
+        : key === 'overall'
+          ? (row?.overall ?? null)
+          : (row?.components[Number(key.split('-')[1])] ?? null);
+  };
+
+  const sorted = [...locations].sort((a, b) => {
+    const av = value(a.id, state.sortKey),
+      bv = value(b.id, state.sortKey);
+
+    if (av === null) return bv === null ? 0 : 1;
+
+    if (bv === null) return -1;
+
+    const comparison =
+      typeof av === 'number' && typeof bv === 'number'
+        ? av - bv
+        : String(av).localeCompare(String(bv));
+
+    return state.sortDirection === 'ascending' ? comparison : -comparison;
+  });
+
+  const sort = (key: string, direction?: 'ascending' | 'descending') => {
+    const defaultDirection = key === 'name' ? 'ascending' : 'descending';
+    const nextDirection =
+      state.sortKey === key
+        ? state.sortDirection === 'descending'
+          ? 'ascending'
+          : 'descending'
+        : defaultDirection;
+    state.setSortKey(key);
+    state.setSortDirection(direction ?? nextDirection);
+  };
+
+  const sortDirection = (key: string) => (state.sortKey === key ? state.sortDirection : 'none');
+
+  const status = (id: string) => {
+    const row = statuses.find((row) => row.id === id);
+
+    return running
+      ? 'Pending'
+      : !row
+        ? 'Not calculated'
+        : row.outdated
+          ? 'Out of date'
+          : row.status === 'Built'
+            ? null
+            : row.detail;
+  };
+
+  const detail = locations.find((row) => row.id === state.detailId);
+
+  const detailStatus = detail ? status(detail.id) : null;
+  const score = detail ? indexRows.find((row) => row.stationId === detail.id) : null;
+  const metricGroups = detail && score?.overall != null ? illustrativeMetrics(detail.id) : null;
+
+  return detail ? (
+    <section className="station-detail" aria-label="Station Detail">
+      <button
+        type="button"
+        className="table-station"
+        ref={(button) => {
+          if (button && focusDetail.current) {
+            focusDetail.current = false;
+            button.focus();
+          }
+        }}
+        onClick={() => {
+          returnToStation.current = detail.id;
+          onBackToComparison();
+        }}
+      >
+        Back to comparison
+      </button>
+      <h3>
+        {detail.name} {'\u00b7'} {OVERALL_INDEX_LABEL} {score?.overall ?? 'Not calculated'}
+      </h3>
+      <p>
+        {detail.lat.toFixed(5)}, {detail.lng.toFixed(5)} ·{' '}
+        {run?.reply.fill.some(
+          (feature) =>
+            feature.properties.locationId === detail.id &&
+            feature.properties.geometryType === 'illustrative-buffer',
+        )
+          ? 'Illustrative buffer'
+          : run?.illustrative
+            ? 'Illustrative walkshed'
+            : 'Network walkshed'}
+      </p>
+      {detailStatus && <p>{detailStatus}</p>}
+      {bufferEligibleIds.includes(detail.id) && (
+        <button type="button" onClick={() => onBuffer(detail.id)}>
+          Generate Circular Buffer
+        </button>
+      )}
+      {metricGroups && <p className="hint">Sample metrics</p>}
+      {COMPARISON_SUB_INDICES.map(({ key, label }, index) => {
+        const component = score?.components[index];
+        const metrics = component != null ? metricGroups?.[index] : null;
+        return (
+          <details key={key}>
+            <summary>
+              {label} {'\u00b7'} {component ?? 'Not calculated'}
+            </summary>
+            {metrics ? (
+              <dl>
+                {metrics.map(({ label, value }) => (
+                  <Fragment key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            ) : (
+              <p className="hint">No metrics to display.</p>
+            )}
+          </details>
+        );
+      })}
+      <p className="hint">
+        Shared areas may overlap. No combined totals are calculated in this concept.
+      </p>
+    </section>
+  ) : (
+    <div className="comparison-scroll">
+      <table
+        className="comparison-table"
+        style={
+          {
+            '--score-column-count': showScores ? COMPARISON_SUB_INDICES.length + 2 : 0,
+          } as CSSProperties
+        }
+      >
+        <caption className="visually-hidden">
+          {state.index ? 'Walkshed index comparison' : 'Geometry generation status by station'}
+        </caption>
+        <colgroup>
+          <col className="check-column" />
+          <col className="station-column" />
+          {showScores && <col span={COMPARISON_SUB_INDICES.length + 2} />}
+        </colgroup>
+        <thead>
+          <tr>
+            <th className="frozen-check">
+              <input
+                ref={(input) => {
+                  if (input) input.indeterminate = state.selected.length > 0 && !all;
+                }}
+                type="checkbox"
+                aria-label="Select all stations for export"
+                checked={all}
+                onChange={(event) =>
+                  state.setSelected(
+                    event.currentTarget.checked ? locations.map((row) => row.id) : [],
+                  )
+                }
+              />
+            </th>
+            <SortableColumnHeader
+              className="frozen-name"
+              label="Station"
+              direction={sortDirection('name')}
+              onSort={(direction) => sort('name', direction)}
+            />
+            {showScores && (
+              <>
+                <SortableColumnHeader
+                  className="score-rank"
+                  label="Overall rank"
+                  direction={sortDirection('rank')}
+                  onSort={(direction) => sort('rank', direction)}
+                />
+                <SortableColumnHeader
+                  className="score-overall"
+                  label={OVERALL_INDEX_LABEL}
+                  direction={sortDirection('overall')}
+                  onSort={(direction) => sort('overall', direction)}
+                />
+                {COMPARISON_SUB_INDICES.map(({ key, label }) => (
+                  <SortableColumnHeader
+                    key={key}
+                    label={label}
+                    direction={sortDirection(key)}
+                    onSort={(direction) => sort(key, direction)}
+                  />
+                ))}
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((station) => (
+            <tr key={station.id} data-selected={selectedId === station.id}>
+              <td className="frozen-check">
+                <input
+                  type="checkbox"
+                  aria-label={`Export ${station.name}`}
+                  checked={state.selected.includes(station.id)}
+                  onChange={(event) =>
+                    state.setSelected(
+                      event.currentTarget.checked
+                        ? [...state.selected, station.id]
+                        : state.selected.filter((id) => id !== station.id),
+                    )
+                  }
+                />
+              </td>
+              <td className="frozen-name">
+                <button
+                  type="button"
+                  className="table-station"
+                  ref={(button) => {
+                    if (button && returnToStation.current === station.id) {
+                      returnToStation.current = null;
+                      button.focus();
+                    }
+                  }}
+                  onClick={() => {
+                    focusDetail.current = true;
+                    onInspect(station.id);
+                  }}
+                >
+                  {station.name}
+                </button>
+              </td>
+              {showScores && (
+                <>
+                  <td className="score-rank">{rank(station.id) ?? '—'}</td>
+                  <td className="score-overall">
+                    {state.running ? 'Pending' : (value(station.id, 'overall') ?? 'Not calculated')}
+                  </td>
+                  {COMPARISON_SUB_INDICES.map(({ key }) => (
+                    <td key={key}>
+                      {state.running ? 'Pending' : (value(station.id, key) ?? 'Not available')}
+                    </td>
+                  ))}
+                </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

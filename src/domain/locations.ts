@@ -7,6 +7,7 @@ export const MAX_HISTORY = 50;
 export const LOCATION_BOUNDS = { west: -112.5, south: 34.5, east: -97.5, north: 43.5 } as const;
 
 export interface Location {
+  sourceId?: string;
   id: string;
   name: string;
   /** WGS 84 decimal degrees. */
@@ -33,7 +34,14 @@ export interface LocationsState {
 }
 
 export type LocationsAction =
-  | { type: 'add'; id: string; lng: number; lat: number }
+  | { type: 'restore'; set: LocationSet }
+  | { type: 'import'; locations: Location[]; mode: 'append' | 'replace' }
+  | {
+      type: 'replace-test-stations';
+      locations: readonly Location[];
+      presetIds: ReadonlySet<string>;
+    }
+  | { type: 'add'; id: string; lng: number; lat: number; name?: string }
   | { type: 'move'; id: string; lng: number; lat: number }
   | { type: 'edit'; id: string; name: string; lng: number; lat: number }
   | { type: 'remove'; id: string }
@@ -58,6 +66,33 @@ export function inBounds(lng: number, lat: number): boolean {
   );
 }
 
+/** Validate and name an import before making one atomic history entry. */
+export function importLocations(
+  current: LocationSet,
+  incoming: readonly Location[],
+  mode: 'append' | 'replace',
+): LocationSet | null {
+  const base = mode === 'append' ? current.locations : [];
+  if (!incoming.length || base.length + incoming.length > MAX_LOCATIONS) return null;
+  const ids = new Set(base.map((row) => row.id));
+  const names = new Set([...base, ...incoming].map((row) => row.name.trim()).filter(Boolean));
+  let nextNumber = mode === 'append' ? current.nextNumber : 1;
+  const added: Location[] = [];
+  for (const row of incoming) {
+    if (!inBounds(row.lng, row.lat) || !row.id || ids.has(row.id) || row.name.length > 200)
+      return null;
+    ids.add(row.id);
+    let name = row.name.trim();
+    if (!name) {
+      while (names.has(`Station ${nextNumber}`)) nextNumber++;
+      name = `Station ${nextNumber++}`;
+      names.add(name);
+    }
+    added.push({ ...row, name });
+  }
+  return { locations: [...base, ...added], nextNumber };
+}
+
 function commit(state: LocationsState, set: LocationSet, change: string): LocationsState {
   const past = [...state.past, { set: state.present, change }].slice(-MAX_HISTORY);
   return { present: set, past, future: [] };
@@ -70,11 +105,28 @@ function nameOf(set: LocationSet, id: string): string | undefined {
 export function locationsReducer(state: LocationsState, action: LocationsAction): LocationsState {
   const { present } = state;
   switch (action.type) {
+    case 'restore':
+      return initialState(action.set);
+    case 'import': {
+      const next = importLocations(present, action.locations, action.mode);
+      return next
+        ? commit(
+            state,
+            next,
+            `${action.mode === 'append' ? 'append' : 'replace with'} ${action.locations.length} stations`,
+          )
+        : state;
+    }
+    case 'replace-test-stations': {
+      const retained = present.locations.filter((station) => !action.presetIds.has(station.id));
+      const next = importLocations({ ...present, locations: retained }, action.locations, 'append');
+      return next ? commit(state, next, 'replace test stations') : state;
+    }
     case 'add': {
       if (present.locations.length >= MAX_LOCATIONS || !inBounds(action.lng, action.lat))
         return state;
       if (nameOf(present, action.id) !== undefined) return state;
-      const name = `Location ${present.nextNumber}`;
+      const name = action.name?.trim() || `Station ${present.nextNumber}`;
       return commit(
         state,
         {
@@ -134,7 +186,7 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
     }
     case 'clear':
       if (present.locations.length === 0) return state;
-      return commit(state, { ...present, locations: [] }, 'clear all locations');
+      return commit(state, { ...present, locations: [] }, 'clear all stations');
     case 'undo': {
       const entry = state.past.at(-1);
       if (!entry) return state;

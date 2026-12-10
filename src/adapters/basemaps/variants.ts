@@ -43,6 +43,7 @@ const WATER_BLUE = '#AADAFF';
 const LAND_GREY = '#F0F0F0';
 const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
 const RAIL_LIGHTEN = 0.7;
+const BUILDING_FOOTPRINT_ZOOM = 14;
 /** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
 const RAIL_TIE_OPACITY = 0.3;
 /** Trails are wider and darker at overview zooms and ease off between these zoom levels. */
@@ -187,6 +188,9 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       return muted(c, key, 0.4);
     },
     adjust: (layer, source) => {
+      if (source === 'OpenStreetMap Building Footprints' && layer.type === 'fill') {
+        layer.minzoom = BUILDING_FOOTPRINT_ZOOM;
+      }
       const paint = layer.paint;
       if (!paint) return;
       if (source === 'COTREX' && layer.type === 'line') {

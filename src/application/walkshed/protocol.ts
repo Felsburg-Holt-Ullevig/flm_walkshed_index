@@ -3,8 +3,20 @@
  * the geometry library out of the page bundle.
  */
 import type { FillFeature } from '../../domain/walkshed/display';
+import type { WorkspaceSettings } from '../../domain/walkshed/input-mode';
 import type { StreetDetail } from '../../domain/walkshed/inspect';
+import type { RunRecord } from '../../domain/walkshed/results';
+import type { BudgetMode } from '../../domain/walkshed/settings';
 import type { StoreStats } from './square-store';
+
+export interface SavedWalkshed {
+  record: RunRecord;
+  reply: Extract<BuildReply, { ok: true }>;
+  request: BuildRequest;
+  sourceUrl: string;
+  illustrative: boolean;
+  settings: WorkspaceSettings;
+}
 
 export type { FillFeature };
 
@@ -16,6 +28,8 @@ export interface BuildLocation {
 }
 
 export interface BuildRequest {
+  /** Existing version 1 saved runs may omit this field. */
+  mode?: BudgetMode;
   locations: BuildLocation[];
   visibleMinutes: number;
   hiddenMinutes: readonly (number | null)[];

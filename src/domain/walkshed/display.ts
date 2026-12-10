@@ -12,7 +12,12 @@ export interface DisplayEntry {
 
 export type FillFeature = Feature<
   Polygon | MultiPolygon,
-  { locationId: string | null; minutes: number; bandIdx: number }
+  {
+    locationId: string | null;
+    minutes: number;
+    bandIdx: number;
+    geometryType?: 'illustrative-buffer';
+  }
 >;
 
 /** Folds polygons into one union; a polygon whose union fails is skipped. */

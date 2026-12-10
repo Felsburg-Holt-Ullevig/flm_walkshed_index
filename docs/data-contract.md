@@ -26,6 +26,23 @@ Use immutable release paths and a small validated manifest. Publish a complete v
 
 Define compatibility and migration behavior before introducing stored files. Runtime validation is required even where TypeScript types exist.
 
+## Local concept file boundaries
+
+[Decision 0024](decisions/0024-required-concept-workflows.md) records provisional
+station/transit imports and the closed `flm-concept-project` version-1 local
+workspace format. These use runtime adapter validation, explicit file limits,
+string source IDs, WGS 84 internal points, missing transit values as null and
+explicit illustrative-result metadata. Project validation is implemented in
+`src/adapters/project-file.ts`; unsupported versions fail without modifying the
+workspace. Saved source URLs are identity metadata, not automatic access grants.
+Distance-mode settings and saved runs accept 0.25 to 5 miles. New run requests
+record their budget mode. Readers also accept earlier version-1 requests without
+that field and restore the mode from the saved settings.
+These files are independent of versioned routing packages and do not establish
+the final authoritative session schema or migration contract. The final public
+schema and derived types must follow the single-schema rule above before
+compatibility is promoted beyond the local concept.
+
 The first implementation should use a small reproducible fixture with provenance. Preparation tests and app-loader tests must exercise the same sample product. Refer to [methodology](methodology.md) and [validation](validation.md) before defining a schema.
 
 ## Offline source-network prototype

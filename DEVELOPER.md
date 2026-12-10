@@ -53,14 +53,34 @@ Production builds register a service worker (`public/sw.js`) that caches basemap
 
 Both servers bind to the local computer and use fixed ports. If a port is occupied, identify the process instead of stopping an unrelated service. Opening `index.html` directly from disk is not the application workflow; Vite serves the TypeScript entry point.
 
+### Local station examples
+
+In the Vite development app, open **Stations**, choose the Denver, Steamboat
+Springs, or Granby example below the station entry buttons, and select
+**Add Test Stations**.
+The examples append to the station list as one undoable edit. The Denver example
+uses half-mile samples from East 6th Avenue along the [Denver street centerline](https://services-nocdn.arcgis.com/V6ZHFr6zdgNZuVG0/ArcGIS/rest/services/Denver_Streets_Centerline/FeatureServer/0).
+The Steamboat example uses points near [8th Street and Lincoln Avenue](https://www.steamboatsprings.net/DocumentCenter/View/19425/Downtown-Plan-adopted-422019#page=19)
+and [Safeway on US-40](https://local.safeway.com/safeway/co/steamboat-springs/37500-us-40.html).
+The Granby example uses four coordinates supplied for testing.
+
 ### Walkshed polygons (experimental)
 
-The Walksheds section of the side panel builds experimental polygons around the locations from a street layer served as an ArcGIS FeatureServer ([decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md)). The section is collapsible: open on desktop widths, closed on narrow screens. To try it with a local file:
+To load a local network automatically with `pnpm dev`, set `FLM_LOCAL_NETWORK_GPKG`
+in the ignored `.env.development.local` file to the path of a compatible street
+GeoPackage. If needed, set `FLM_LOCAL_NETWORK_PYTHON` to the Python executable.
+The app starts a read-only service on loopback port 8086 and selects its first
+line layer on startup, including in browsers with an older saved source.
+Developer Settings in Help can select another source for the current tab. Restart
+`pnpm dev` after changing these settings.
+The GeoPackage path and default apply to local development only.
+
+The **Create Walksheds** tab opens **Configure Walksheds**, which builds experimental polygons around the locations from a street layer served as an ArcGIS FeatureServer ([decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md)). The **Add Stations** and **Run Index Analysis** tabs switch to Station Inputs and Index Analysis. The default walk time is 10 minutes for a new project or when resetting defaults. Left and Right Arrow keys move between tabs, and Home and End select the first and last tabs. To try it with a local file:
 
 1. Start the local server for a street GeoPackage by following [`tools/featureserver/README.md`](tools/featureserver/README.md). Keep it running.
 2. Run `pnpm dev` and open `http://127.0.0.1:5173/`.
-3. Add locations, then open **Walksheds**, choose **Set street source…**, paste the layer address ending in `/FeatureServer/0` and save.
-4. Choose the walk time and speed and select **Build**. Changed inputs mark results out of date until the next Build.
+3. Add stations, then open **Help**, expand **Developer Settings**, choose **Set street source…**, paste the layer address ending in `/FeatureServer/0` and save.
+4. Open **Configure Walksheds**, choose the walk time and speed (under Advanced settings), then select **Generate Walksheds**. Changed inputs mark results out of date until the next Build.
 
 `pnpm test:featureserver` runs the 20 checks of the local server (Node and Python 3.9 or newer). The browser walkshed suite, `tests/browser/walkshed.spec.ts`, starts the real Python local server on a synthetic fixture, so `pnpm test:browser` needs Python 3.9 or newer with SQLite built with the R-tree module; run `pnpm build` first as for the other browser tests. Results are experimental and not authoritative.
 
@@ -127,3 +147,50 @@ To recover from an application change, use the prior approved source/release thr
 ## Open decisions
 
 Open decisions are tracked as GitHub issues labeled `decision`.
+
+## Stage-one workspace preview
+
+The default map starts statewide. Add stations using **Add Station on Map**,
+**Add by Coordinates**, or a search result's **Add Station Here** action. Station
+coordinates are WGS 84 decimal degrees. Choose **Move**, move the marker or click
+the map, then **Save move**; **Cancel move** or Escape discards the draft. Coordinate
+editing is the keyboard alternative. **Clear All** asks for confirmation.
+
+The sidebar and Walkshed summary have focusable separators. Arrow keys resize;
+Home/End select their limits. Panels also support pointer resizing and collapse.
+**Layers** controls the basemap, stations, walksheds, pedestrian network and label preset.
+
+Stations are held in the current tab only. Project files, automatic recovery,
+file import, automatic recalculation and index scoring are not implemented. The
+street-source URL remains a separate browser-local preference. Geometry is
+experimental; GeoJSON download is disabled while processing, stale or moving a
+station. Source metadata, debug street layers and inspection remain available
+under **Help > Developer Settings**. Production service approval is unchanged.
+
+### Pedestrian network layer
+
+With a street source connected, **Layers > Pedestrian network** is checked by
+default. Zoom to street/neighborhood scale (zoom 13 or closer) to see teal street
+lines after generating a walkshed, clipped to its boundary plus a 1,000-foot context margin. No network is drawn before generation or after clearing walksheds. The map prompts you to zoom in at wider
+scales. Panning/zooming loads and caches the visible portion of that bounded source network independently
+of walkshed calculations. Turning the layer off leaves analysis and existing
+polygons intact. If display retrieval fails, use **Retry network layer**; a display
+failure does not block analysis. A dense view may require zooming in further.
+The reachable/downloaded debug layers remain separate under Help > Developer Settings.
+See decision 0023 for provisional display safeguards and limitations.
+
+## Separate team-review snapshots
+
+A team-review snapshot may be published separately with Sites while its source
+remains on a GitHub feature branch. This leaves the main-only GitHub Pages
+workflow and environment protections unchanged. Build with the full source
+commit in `GITHUB_SHA` so Help identifies the reviewed version. The static build
+excludes developer-local GeoPackage paths and the loopback street service.
+Without a configured public street source, geometry and index review use the
+explicitly labeled illustrative concept behavior.
+
+Hosting preparation and deployable archives belong under ignored `output/`.
+Keep the source commit, hosted URL and verification results in the review record.
+A later source push does not update this separate snapshot automatically;
+rebuild and publish a new version to update it. Roll back by republishing the
+previous saved version. Main integration still requires human review and merge.
