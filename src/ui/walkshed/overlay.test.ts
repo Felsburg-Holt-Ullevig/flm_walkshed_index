@@ -6,6 +6,7 @@ import {
   WALKSHED_DOWNLOADED_SOURCE_ID,
   WALKSHED_FILL_LAYER_ID,
   WALKSHED_FILL_SOURCE_ID,
+  WALKSHED_OUTLINE_LAYER_ID,
   WALKSHED_STREETS_LAYER_ID,
   WALKSHED_STREETS_SOURCE_ID,
   walkshedOverlay,
@@ -42,10 +43,13 @@ describe('walkshedOverlay', () => {
   it('always has the fill source and layer beneath labels', () => {
     const o = walkshedOverlay([], null);
     expect(Object.keys(o.sources)).toEqual([WALKSHED_FILL_SOURCE_ID]);
-    expect(o.belowLabels.map((l) => l.id)).toEqual([WALKSHED_FILL_LAYER_ID]);
+    expect(o.belowLabels.map((l) => l.id)).toEqual([
+      WALKSHED_FILL_LAYER_ID,
+      WALKSHED_OUTLINE_LAYER_ID,
+    ]);
     expect(o.onTop).toEqual([]);
     const layer = o.belowLabels[0];
-    expect(layer?.type === 'fill' && layer.paint?.['fill-opacity']).toBe(0.3);
+    expect(layer?.type === 'fill' && layer.paint?.['fill-opacity']).toBe(0.18);
   });
 
   it('draws cased street layers above the basemap and outlines the inspected street', () => {
@@ -55,7 +59,10 @@ describe('walkshedOverlay', () => {
       WALKSHED_DOWNLOADED_SOURCE_ID,
       WALKSHED_STREETS_SOURCE_ID,
     ]);
-    expect(o.belowLabels.map((l) => l.id)).toEqual([WALKSHED_FILL_LAYER_ID]);
+    expect(o.belowLabels.map((l) => l.id)).toEqual([
+      WALKSHED_FILL_LAYER_ID,
+      WALKSHED_OUTLINE_LAYER_ID,
+    ]);
     expect(o.onTop.map((l) => l.id)).toEqual([
       `${WALKSHED_DOWNLOADED_LAYER_ID}-casing`,
       WALKSHED_DOWNLOADED_LAYER_ID,
@@ -79,10 +86,20 @@ describe('walkshedOverlay', () => {
       'match',
       ['get', 'bandIdx'],
       0,
-      '#1e40af',
+      '#475569',
       1,
-      '#3b82f6',
-      '#93c5fd',
+      '#64748b',
+      '#94a3b8',
     ]);
+  });
+});
+
+it('hides the fill and outline together and keeps the band expression', () => {
+  const overlay = walkshedOverlay([fill], null, { fillVisible: false });
+  expect(overlay.belowLabels.map((layer) => layer.layout?.visibility)).toEqual(['none', 'none']);
+  expect(overlay.belowLabels[1]).toMatchObject({
+    type: 'line',
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': bandColorExpression(), 'line-width': 1.5, 'line-opacity': 1 },
   });
 });

@@ -20,7 +20,7 @@ const KIND_LABELS: Record<PlaceKind, string> = {
   municipality: 'City or town',
   community: 'Community',
   neighborhood: 'Neighborhood',
-  location: 'Your location',
+  location: 'Your point',
 };
 export const kindLabel = (kind: PlaceKind) => KIND_LABELS[kind];
 

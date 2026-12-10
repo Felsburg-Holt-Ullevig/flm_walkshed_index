@@ -8,6 +8,7 @@ export const LOCATION_BOUNDS = { west: -112.5, south: 34.5, east: -97.5, north: 
 
 export interface Location {
   id: string;
+  number: number;
   name: string;
   /** WGS 84 decimal degrees. */
   lng: number;
@@ -16,13 +17,13 @@ export interface Location {
 
 export interface LocationSet {
   locations: Location[];
-  /** Number used for the next default name; never reused, so names stay distinct. */
+  /** Number to assign to the next point in the current numbering sequence. */
   nextNumber: number;
 }
 
 interface HistoryEntry {
   set: LocationSet;
-  /** The change between this entry and the next state, e.g. "delete Location 2". */
+  /** The change between this entry and the next state, e.g. "delete Point 2". */
   change: string;
 }
 
@@ -33,7 +34,7 @@ export interface LocationsState {
 }
 
 export type LocationsAction =
-  | { type: 'add'; id: string; lng: number; lat: number }
+  | { type: 'add'; id: string; lng: number; lat: number; name?: string }
   | { type: 'move'; id: string; lng: number; lat: number }
   | { type: 'edit'; id: string; name: string; lng: number; lat: number }
   | { type: 'remove'; id: string }
@@ -42,6 +43,7 @@ export type LocationsAction =
   | { type: 'redo' };
 
 export const EMPTY_SET: LocationSet = { locations: [], nextNumber: 1 };
+const CLEAR_CHANGE = 'clear all points';
 
 export function initialState(set: LocationSet = EMPTY_SET): LocationsState {
   return { present: set, past: [], future: [] };
@@ -63,6 +65,21 @@ function commit(state: LocationsState, set: LocationSet, change: string): Locati
   return { present: set, past, future: [] };
 }
 
+function restoreSet(entry: HistoryEntry, present: LocationSet): LocationSet {
+  // Clear All separates numbering sequences in the undo history.
+  if (entry.change === CLEAR_CHANGE) return entry.set;
+  return { ...entry.set, nextNumber: Math.max(present.nextNumber, entry.set.nextNumber) };
+}
+
+export function defaultPointName(number: number): string {
+  return `Point ${number}`;
+}
+
+export function pointReference(point: Pick<Location, 'number' | 'name'>): string {
+  const label = defaultPointName(point.number);
+  return point.name === label ? label : `${point.name} (${label})`;
+}
+
 function nameOf(set: LocationSet, id: string): string | undefined {
   return set.locations.find((location) => location.id === id)?.name;
 }
@@ -71,20 +88,28 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
   const { present } = state;
   switch (action.type) {
     case 'add': {
-      if (present.locations.length >= MAX_LOCATIONS || !inBounds(action.lng, action.lat))
+      if (
+        present.locations.length >= MAX_LOCATIONS ||
+        present.nextNumber >= Number.MAX_SAFE_INTEGER ||
+        !inBounds(action.lng, action.lat)
+      )
         return state;
       if (nameOf(present, action.id) !== undefined) return state;
-      const name = `Location ${present.nextNumber}`;
+      const number = present.nextNumber;
+      const point = {
+        id: action.id,
+        number,
+        name: action.name?.trim() || defaultPointName(number),
+        lng: action.lng,
+        lat: action.lat,
+      };
       return commit(
         state,
         {
-          locations: [
-            ...present.locations,
-            { id: action.id, name, lng: action.lng, lat: action.lat },
-          ],
-          nextNumber: present.nextNumber + 1,
+          locations: [...present.locations, point],
+          nextNumber: number + 1,
         },
-        `add ${name}`,
+        `add ${pointReference(point)}`,
       );
     }
     case 'move': {
@@ -124,22 +149,22 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       );
     }
     case 'remove': {
-      const name = nameOf(present, action.id);
-      if (name === undefined) return state;
+      const point = present.locations.find((location) => location.id === action.id);
+      if (!point) return state;
       return commit(
         state,
         { ...present, locations: present.locations.filter((l) => l.id !== action.id) },
-        `delete ${name}`,
+        `delete ${pointReference(point)}`,
       );
     }
     case 'clear':
       if (present.locations.length === 0) return state;
-      return commit(state, { ...present, locations: [] }, 'clear all locations');
+      return commit(state, EMPTY_SET, CLEAR_CHANGE);
     case 'undo': {
       const entry = state.past.at(-1);
       if (!entry) return state;
       return {
-        present: entry.set,
+        present: restoreSet(entry, present),
         past: state.past.slice(0, -1),
         future: [{ set: present, change: entry.change }, ...state.future],
       };
@@ -148,7 +173,7 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       const entry = state.future[0];
       if (!entry) return state;
       return {
-        present: entry.set,
+        present: restoreSet(entry, present),
         past: [...state.past, { set: present, change: entry.change }],
         future: state.future.slice(1),
       };

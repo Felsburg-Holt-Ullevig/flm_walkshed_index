@@ -1,0 +1,29 @@
+:root {
+  color-scheme: light;
+  font-family: var(--font-body);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-synthesis: none;
+  line-height: var(--leading-normal);
+  font-size: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+body {
+  font-size: var(--text-base);
+}

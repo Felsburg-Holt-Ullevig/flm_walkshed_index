@@ -20,17 +20,30 @@ import {
 import { loadPlaceIndex } from '../../adapters/places-index';
 import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
 import {
+  defaultPointName,
   initialState,
   type Location,
   locationsReducer,
   MAX_LOCATIONS,
+  pointReference,
   redoChange,
   undoChange,
 } from '../../domain/locations';
 import { type Place, zoomFor } from '../../domain/place-search';
-import { LocationsPanel } from '../locations/LocationsPanel';
+import { AppHeader } from '../layout/AppHeader';
+import { BottomDrawer } from '../layout/BottomDrawer';
+import { MapOverlay } from '../layout/MapOverlay';
+import { MessageStack } from '../layout/MessageStack';
+import { selectMapMessages } from '../layout/messages';
+import { NarrowNotice } from '../layout/NarrowNotice';
+import { resultsSummary } from '../layout/results-summary';
+import { Sidebar } from '../layout/Sidebar';
+import { StepSection } from '../layout/StepSection';
 import { locationsOverlay } from '../locations/overlay';
+import { PointsStep } from '../locations/PointsStep';
 import { mergeOverlays } from '../map/compose-style';
+import { Legend } from '../map/Legend';
+import { MapControls } from '../map/MapControls';
 import type {
   BasemapState,
   FeatureInspection,
@@ -38,10 +51,11 @@ import type {
   MapController,
 } from '../map/MapView';
 import { PlaceSearch } from '../search/PlaceSearch';
+import { DeveloperSettings } from '../walkshed/DeveloperSettings';
 import { WALKSHED_INSPECT_LAYER_IDS, walkshedOverlay } from '../walkshed/overlay';
 import { StreetInspector } from '../walkshed/StreetInspector';
 import { useWalkshed } from '../walkshed/use-walkshed';
-import { WalkshedPanel } from '../walkshed/WalkshedPanel';
+import { WalkshedSettingsStep } from '../walkshed/WalkshedSettingsStep';
 
 // The map engine is the largest dependency; loading it separately lets the page shell render first.
 const MapView = lazy(() =>
@@ -58,9 +72,9 @@ function statusMessage(id: BasemapId, state: BasemapState): string {
     case 'ready':
       return id === 'none' ? 'No basemap selected.' : `Basemap style loaded: ${basemap.label}.`;
     case 'partial':
-      return `${state.failedTiles} basemap ${state.failedTiles === 1 ? 'tile' : 'tiles'} did not load. Locations still display.`;
+      return `${state.failedTiles} basemap ${state.failedTiles === 1 ? 'tile' : 'tiles'} did not load. Points still display.`;
     case 'unavailable':
-      return `Basemap unavailable (${state.reason}). Locations still display.`;
+      return `Basemap unavailable (${state.reason}). Points still display.`;
   }
 }
 
@@ -73,7 +87,7 @@ function setAddressParam(name: string, value: string | null): void {
 }
 
 // Matches the stacked layout breakpoint in styles.css.
-const NARROW_QUERY = '(max-width: 48rem)';
+const NARROW_QUERY = '(width < 48rem)';
 
 const isNarrow = () => window.matchMedia(NARROW_QUERY).matches;
 
@@ -98,7 +112,9 @@ export function AppShell() {
   // page offers no control to change it.
   const [basemapId] = useState(() => basemapFromAddress(window.location.search));
   const [labels, setLabels] = useState(() => labelsFromAddress(window.location.search));
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [pointsVisible, setPointsVisible] = useState(true);
+  const [walkshedsVisible, setWalkshedsVisible] = useState(true);
+
   const chooseLabels = useCallback((walkshed: boolean) => {
     setLabels(walkshed ? 'walkshed' : 'original');
     setAddressParam('labels', walkshed ? null : 'original');
@@ -114,8 +130,11 @@ export function AppShell() {
     initialState(loadLocations() ?? undefined),
   );
   const locations = history.present.locations;
+  const [initialPoints] = useState(locations);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
+  const mapArea = useRef<HTMLDivElement>(null);
   const controller = useRef<MapController | null>(null);
   const [saved, setSaved] = useState(true);
 
@@ -128,12 +147,25 @@ export function AppShell() {
     if (addMode && locations.length >= MAX_LOCATIONS) setAddMode(false);
   }, [addMode, locations.length]);
 
-  const add = useCallback((lng: number, lat: number) => {
-    const id = crypto.randomUUID();
-    dispatch({ type: 'add', id, lng, lat });
-    setSelectedId(id);
-    setNotice(null);
-  }, []);
+  const add = useCallback(
+    (lng: number, lat: number) => {
+      if (locations.length >= MAX_LOCATIONS) return;
+      const id = crypto.randomUUID();
+      dispatch({ type: 'add', id, lng, lat });
+      setSelectedId(id);
+      setNotice({
+        text: `Added ${defaultPointName(history.present.nextNumber)}.`,
+        action: {
+          label: 'Undo',
+          run: () => {
+            dispatch({ type: 'undo' });
+            setNotice(null);
+          },
+        },
+      });
+    },
+    [history.present.nextNumber, locations.length],
+  );
   const undo = useCallback(() => {
     dispatch({ type: 'undo' });
     setNotice(null);
@@ -143,12 +175,13 @@ export function AppShell() {
     setNotice(null);
   }, []);
   const toggleAddMode = useCallback(() => {
+    if (!addMode) setPointsVisible(true);
     setAddMode((on) => {
       if (!on && isNarrow())
         document.querySelector('.map-area')?.scrollIntoView({ block: 'nearest' });
       return !on;
     });
-  }, []);
+  }, [addMode]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -172,14 +205,15 @@ export function AppShell() {
   const walkshedLayers = useMemo(
     () =>
       walkshedOverlay(walkshed.fill, walkshed.streets, {
+        fillVisible: walkshedsVisible,
         downloaded: walkshed.downloaded,
         selectedFsId: walkshed.inspection?.fsId ?? null,
       }),
-    [walkshed.fill, walkshed.streets, walkshed.downloaded, walkshed.inspection],
+    [walkshed.fill, walkshed.streets, walkshed.downloaded, walkshed.inspection, walkshedsVisible],
   );
   const locationLayers = useMemo(
-    () => locationsOverlay(locations, selectedId, glyphs),
-    [locations, selectedId, glyphs],
+    () => locationsOverlay(locations, selectedId, glyphs, { visible: pointsVisible }),
+    [locations, selectedId, glyphs, pointsVisible],
   );
   const overlays = useMemo(
     () => mergeOverlays(walkshedLayers, locationLayers),
@@ -187,14 +221,14 @@ export function AppShell() {
   );
   const interaction = useMemo<LocationInteraction>(
     () => ({
-      items: locations,
+      items: pointsVisible ? locations : [],
       selectedId,
       addMode,
       onAdd: add,
       onSelect: setSelectedId,
       onMove: (id, lng, lat) => dispatch({ type: 'move', id, lng, lat }),
     }),
-    [locations, selectedId, addMode, add],
+    [locations, selectedId, addMode, add, pointsVisible],
   );
 
   const pick = walkshed.inspect;
@@ -239,38 +273,131 @@ export function AppShell() {
       }
       setNotice({
         text: `Showing ${place.name}.`,
-        action: { label: 'Add location here', run: () => add(place.lng, place.lat) },
+        action: { label: 'Add Point Here', run: () => add(place.lng, place.lat) },
       });
     },
     [add],
   );
 
-  const shownNotice: Notice | null = addMode
-    ? { text: 'Click the map to add a location. Press Esc to stop.' }
-    : notice;
-
   return (
     <div className="app">
       <a className="skip-link" href="#panel">
-        Skip to locations
+        Skip to Analysis Steps
       </a>
-      <header className="app-header">
-        <h1>First/Last Mile Walkshed Index</h1>
+      <AppHeader>
         <PlaceSearch
           places={searchable}
           error={placesError}
           onFocus={loadPlaces}
           onChoose={choosePlace}
         />
-      </header>
+      </AppHeader>
+      <NarrowNotice />
       <main className="app-body">
-        <aside
-          id="panel"
-          className="panel"
-          aria-label="Locations, walksheds and map options"
+        {/* MapLibre labels its canvas as the "Map" region, so this wrapper adds no landmark. */}
+        <div
+          ref={mapArea}
+          className="map-area"
           tabIndex={-1}
+          data-points-visible={pointsVisible}
+          data-walksheds-visible={walkshedsVisible}
+          data-basemap={basemapId}
+          data-basemap-state={basemapState.kind}
+          data-walkshed-state={walkshed.state}
+          data-walkshed-count={walkshed.fillCount}
+          data-walkshed-streets={walkshed.streetCount}
+          data-walkshed-downloaded={walkshed.downloadedCount}
         >
-          <LocationsPanel
+          <div className="map-frame">
+            <Suspense fallback={null}>
+              <MapView
+                basemapId={basemapId}
+                labels={labels}
+                overlays={overlays}
+                onBasemapState={onBasemapState}
+                locations={interaction}
+                controller={controller}
+                initialPoints={initialPoints}
+                inspect={featureInspection}
+              />
+            </Suspense>
+            <MapControls
+              zoomIn={() => controller.current?.zoomIn()}
+              zoomOut={() => controller.current?.zoomOut()}
+              fit={() => controller.current?.fitPoints(locations)}
+              hasPoints={locations.length > 0}
+            >
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={pointsVisible}
+                  onChange={(event) => setPointsVisible(event.currentTarget.checked)}
+                />
+                Points
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={walkshedsVisible}
+                  onChange={(event) => setWalkshedsVisible(event.currentTarget.checked)}
+                />
+                Walksheds
+              </label>
+              <hr />
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={labels === 'walkshed'}
+                  onChange={(event) => chooseLabels(event.currentTarget.checked)}
+                />
+                Simplified Basemap Labels
+              </label>
+            </MapControls>
+            {walkshed.inspection && walkshed.inspectionContext && (
+              <MapOverlay slot="top-left">
+                {' '}
+                <StreetInspector
+                  key={walkshed.inspection.fsId}
+                  inspection={walkshed.inspection}
+                  context={walkshed.inspectionContext}
+                  onClose={walkshed.closeInspection}
+                />{' '}
+              </MapOverlay>
+            )}
+            <Legend
+              initiallyOpen={startOpen}
+              points={pointsVisible}
+              walksheds={walkshedsVisible}
+              generated={walkshed.fillCount > 0}
+            />
+          </div>
+          <MessageStack
+            onDismiss={(id) => {
+              if (id === 'notice') setNotice(null);
+              mapArea.current?.focus({ preventScroll: true });
+            }}
+            messages={selectMapMessages({
+              addMode,
+              notice,
+              walkshedsStale: walkshed.panel.hasResults && walkshed.panel.stale,
+              ...(walkshed.panel.canBuild && { onUpdateWalksheds: walkshed.panel.onBuild }),
+              basemap: { kind: basemapState.kind, text: statusMessage(basemapId, basemapState) },
+            })}
+          />
+        </div>
+        <Sidebar footer={<DeveloperSettings {...walkshed.panel} />}>
+          <PointsStep
+            nextNumber={history.present.nextNumber}
+            onAddCoordinates={(lng, lat, name) => {
+              const id = crypto.randomUUID();
+              dispatch({ type: 'add', id, lng, lat, name });
+              setSelectedId(id);
+              controller.current?.flyTo(lng, lat);
+              setNotice({
+                text: `Added ${pointReference({ number: history.present.nextNumber, name: name.trim() || defaultPointName(history.present.nextNumber) })}.`,
+                action: { label: 'Undo', run: undo },
+              });
+            }}
             locations={locations}
             selectedId={selectedId}
             addMode={addMode}
@@ -280,7 +407,15 @@ export function AppShell() {
             onSelect={setSelectedId}
             onZoomTo={(location: Location) => controller.current?.flyTo(location.lng, location.lat)}
             onEdit={(id, name, lng, lat) => dispatch({ type: 'edit', id, name, lng, lat })}
-            onRemove={(id) => dispatch({ type: 'remove', id })}
+            onRemove={(id) => {
+              const point = locations.find((item) => item.id === id);
+              if (!point) return;
+              dispatch({ type: 'remove', id });
+              setNotice({
+                text: `Deleted ${pointReference(point)}.`,
+                action: { label: 'Undo', run: undo },
+              });
+            }}
             onUndo={undo}
             onRedo={redo}
             onClear={() => {
@@ -288,81 +423,31 @@ export function AppShell() {
               dispatch({ type: 'clear' });
               setAddMode(false);
               setNotice({
-                text: `Cleared ${count} ${count === 1 ? 'location' : 'locations'}.`,
+                text: `Cleared ${count} ${count === 1 ? 'point' : 'points'}.`,
                 action: { label: 'Undo', run: undo },
               });
             }}
           />
           {!saved && (
-            <p className="hint panel-content">
-              Browser storage is unavailable; locations will not be kept after reload.
+            <p className="hint hint--warning">
+              Browser storage is unavailable; points will not be kept after reload.
             </p>
           )}
-          <WalkshedPanel {...walkshed.panel} defaultOpen={startOpen} />
-          {/* Narrow screens stack the panel above the map, so the options start collapsed there. */}
-          <details className="panel-options" open={startOpen}>
-            <summary>Map options</summary>
-            <div className="panel-content">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={labels === 'walkshed'}
-                  onChange={(event) => chooseLabels(event.currentTarget.checked)}
-                />
-                <span>Walkshed labels</span>
-              </label>
-            </div>
-          </details>
-          <p className="build panel-content">Build {__APP_COMMIT__}</p>
-        </aside>
-        {/* MapLibre labels its canvas as the "Map" region, so this wrapper adds no landmark. */}
-        <div
-          className="map-area"
-          data-basemap={basemapId}
-          data-basemap-state={basemapState.kind}
-          data-walkshed-state={walkshed.state}
-          data-walkshed-count={walkshed.fillCount}
-          data-walkshed-streets={walkshed.streetCount}
-          data-walkshed-downloaded={walkshed.downloadedCount}
-        >
-          <Suspense fallback={null}>
-            <MapView
-              basemapId={basemapId}
-              labels={labels}
-              overlays={overlays}
-              onBasemapState={onBasemapState}
-              locations={interaction}
-              controller={controller}
-              inspect={featureInspection}
-            />
-          </Suspense>
-          {walkshed.inspection && walkshed.inspectionContext && (
-            <StreetInspector
-              key={walkshed.inspection.fsId}
-              inspection={walkshed.inspection}
-              context={walkshed.inspectionContext}
-              onClose={walkshed.closeInspection}
-            />
-          )}
-          <div
-            role="status"
-            className="map-status"
-            data-kind={shownNotice ? 'notice' : basemapState.kind}
-          >
-            {shownNotice ? (
-              <>
-                {shownNotice.text}
-                {shownNotice.action && (
-                  <button type="button" className="notice-action" onClick={shownNotice.action.run}>
-                    {shownNotice.action.label}
-                  </button>
-                )}
-              </>
-            ) : (
-              statusMessage(basemapId, basemapState)
-            )}
-          </div>
-        </div>
+          <WalkshedSettingsStep
+            {...walkshed.panel}
+            defaultOpen={startOpen}
+            pointCount={locations.length}
+          />
+          <StepSection id="step-index" title="Index Analysis" inactive />
+        </Sidebar>
+        <BottomDrawer
+          title="Results"
+          summary={resultsSummary({
+            status: walkshed.panel.status.kind,
+            hasResults: walkshed.panel.hasResults,
+            rows: walkshed.panel.debug.locations,
+          })}
+        />
       </main>
     </div>
   );

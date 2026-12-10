@@ -4,10 +4,10 @@ import {
   type MapLayerMouseEvent,
   type MapLayerTouchEvent,
   Map as MapLibreMap,
-  NavigationControl,
   ScaleControl,
   setWorkerUrl,
 } from 'maplibre-gl';
+import { pointsBounds } from './bounds';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre looks for its worker beside its own module, which does not survive bundling. Vite
 // emits the self-contained worker as a separate asset and supplies its final address.
@@ -38,6 +38,7 @@ interface MapViewProps {
   overlays: OverlayStyle;
   onBasemapState: (state: BasemapState) => void;
   locations?: LocationInteraction;
+  initialPoints?: readonly { lng: number; lat: number }[];
   controller?: RefObject<MapController | null>;
   inspect?: FeatureInspection | undefined;
 }
@@ -62,6 +63,10 @@ export interface LocationInteraction {
 }
 
 export interface MapController {
+  getZoom: () => number;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fitPoints: (points: readonly { lng: number; lat: number }[]) => void;
   /** Without a zoom, zooms in to at least street level. */
   flyTo: (lng: number, lat: number, zoom?: number) => void;
   /**
@@ -73,6 +78,8 @@ export interface MapController {
 }
 
 /** Opening view: downtown Denver at a station-area scale. */
+const motion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? { duration: 0 } : {};
 const INITIAL_VIEW = { center: [-105.0, 39.7535] as [number, number], zoom: 14 };
 
 // Colorado with a margin; the state basemap has no content beyond its borders.
@@ -98,8 +105,10 @@ export function MapView({
   onBasemapState,
   locations,
   controller,
+  initialPoints,
   inspect,
 }: MapViewProps) {
+  const openingPoints = useRef(initialPoints);
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loaded, setLoaded] = useState<LoadedBasemap | null>(null);
@@ -128,8 +137,12 @@ export function MapView({
     const map = new MapLibreMap({
       container: container.current,
       style: composeStyle(null, overlaysRef.current),
-      center: INITIAL_VIEW.center,
-      zoom: INITIAL_VIEW.zoom,
+      ...(openingPoints.current?.length
+        ? {
+            bounds: pointsBounds(openingPoints.current),
+            fitBoundsOptions: { padding: 72, maxZoom: 16 },
+          }
+        : INITIAL_VIEW),
       maxBounds: MAX_BOUNDS,
       dragRotate: false,
       pitchWithRotate: false,
@@ -138,9 +151,33 @@ export function MapView({
     });
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
-    map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    // Top left: the attribution line along the bottom wraps and would cover it.
-    map.addControl(new ScaleControl({ unit: 'imperial', maxWidth: 120 }), 'top-left');
+    map.addControl(new ScaleControl({ unit: 'imperial', maxWidth: 120 }), 'bottom-right');
+    const updateView = () => {
+      const bounds = map.getBounds();
+      const element = map.getContainer();
+      element.dataset.zoom = map.getZoom().toFixed(2);
+      element.dataset.bounds = [
+        bounds.getWest(),
+        bounds.getSouth(),
+        bounds.getEast(),
+        bounds.getNorth(),
+      ]
+        .map((coordinate) => coordinate.toFixed(5))
+        .join(',');
+    };
+    const frame = container.current.parentElement;
+    const attribution = map.getContainer().querySelector('.maplibregl-ctrl-attrib-inner');
+    const attributionObserver = new ResizeObserver(() => {
+      if (attribution) {
+        frame?.style.setProperty(
+          '--map-attribution-height',
+          `${attribution.getBoundingClientRect().height}px`,
+        );
+      }
+    });
+    if (attribution) attributionObserver.observe(attribution);
+    map.on('load', updateView);
+    map.on('moveend', updateView);
     map.on('error', (event: MapEventType['error']) => {
       const sourceId = (event as { sourceId?: unknown }).sourceId;
       if (typeof sourceId === 'string' && sourceId.startsWith('basemap')) tileFailures.current++;
@@ -148,6 +185,8 @@ export function MapView({
     });
     mapRef.current = map;
     return () => {
+      attributionObserver.disconnect();
+      frame?.style.removeProperty('--map-attribution-height');
       mapRef.current = null;
       map.remove();
     };
@@ -156,8 +195,24 @@ export function MapView({
   useEffect(() => {
     if (!controller) return;
     controller.current = {
+      getZoom: () => mapRef.current?.getZoom() ?? INITIAL_VIEW.zoom,
+      zoomIn: () => {
+        mapRef.current?.zoomIn(motion());
+      },
+      zoomOut: () => {
+        mapRef.current?.zoomOut(motion());
+      },
+      fitPoints: (points) => {
+        if (points.length)
+          mapRef.current?.fitBounds(pointsBounds(points), {
+            padding: 72,
+            maxZoom: 16,
+            ...motion(),
+          });
+      },
       flyTo: (lng, lat, zoom) =>
         mapRef.current?.flyTo({
+          ...motion(),
           center: [lng, lat],
           zoom: zoom ?? Math.max(mapRef.current.getZoom(), 15),
         }),
