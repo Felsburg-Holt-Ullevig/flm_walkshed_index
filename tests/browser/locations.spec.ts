@@ -91,7 +91,7 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Latitude').fill('51.5');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('in or near Colorado');
   await page.getByRole('button', { name: 'Cancel' }).click();
 

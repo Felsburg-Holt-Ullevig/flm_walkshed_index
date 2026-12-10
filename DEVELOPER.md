@@ -194,3 +194,9 @@ Keep the source commit, hosted URL and verification results in the review record
 A later source push does not update this separate snapshot automatically;
 rebuild and publish a new version to update it. Roll back by republishing the
 previous saved version. Main integration still requires human review and merge.
+
+The December 10, 2026 team-review snapshot is available at
+[the public concept preview](https://flm-walkshed-team-preview-20261210.fhu-ai-team-8037.chatgpt.site).
+It displays source commit `f5d2364` in Help. Its source branch is
+`codex/team-preview-2026-12-10`; subsequent documentation/test-only commits do
+not change that deployed application artifact.
