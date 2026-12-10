@@ -107,8 +107,6 @@ Colour option A, adopted in [decision 0018](../decisions/0018-workspace-layout-a
   | `--text-lg` | 17px | Application title |
   | `--text-xl` | 20px | Dialog titles |
 
-- **Point rows** show a numbered marker and a single line for the name. The assigned number stays with the point on the map and in the list. Default names use that number, and custom names include it in add and delete notices. New points continue the sequence until Clear All restarts it at 1. Undoing Clear All restores the previous points and their numbering sequence. The list has an outer border and no dividers between rows. Truncate long names in the list and show the full name and selectable coordinates in the point action menu. Long lists scroll with the sidebar on desktop and with the page in the stacked layout.
-- **Walk Time** marks 15, 30, 45, and 60 minutes on the slider while supporting one-minute adjustments.
 - **Numbers that align** (coordinates, counts, minutes) use tabular figures. Coordinates show five decimals, latitude first, with an ASCII hyphen-minus so they paste cleanly.
 - **Headings follow the page outline:**
   - h1 is the application title.
@@ -144,7 +142,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 
 | Component | Pattern | Use for | Notes |
 |---|---|---|---|
-| `StepSection` | APG accordion item (heading + button + region) | Each numbered workflow step | Collapsed steps show a one-line summary and status pills. `inactive` renders a heading only. |
+| `StepSection` | APG accordion item (heading + button + region) | Each workflow step | Headings are unnumbered. Collapsed steps show a one-line summary and status pills. `inactive` renders a heading only. |
 | `Disclosure` | Button with `aria-expanded` + region | Advanced Settings, Developer Settings, Legend, narrow header menu | Opening does not move focus. |
 | `Popover` | Non-modal, anchored, DOM-adjacent to its trigger | Map Layers; future small option sets | Escape and outside click close it; focus returns to the trigger. |
 | `MenuButton` | APG menu button | Per-item actions (row ⋯ menus); future Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. |
@@ -155,6 +153,9 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 | Buttons (`.button` variants, `controls.css`) | — | Actions | One primary button per step. Secondary is the default. Ghost for icon triggers. Danger for destructive secondary actions. `link-button` for low-emphasis actions such as Clear Walksheds. |
 | Fields (`.field-label`, `.field-input`, `.field-error`, `.field-hint`) | Label above input | All text entry | Errors sit under their own field, linked by `aria-describedby`, with `aria-invalid`. Focus moves to the first invalid field on submit. |
 | Icons (`src/ui/icons.tsx`) | 24-unit stroke SVG, `currentColor` | Controls and status | Decorative only (`aria-hidden`). The control has visible text or an `aria-label`. Draw new icons in the same style; do not import an icon library without a dependency decision. |
+
+- **Point rows** show a numbered marker and one line for the name. Default names use the marker number, and add and delete notices show it alongside custom names. The list has an outer border and no dividers between rows. Truncate long names in the list and show the full name and selectable coordinates in the point action menu. Long lists scroll with the sidebar on desktop and with the page in the stacked layout. [Decision 0022](../decisions/0022-stable-point-numbers.md) defines how numbers are assigned and retained.
+- **Walk Time** marks 15, 30, 45, and 60 minutes on the slider and supports one-minute adjustments.
 
 ---
 

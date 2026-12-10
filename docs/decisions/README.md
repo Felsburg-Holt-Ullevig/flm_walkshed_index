@@ -51,3 +51,4 @@ The concrete condition that would reopen the decision.
 | 0019 | ["Point" as the interface term for user-defined origins](0019-point-as-the-interface-term.md) | Accepted for the interface; data and export terms pending the data model revision | 2026-12-07 |
 | 0020 | [Add points by typed coordinates](0020-add-points-by-coordinates.md) | Accepted for the prototype | 2026-12-07 |
 | 0021 | [Neutral walkshed fill with an outline](0021-neutral-walkshed-fill-with-outline.md) | Accepted for experimental development | 2026-12-07 |
+| 0022 | [Stable point numbers as display labels](0022-stable-point-numbers.md) | Accepted for the prototype | 2026-12-10 |

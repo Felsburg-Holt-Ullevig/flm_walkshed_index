@@ -9,7 +9,7 @@ The first map shell was a working prototype for the basemap and the experimental
 ## Decision
 - **Layout.**
   - A navy header holds the title, place search, an environment label, Help (an in-app dialog), and Methodology and User Guide (text links opening in new tabs).
-  - A left sidebar of numbered, collapsible steps: Points, Walkshed Settings, and Index Analysis shown inactive until its method is approved.
+  - A left sidebar has unnumbered workflow headings. Points and Walkshed Settings are collapsible. Index Analysis appears as an inactive heading until its method is approved.
   - The map fills the remaining width. It has fixed overlay slots: messages top-center, controls top-right, legend bottom-left, contextual cards top-left, scale and attribution bottom-right.
   - A results drawer sits below the map.
   - Below 48rem the regions stack: header, map, steps, results.
