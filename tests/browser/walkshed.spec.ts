@@ -277,7 +277,7 @@ test('clicking a reachable street shows its details, which stay open for copying
   const card = inspector(page);
   await expect(card.getByRole('heading', { level: 2 })).toContainText('Street');
   await expect(card.locator('tr[data-reach="partly"]')).toContainText(
-    'The location snapped onto this street.',
+    'The point snapped onto this street.',
   );
   await expect(card.getByRole('row', { name: 'highway footway' })).toBeVisible();
   await expect(card.getByRole('row', { name: 'name (null)' })).toBeVisible();
