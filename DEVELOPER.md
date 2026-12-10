@@ -45,7 +45,13 @@ Run these from the repository root.
 
 The page opens the map application shell. Add `?view=network-review` to the address for the experimental network-review harness. `?basemap=` selects a basemap style (`walking` (default), `muted`, `standard`, `dark`, `contrast`, `minimal`, `walking`, `tinted`, `images` or `none`) and `?labels=original` turns off the walkshed label preset. The page has no basemap-style control, so a style is chosen only by editing the address; the label option in the panel keeps `labels=` in the address.
 
+Walking uses a muted Interstate shield, omits city dots, and shows major streets from zoom 11.2 and local street lines from zoom 13.5. Walking omits rail ties at all zooms. Rail lines stay at 35% opacity through zoom 14.1 and gradually reach 85% at zoom 16 with the default source. Highway shields are spaced farther apart below zoom 11. With Simplified Basemap Labels enabled, local street names start at zoom 14. It keeps the published shield shape and route-number text.
+
 The default basemap loads from the State of Colorado OIT service at `ti-cooit.img.arcgis.com`; the alternate image basemap loads from `gis.colorado.gov`. `VITE_OIT_VECTOR_BASEMAP_URL` and `VITE_OIT_RASTER_BASEMAP_URL` replace those service addresses at build time. They hold public addresses only, never credentials. See [decision 0014](docs/decisions/0014-map-renderer-and-provisional-basemap.md) and [decision 0015](docs/decisions/0015-basemap-styles-labels-and-caching.md).
+
+For a secured ArcGIS Online test layer, enter the HTTPS layer address without query parameters and paste a current token into **ArcGIS Access Token (optional)**. The app keeps the token in memory until reload or until you replace or clear it. Saving an empty token field clears the current token. Remove authorization headers from any network capture before sharing it. [Decision 0023](docs/decisions/0023-session-only-arcgis-street-source-tokens.md) defines the credential policy.
+
+In Developer Settings, enable **Show Reachable Streets** and **Show Snap Connections** to see dashed blue lines from points to their routing starts. Lines show successful runs with a nonzero snap distance and disappear when the point moves. The connection is a diagnostic and does not count toward walk time.
 
 Production builds register a service worker (`public/sw.js`) that caches basemap responses; development (`pnpm dev`) does not. To clear it, use the browser's site-data controls, or change `CACHE_NAME` in `sw.js`. `node scripts/build-place-labels.mjs` rebuilds `public/data/place-labels.geojson` from public Census and USGS services and OpenStreetMap (set `OVERPASS_URL` to use another Overpass API instance); see `public/data/README.md`.
 

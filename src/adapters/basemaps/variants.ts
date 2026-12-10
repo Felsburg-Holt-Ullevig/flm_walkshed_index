@@ -1,5 +1,6 @@
 import type { BasemapStyle, LayerSpecification } from './basemap';
 import { BASEMAP_LAYER_PREFIX } from './basemap';
+import { INTERSTATE_SPRITE, WALKING_INTERSTATE_SPRITE } from './interstate-shield';
 import { parseColor, type Rgba } from './muted';
 
 /**
@@ -13,6 +14,7 @@ export type BasemapVariant = 'dark' | 'contrast' | 'minimal' | 'walking' | 'tint
 
 type Layer = Record<string, unknown> & {
   type: string;
+  minzoom?: number;
   paint?: Record<string, unknown>;
   layout?: Record<string, unknown>;
 };
@@ -40,11 +42,18 @@ const OTHER_PUBLIC_LANDS =
 /** Walking focus: park fill, water, trail green, and how far rail is lightened. */
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
-const LAND_GREY = '#F0F0F0';
+const LAND_GREY = '#F5F5F5';
+const WALKING_LOCAL_ROADS_MIN_ZOOM = 13.5;
+const WALKING_MAJOR_ROADS_MIN_ZOOM = 11.2;
 const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
 const RAIL_LIGHTEN = 0.7;
-/** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
-const RAIL_TIE_OPACITY = 0.3;
+const OVERVIEW_SHIELD_END_ZOOM = 11;
+const RAIL_OPACITY_FAR = 0.35;
+const RAIL_OPACITY_NEAR = 0.85;
+// Around the 1,000 ft and 300 ft scale readings in Denver, respectively.
+const RAIL_EASE_FROM = 14.1;
+const RAIL_EASE_TO = 16;
+const OVERVIEW_SHIELD_SPACING = 850;
 /** Trails are wider and darker at overview zooms and ease off between these zoom levels. */
 const TRAIL_EASE_FROM = 15;
 const TRAIL_EASE_TO = 17;
@@ -162,6 +171,9 @@ const RULES: Record<BasemapVariant, VariantRules> = {
   // drawn solid, green and wide (easing off when zoomed in) and rail is pale and faded.
   walking: {
     background: LAND_GREY,
+    hide: (source, layer) =>
+      (source === 'Colorado City Point Locations' && layer.type === 'circle') ||
+      (source === 'Rail Lines' && layer.type === 'symbol' && onIcon(layer)),
     recolor: (c, key, layer) => {
       if (onIcon(layer)) return c;
       const source = String(layer['source-layer']);
@@ -187,6 +199,28 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       return muted(c, key, 0.4);
     },
     adjust: (layer, source) => {
+      if (source === 'Major Roads' && layer.type === 'line')
+        layer.minzoom = Math.max(layer.minzoom ?? 0, WALKING_MAJOR_ROADS_MIN_ZOOM);
+      if (source === 'Local Roads' && layer.minzoom !== undefined)
+        layer.minzoom = Math.min(layer.minzoom, WALKING_LOCAL_ROADS_MIN_ZOOM);
+      if (source === 'Highway - Labels/label' && layer.layout) {
+        const layout = layer.layout;
+        if (layout['icon-image'] === INTERSTATE_SPRITE)
+          layout['icon-image'] = WALKING_INTERSTATE_SPRITE;
+        const spacing = layout['symbol-spacing'];
+        if (
+          layout['symbol-placement'] === 'line' &&
+          (spacing === undefined || typeof spacing === 'number')
+        )
+          layout['symbol-spacing'] = [
+            'step',
+            ['zoom'],
+            Math.max(OVERVIEW_SHIELD_SPACING, spacing ?? 250),
+            OVERVIEW_SHIELD_END_ZOOM,
+            spacing ?? 250,
+          ];
+      }
+
       const paint = layer.paint;
       if (!paint) return;
       if (source === 'COTREX' && layer.type === 'line') {
@@ -206,8 +240,21 @@ const RULES: Record<BasemapVariant, VariantRules> = {
         paint['fill-color'] = 'rgba(0, 0, 0, 0)';
       // A fill opacity would blend the park green into the colour beneath it.
       if (layer.type === 'fill' && PARKS.test(source)) delete paint['fill-opacity'];
-      if (source === 'Rail Lines' && layer.type === 'symbol')
-        paint['icon-opacity'] = RAIL_TIE_OPACITY;
+      if (source === 'Rail Lines' && layer.type === 'line') {
+        const opacity = paint['line-opacity'];
+        if (opacity === undefined || typeof opacity === 'number') {
+          const sourceOpacity = opacity ?? 1;
+          paint['line-opacity'] = [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            RAIL_EASE_FROM,
+            sourceOpacity * RAIL_OPACITY_FAR,
+            RAIL_EASE_TO,
+            sourceOpacity * RAIL_OPACITY_NEAR,
+          ];
+        }
+      }
     },
   },
   // The muted greys shifted towards a pale blue drawn from the CDOT dark blue.

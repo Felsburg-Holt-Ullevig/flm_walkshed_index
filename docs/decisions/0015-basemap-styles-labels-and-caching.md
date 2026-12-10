@@ -29,10 +29,16 @@ Every style is a rewrite of the published style as it loads, keyed to tile data 
 - dark;
 - high contrast;
 - minimal;
-- walking focus (default), limited to trails, parks and water because the tiles have no pedestrian infrastructure. Background `#F0F0F0`, every park filled `#C3ECB2` and every water fill and line `#AADAFF`. Pattern fills such as wetland and ice keep their sprite images, and dams, weirs, locks and spillways stay pale grey; the city-limit fill is made transparent so city land and parks show those exact colours. Trails are a soft mid-green line, only a step darker than the park fill, wider at overview zooms and narrowing and lightening between zoom 15 and 17; their names keep a dark green text colour. Rail is a pale grey with faded ties. The rail tile layer has no attributes, so light rail, commuter rail and freight cannot be told apart and all rail is treated alike;
+- walking focus (default), with colour reserved for trails, parks and water because the tiles have no pedestrian infrastructure. Background `#F5F5F5`, park fill `#C3ECB2` and water fills and lines `#AADAFF`. Pattern fills such as wetland and ice keep their sprite images. Dams, weirs, locks and spillways stay pale grey. The city-limit fill is transparent. Trails are soft green, wider at overview zooms and narrower and lighter between zoom 15 and 17, with dark green names;
 - tinted.
 
 The published style, the dynamic map service and a plain background remain available. `?basemap=` selects a style. The application offers no style switcher; a style is chosen only by editing the address, and an unrecognised name opens the default.
+
+**Walking detail by zoom**
+
+- Show major street lines from zoom 11.2 and local street lines from zoom 13.5 in the current source style, subject to tile availability. With the default walkshed label preset, local street names start at zoom 14.
+- Omit city dots across zoom levels and retain place names. Mute Interstate shield colours while preserving shield shape and route-number text. Below zoom 11, increase highway shield spacing to at least 850 px. At zoom 11 and above, keep the selected label preset's spacing.
+- Omit rail ties at all zooms. Draw pale grey rail lines at 35% of source opacity through zoom 14.1, rising linearly to 85% at zoom 16. Increased contrast at close zooms helps reveal rail crossings when examining walkshed gaps. The tile layer has no attributes that distinguish light rail, commuter rail and freight.
 
 **Labels**
 A walkshed label preset (default; `?labels=original` disables it):

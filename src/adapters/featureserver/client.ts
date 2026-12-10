@@ -17,7 +17,7 @@ export const STOPPED = 'Street download stopped: ';
 
 export type FetchLike = (
   url: string,
-  init: { signal: AbortSignal },
+  init: RequestInit & { signal: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export interface SquarePayload {
@@ -58,9 +58,35 @@ function serverErrorMessage(what: string, err: Record<string, unknown>): string 
   return `${FAILED}${what}: server error ${code}${message}${detailPart}`;
 }
 
+function arcgisAccessError(code: unknown): string | null {
+  switch (code) {
+    case 498:
+      return `${FAILED}ArcGIS rejected the token (498). Enter a fresh token that can access this layer and is valid for this app address.`;
+    case 499:
+      return `${FAILED}ArcGIS requires a token (499). Enter an access token in Street Source and save.`;
+    case 403:
+      return `${FAILED}the server denied access (403). Verify that your account or token can query this layer.`;
+    default:
+      return null;
+  }
+}
+
 export class FeatureServerClient {
   private readonly fetchImpl: FetchLike;
   private readonly metadata = new Map<string, MetadataCheck>();
+
+  private credentials: { url: string; token: string } | null = null;
+  private credentialRevision = 0;
+
+  setCredentials(url: string | null, token?: string): boolean {
+    const next = url?.startsWith('https://') && token ? { url, token } : null;
+    if (this.credentials?.url === next?.url && this.credentials?.token === next?.token)
+      return false;
+    this.credentials = next;
+    this.credentialRevision++;
+    this.metadata.clear();
+    return true;
+  }
 
   constructor(fetchImpl?: FetchLike) {
     this.fetchImpl = fetchImpl ?? ((url, init) => fetch(url, init));
@@ -75,6 +101,7 @@ export class FeatureServerClient {
     signal: AbortSignal | null,
     timeoutMs: number,
   ): Promise<MetadataCheck> {
+    const revision = this.credentialRevision;
     const outcome = await this.requestJson(`${url}?f=json`, 'metadata', signal, timeoutMs);
     let check: MetadataCheck;
     if ('error' in outcome) check = { ok: false, error: outcome.error };
@@ -82,7 +109,7 @@ export class FeatureServerClient {
       check = checkMetadata(outcome.json, DEFAULT_PRESET);
       if (!check.ok) check = { ok: false, error: FAILED + check.error };
     }
-    this.metadata.set(url, check);
+    if (revision === this.credentialRevision) this.metadata.set(url, check);
     return check;
   }
 
@@ -151,6 +178,17 @@ export class FeatureServerClient {
     signal: AbortSignal | null,
     timeoutMs: number,
   ): Promise<RequestOutcome> {
+    const credentials = this.credentials;
+    const token =
+      credentials &&
+      (requestUrl.startsWith(`${credentials.url}?`) ||
+        requestUrl.startsWith(`${credentials.url}/query?`))
+        ? credentials.token
+        : null;
+    const query = token ? new URL(requestUrl) : null;
+    // ArcGIS Online rejects browser preflights for some query URLs with parameters.
+    const postQuery = query?.pathname.endsWith('/query') === true;
+    const endpoint = postQuery && query ? query.origin + query.pathname : requestUrl;
     const aborted: RequestOutcome = { error: ABORTED, aborted: true };
     if (signal?.aborted) return aborted;
     const controller = new AbortController();
@@ -168,15 +206,33 @@ export class FeatureServerClient {
     try {
       let resp: Awaited<ReturnType<FetchLike>>;
       try {
-        resp = await this.fetchImpl(requestUrl, { signal: controller.signal });
+        resp = await this.fetchImpl(endpoint, {
+          signal: controller.signal,
+          ...(postQuery && query ? { method: 'POST', body: query.searchParams } : {}),
+          ...(token
+            ? {
+                headers: { 'X-Esri-Authorization': `Bearer ${token}` },
+                redirect: 'error',
+                cache: 'no-store',
+              }
+            : {}),
+        });
       } catch (e) {
         if (timedOut) return timeoutError;
         if (signal?.aborted) return aborted;
         return {
-          error: `${FAILED}could not reach ${hostOf(requestUrl)} — is the street server running? (${messageOf(e)})`,
+          error: token
+            ? `${FAILED}the browser could not complete the ${what === 'metadata' ? 'layer check' : 'street query'} at ${hostOf(requestUrl)}. Check the Network tab for a blocked or failed request.`
+            : `${FAILED}could not reach ${hostOf(requestUrl)}. Check the layer URL and whether the server is running. (${messageOf(e)})`,
         };
       }
-      if (!resp.ok) return { error: `${FAILED}${what} returned HTTP ${resp.status}` };
+      if (!resp.ok) {
+        return {
+          error:
+            arcgisAccessError(resp.status) ??
+            `${FAILED}${what} returned HTTP ${resp.status} from ${hostOf(requestUrl)}.`,
+        };
+      }
       let json: unknown;
       try {
         json = await resp.json();
@@ -187,7 +243,14 @@ export class FeatureServerClient {
       }
       // ArcGIS reports many query errors as HTTP 200 with an error body.
       if (isRecord(json) && isRecord(json.error)) {
-        return { error: serverErrorMessage(what, json.error) };
+        const accessError = arcgisAccessError(json.error.code);
+        if (accessError) return { error: accessError };
+        const code = typeof json.error.code === 'number' ? ` (code ${json.error.code})` : '';
+        return {
+          error: token
+            ? `${FAILED}${what}: ArcGIS rejected the authenticated request${code}.`
+            : serverErrorMessage(what, json.error),
+        };
       }
       return { json };
     } finally {

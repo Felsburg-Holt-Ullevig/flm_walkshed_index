@@ -44,7 +44,7 @@ The concrete condition that would reopen the decision.
 | 0012 | [Plan A offline reference tests](0012-plan-a-reference-tests.md) | Accepted for experimental testing | 2026-11-11 |
 | 0013 | [Census indicator definitions and deferred methods](0013-census-indicator-definitions-and-deferred-methods.md) | Accepted definitions; implementation pending | 2026-11-12 |
 | 0014 | [Map renderer and provisional basemap](0014-map-renderer-and-provisional-basemap.md) | Accepted for the prototype; production basemap use pending | 2026-11-25 |
-| 0015 | [Basemap styles, labels and caching](0015-basemap-styles-labels-and-caching.md) | Proposed for the prototype; data and typography approval pending | 2026-11-25 |
+| 0015 | [Basemap styles, labels and caching](0015-basemap-styles-labels-and-caching.md) | Accepted for the prototype; typography and data-source approval pending | 2026-11-25 |
 | 0016 | [Remove the "Add at center" button](0016-remove-add-at-center-button.md) | Accepted for the prototype; keyboard alternative added by 0020 | 2026-11-30 |
 | 0017 | [Experimental browser walkshed polygons from a FeatureServer street layer](0017-experimental-browser-walkshed-polygons.md) | Accepted for experimental development; fill display superseded by 0021 | 2026-12-04 |
 | 0018 | [Workspace layout and interface design guidelines](0018-workspace-layout-and-interface-design.md) | Accepted for the prototype | 2026-12-07 |
@@ -52,3 +52,4 @@ The concrete condition that would reopen the decision.
 | 0020 | [Add points by typed coordinates](0020-add-points-by-coordinates.md) | Accepted for the prototype | 2026-12-07 |
 | 0021 | [Neutral walkshed fill with an outline](0021-neutral-walkshed-fill-with-outline.md) | Accepted for experimental development | 2026-12-07 |
 | 0022 | [Stable point numbers as display labels](0022-stable-point-numbers.md) | Accepted for the prototype | 2026-12-10 |
+| 0023 | [Session-only ArcGIS street-source tokens](0023-session-only-arcgis-street-source-tokens.md) | Accepted for experimental development | 2026-12-10 |

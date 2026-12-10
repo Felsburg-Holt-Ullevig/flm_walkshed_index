@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BasemapStyle, LayerSpecification } from './basemap';
+import { INTERSTATE_SPRITE, WALKING_INTERSTATE_SPRITE } from './interstate-shield';
 import { type BasemapVariant, styleVariant } from './variants';
 
 // A small style using the state basemap's data layer names.
@@ -53,6 +54,15 @@ function stateStyle(): BasemapStyle {
         { 'text-field': '{_name}' },
       ),
       layer('road', 'line', 'Local Roads', { 'line-color': '#B09881' }),
+      layer('major-road', 'line', 'Major Roads', { 'line-color': '#B09881' }),
+      layer('city-dot', 'circle', 'Colorado City Point Locations', { 'circle-color': '#444444' }),
+      layer(
+        'city-name',
+        'symbol',
+        'Colorado City Point Locations',
+        { 'text-color': '#444444' },
+        { 'text-field': '{_name}' },
+      ),
       layer('city', 'fill', 'Municipal Boundaries', {
         'fill-color': 'rgba(178,178,178,0.2)',
         'fill-outline-color': 'rgba(204,204,204,0.5)',
@@ -85,7 +95,12 @@ function stateStyle(): BasemapStyle {
         'symbol',
         'Highway - Labels/label',
         { 'text-color': '#FFFFFF' },
-        { 'text-field': '{_name}', 'icon-image': 'Interstate' },
+        {
+          'text-field': '{_name}',
+          'icon-image': INTERSTATE_SPRITE,
+          'symbol-placement': 'line',
+          'symbol-spacing': 550,
+        },
       ),
     ],
   };
@@ -135,17 +150,18 @@ describe('styleVariant', () => {
       'stream',
       'water-label',
       'road',
+      'major-road',
       'state-park',
       'road-label',
       'shield',
     ]);
   });
 
-  it('walking uses a #F0F0F0 background and one flat green for every park', () => {
+  it('walking uses a #F5F5F5 background and one flat green for every park', () => {
     const result = styleVariant(stateStyle(), 'walking');
     expect(result.layers[0]).toMatchObject({
       type: 'background',
-      paint: { 'background-color': '#F0F0F0' },
+      paint: { 'background-color': '#F5F5F5' },
     });
     for (const id of ['park', 'state-park']) {
       const paint = byId(result, id)?.paint ?? {};
@@ -200,12 +216,21 @@ describe('styleVariant', () => {
     });
   });
 
-  it('walking draws all rail as a pale line with faded ties, lighter than roads', () => {
+  it('walking draws pale rail lines without rail ties at every zoom', () => {
     const result = styleVariant(stateStyle(), 'walking');
     const grey = (id: string) =>
       Number(String(byId(result, id)?.paint['line-color']).match(/\d+/)?.[0]);
     expect(grey('rail')).toBeGreaterThan(grey('road'));
-    expect(byId(result, 'rail-ties')?.paint['icon-opacity']).toBe(0.3);
+    expect(byId(result, 'rail-ties')).toBeUndefined();
+    expect(byId(result, 'rail')?.paint['line-opacity']).toEqual([
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      14.1,
+      0.35,
+      16,
+      0.85,
+    ]);
     // Muted and other styles leave rail ties at full strength.
     expect(byId(styleVariant(stateStyle(), 'minimal'), 'rail-ties')).toBeUndefined();
     expect(
@@ -218,4 +243,41 @@ describe('styleVariant', () => {
     const [r, , b] = String(road).match(/\d+/g)?.map(Number) ?? [];
     expect(b).toBeGreaterThan(r ?? 255);
   });
+});
+
+it('quiets only the Walking Interstate icon and reveals local street lines farther out', () => {
+  const input = stateStyle();
+  const original = (id: string) => input.layers.find((layer) => layer.id === `basemap/${id}`);
+  const roads = original('road');
+  const labels = original('road-label');
+  if (!roads || !labels) throw Error('Missing road fixtures');
+  roads.minzoom = 13.8524;
+  labels.minzoom = 14;
+  const walking = styleVariant(input, 'walking');
+  expect(byId(walking, 'shield')).toMatchObject({
+    layout: {
+      'icon-image': WALKING_INTERSTATE_SPRITE,
+      'text-field': '{_name}',
+      'symbol-spacing': ['step', ['zoom'], 850, 11, 550],
+    },
+    paint: { 'text-color': 'rgb(255, 255, 255)' },
+  });
+  expect(byId(walking, 'road')).toHaveProperty('minzoom', 13.5);
+  expect(byId(walking, 'road-label')).toHaveProperty('minzoom', 14);
+  expect(original('shield')).toMatchObject({ layout: { 'icon-image': INTERSTATE_SPRITE } });
+  expect(roads.minzoom).toBe(13.8524);
+  expect(byId(styleVariant(input, 'dark'), 'road')).toHaveProperty('minzoom', 13.8524);
+});
+
+it('hides city dots and delays major streets in Walking while keeping city names', () => {
+  const input = stateStyle();
+  const majorRoad = input.layers.find(({ id }) => id === 'basemap/major-road');
+  if (!majorRoad) throw Error('Missing major road fixture');
+  majorRoad.minzoom = 10.5305;
+  const walking = styleVariant(input, 'walking');
+  expect(ids(walking)).not.toContain('city-dot');
+  expect(ids(walking)).toContain('city-name');
+  expect(byId(walking, 'major-road')).toHaveProperty('minzoom', 11.2);
+  expect(ids(styleVariant(input, 'dark'))).toContain('city-dot');
+  expect(majorRoad.minzoom).toBe(10.5305);
 });

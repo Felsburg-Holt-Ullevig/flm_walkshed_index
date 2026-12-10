@@ -11,6 +11,7 @@ Developers need to see walkshed polygons around user-placed locations before the
 **Source.**
 - One FeatureServer line layer, entered as an address of the form `…/FeatureServer/<n>` with no query or fragment.
 - The address is stored per browser (`localStorage`, key `flm-walkshed-index:walkshed-source`), never in a shared file. There is no default source.
+- Optional credentials for secured layers follow [decision 0023](0023-session-only-arcgis-street-source-tokens.md).
 - Fields: `highway` is required. `name`, `sidewalk`, `footway`, `way_id`, `from_node_id` and `to_node_id` are optional; missing optional fields are reported in the Debug section.
 - Every line is walkable; no class-based blocking.
 

@@ -58,6 +58,36 @@ async function openDebug(page: Page) {
   await debug(page).locator('summary').click();
 }
 
+test('saves only the street layer address when a token is entered', async ({ page }) => {
+  const layer = 'https://streets.example.test/arcgis/rest/services/test/FeatureServer/0';
+  const token = 'synthetic-test-token';
+  await open(page, [], null, { width: 390, height: 800 });
+  await openDebug(page);
+  await page.getByRole('button', { name: 'Set Street Source…' }).click();
+  await page.getByLabel('Street Layer Address').fill(layer);
+  const field = page.getByLabel('ArcGIS Access Token (optional)');
+  await field.fill(token);
+  await field.press('Enter');
+  await expect(field).toHaveCount(0);
+  const saved = await page.evaluate(
+    (key) => ({
+      source: localStorage.getItem(key),
+      local: JSON.stringify(localStorage),
+      session: JSON.stringify(sessionStorage),
+    }),
+    SOURCE_KEY,
+  );
+  expect(saved.source).toBe(JSON.stringify({ version: 1, url: layer }));
+  expect(saved.local).not.toContain(token);
+  expect(saved.session).not.toContain(token);
+  await page.reload();
+  await openDebug(page);
+  await page.getByRole('button', { name: 'Set Street Source…' }).click();
+  await expect(page.getByLabel('Street Layer Address')).toHaveValue(layer);
+  await expect(field).toHaveValue('');
+  await page.screenshot({ path: 'data/staging/prototype/street-source-390.png', fullPage: true });
+});
+
 const showStreets = (page: Page) => page.getByLabel('Show Reachable Streets');
 
 async function builtOne(page: Page) {
@@ -86,6 +116,10 @@ test('reports rejected locations and why', async ({ page }) => {
   await openDebug(page);
   const row = debug(page).locator('tbody tr', { hasText: R.name });
   await expect(row).toContainText('No walkable street within 500 ft');
+  const results = debug(page).getByRole('table', { name: 'Point Results' });
+  await expect(results.getByRole('rowheader', { name: A.name })).toBeVisible();
+  await results.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'data/staging/prototype/dev-results-desktop.png' });
 });
 
 test('shows and hides reachable streets, and keeps the choice across builds', async ({ page }) => {
@@ -107,10 +141,52 @@ test('shows and hides reachable streets, and keeps the choice across builds', as
   await expect(showStreets(page)).toBeChecked();
 });
 
+test('shows snap connections only for current off-network points with reachable streets visible', async ({
+  page,
+}) => {
+  server = await startFeatureServer();
+  const onNode = { id: 'loc-node', name: 'On node', lng: -105, lat: 40 };
+  const offNetwork = { ...A, lng: -105.0013 };
+  await open(page, [offNetwork, onNode, R], server.layerUrl);
+  await build(page).click();
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2');
+  await openDebug(page);
+  const toggle = page.getByRole('checkbox', { name: 'Show Snap Connections' });
+  const count = 'data-walkshed-snap-connections';
+  await expect(toggle).toBeDisabled();
+  await expect(toggle).not.toBeChecked();
+  await showStreets(page).check();
+  await expect(mapArea(page)).toHaveAttribute(count, '0');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(mapArea(page)).toHaveAttribute(count, '1');
+  await showStreets(page).uncheck();
+  await expect(toggle).toBeDisabled();
+  await expect(mapArea(page)).toHaveAttribute(count, '0');
+  await showStreets(page).check();
+  await expect(toggle).toBeChecked();
+  await expect(mapArea(page)).toHaveAttribute(count, '1');
+  await page.screenshot({ path: 'data/staging/prototype/snap-connections-desktop.png' });
+
+  await page.getByRole('button', { name: 'Actions for Point A' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await page.getByLabel('Latitude').fill(String(A.lat + 0.00005));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(mapArea(page)).toHaveAttribute(count, '0');
+  await mapArea(page).getByRole('button', { name: 'Update Walksheds' }).click();
+  await expect(mapArea(page)).toHaveAttribute(count, '1');
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await toggle.scrollIntoViewIfNeeded();
+  await expect(toggle).toBeInViewport();
+  await expect(mapArea(page)).toHaveAttribute(count, '1');
+  await page.screenshot({ path: 'data/staging/prototype/snap-connections-narrow.png' });
+});
+
 test('a second build without changes reuses the loaded streets', async ({ page }) => {
   await builtOne(page);
   await build(page).click();
-  await expect(debug(page).locator('.dev-timing')).toContainText('streets already loaded');
+  await expect(debug(page).locator('.dev-timing')).toContainText('Streets already loaded');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
 });
 
@@ -191,7 +267,7 @@ test('background prefetch makes the next build use downloaded squares', async ({
   await build(page).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
   const timing = await debug(page).locator('.dev-timing').textContent();
-  const match = /\((\d+) of (\d+) squares already downloaded\)/.exec(timing ?? '');
+  const match = /(\d+) of (\d+) squares already downloaded/.exec(timing ?? '');
   expect(match, timing ?? undefined).not.toBeNull();
   expect(Number(match?.[1])).toBe(Number(match?.[2]));
   expect(Number(match?.[2])).toBeGreaterThan(0);
@@ -209,6 +285,9 @@ test('rejects invalid inputs without saving them', async ({ page }) => {
   await page.getByLabel('Street Layer Address').fill('http://x/foo');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(LAYER_ADDRESS_ERROR)).toBeVisible();
+  await expect(page.getByLabel('Street Layer Address')).toBeFocused();
+  await expect(page.getByLabel('Street Layer Address')).toHaveAttribute('aria-invalid', 'true');
+  await page.screenshot({ path: 'data/staging/prototype/street-source-desktop.png' });
   const saved = await page.evaluate((key) => localStorage.getItem(key), SOURCE_KEY);
   expect(JSON.parse(saved ?? '{}').url).toBe(server.layerUrl);
 });
@@ -223,7 +302,11 @@ test('fits a 390 px wide screen', async ({ page }) => {
   );
   await build(page).scrollIntoViewIfNeeded();
   await expect(build(page)).toBeVisible();
-  await debug(page).scrollIntoViewIfNeeded();
+  await build(page).click();
+  await expect(status(page)).toHaveText('Generated 1 walkshed.');
+  await debug(page).locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(debug(page).getByRole('table', { name: 'Point Results' })).toBeVisible();
   const overflow = await page
     .locator('.panel')
     .evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));

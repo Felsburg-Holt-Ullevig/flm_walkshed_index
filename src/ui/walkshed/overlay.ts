@@ -1,3 +1,4 @@
+import type { Feature, LineString } from 'geojson';
 import type { FillFeature, LineFeature } from '../../application/walkshed/protocol';
 import { BAND_COLORS, FILL_OPACITY, STREETS_COLOR } from '../../domain/walkshed/settings';
 import type { OverlayStyle } from '../map/compose-style';
@@ -9,6 +10,8 @@ export const WALKSHED_STREETS_SOURCE_ID = 'app-walkshed-streets';
 export const WALKSHED_STREETS_LAYER_ID = 'app/walkshed-streets';
 export const WALKSHED_DOWNLOADED_SOURCE_ID = 'app-walkshed-downloaded';
 export const WALKSHED_DOWNLOADED_LAYER_ID = 'app/walkshed-downloaded';
+export const WALKSHED_SNAP_SOURCE_ID = 'app-walkshed-snap';
+export const WALKSHED_SNAP_LAYER_ID = 'app/walkshed-snap';
 export const WALKSHED_SELECTED_LAYER_PREFIX = 'app/walkshed-selected';
 /** Clickable street layers, most specific first. */
 export const WALKSHED_INSPECT_LAYER_IDS = [WALKSHED_STREETS_LAYER_ID, WALKSHED_DOWNLOADED_LAYER_ID];
@@ -22,6 +25,7 @@ export interface StreetOverlayOptions {
   downloaded?: readonly LineFeature[] | null;
   /** Object id of the street being inspected. */
   selectedFsId?: number | null;
+  snapConnections?: readonly Feature<LineString, { locationId: string }>[] | null;
 }
 
 /** Fill colour by band index; the last colour also covers any index beyond the list. */
@@ -113,6 +117,18 @@ export function walkshedOverlay(
       data: { type: 'FeatureCollection', features: [...streets] },
     };
     lines(WALKSHED_STREETS_LAYER_ID, WALKSHED_STREETS_SOURCE_ID, STREETS_COLOR, 2);
+  }
+  if (streets !== null && options.snapConnections?.length) {
+    overlay.sources[WALKSHED_SNAP_SOURCE_ID] = {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [...options.snapConnections] },
+    };
+    overlay.onTop.push({
+      id: WALKSHED_SNAP_LAYER_ID,
+      type: 'line',
+      source: WALKSHED_SNAP_SOURCE_ID,
+      paint: { 'line-color': '#2563eb', 'line-width': 3, 'line-dasharray': [2, 2] },
+    });
   }
   if (selected !== null) {
     const shown: [string, boolean][] = [

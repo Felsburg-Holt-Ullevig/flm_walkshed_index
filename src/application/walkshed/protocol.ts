@@ -99,7 +99,7 @@ export type SourceCheck =
   | { ok: false; error: string };
 
 export type ToWorker =
-  | { type: 'configure'; url: string | null }
+  | { type: 'configure'; url: string | null; token?: string }
   | { type: 'setPoints'; points: { lng: number; lat: number }[]; reachKm: number }
   | { type: 'setHidden'; hidden: boolean }
   | { type: 'checkSource'; requestId: number; url: string }

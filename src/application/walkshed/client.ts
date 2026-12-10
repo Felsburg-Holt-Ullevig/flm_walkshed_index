@@ -23,7 +23,7 @@ export interface WorkerLike {
 }
 
 export interface WalkshedClient {
-  configure(url: string | null): void;
+  configure(url: string | null, token?: string): void;
   setPoints(points: { lng: number; lat: number }[], reachKm: number): void;
   setHidden(hidden: boolean): void;
   checkSource(url: string): Promise<SourceCheck>;
@@ -55,7 +55,7 @@ export function createWalkshedClient(makeWorker: () => WorkerLike = defaultWorke
   const builds = new Map<number, Pending>();
   const listeners = new Set<(event: WalkshedEvent) => void>();
   // Background state the worker needs again after it is recreated.
-  let configured: { url: string | null } | null = null;
+  let configured: { url: string | null; token?: string } | null = null;
   let points: { points: { lng: number; lat: number }[]; reachKm: number } | null = null;
   let hidden: boolean | null = null;
 
@@ -122,7 +122,7 @@ export function createWalkshedClient(makeWorker: () => WorkerLike = defaultWorke
       stopped(event.message || 'unknown error');
     };
     worker = created;
-    if (configured) created.postMessage({ type: 'configure', url: configured.url });
+    if (configured) created.postMessage({ type: 'configure', ...configured });
     if (points) created.postMessage({ type: 'setPoints', ...points });
     if (hidden !== null) created.postMessage({ type: 'setHidden', hidden });
     return created;
@@ -137,9 +137,9 @@ export function createWalkshedClient(makeWorker: () => WorkerLike = defaultWorke
   };
 
   return {
-    configure(url) {
-      configured = { url };
-      ensure().postMessage({ type: 'configure', url });
+    configure(url, token) {
+      configured = { url, ...(token ? { token } : {}) };
+      ensure().postMessage({ type: 'configure', ...configured });
     },
     setPoints(list, reachKm) {
       points = { points: list, reachKm };
