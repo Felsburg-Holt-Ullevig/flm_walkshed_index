@@ -58,23 +58,31 @@ describe('SquareStore queue', () => {
     store.dispose();
   });
 
-  it('runs one request at a time', async () => {
-    let release: (r: SquareResult) => void = () => {};
-    const { store, calls } = setup(
-      () =>
-        new Promise<SquareResult>((resolve) => {
-          release = resolve;
-        }),
-    );
-    store.setSource(URL_A);
-    store.setPoints([POINT], 1.3);
+  it('runs at most maxInFlight requests at a time', async () => {
+    const releases: ((r: SquareResult) => void)[] = [];
+    const gated = () =>
+      new Promise<SquareResult>((resolve) => {
+        releases.push(resolve);
+      });
+    const two = setup(gated);
+    two.store.setSource(URL_A);
+    two.store.setPoints([POINT], 1.3);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(calls).toHaveLength(1);
-    expect(store.stats().inFlight).toBe(1);
-    release(okResult());
+    expect(two.calls).toHaveLength(2);
+    expect(two.store.stats().inFlight).toBe(2);
+    two.store.dispose();
+
+    releases.length = 0;
+    const one = setup(gated, { maxInFlight: 1 });
+    one.store.setSource(URL_A);
+    one.store.setPoints([POINT], 1.3);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(one.calls).toHaveLength(1);
+    expect(one.store.stats().inFlight).toBe(1);
+    releases[0]?.(okResult());
     await vi.advanceTimersByTimeAsync(0);
-    expect(calls).toHaveLength(2);
-    store.dispose();
+    expect(one.calls).toHaveLength(2);
+    one.store.dispose();
   });
 
   it('waits 60 s after the first start once the per-minute limit is reached', async () => {
@@ -93,8 +101,10 @@ describe('SquareStore queue', () => {
 
   it('pauses after an error and retries the same square first', async () => {
     let fail = true;
-    const { store, calls } = setup(() =>
-      Promise.resolve(fail ? { ok: false, error: 'boom', requests: 1, pages: 0 } : okResult()),
+    const { store, calls } = setup(
+      () =>
+        Promise.resolve(fail ? { ok: false, error: 'boom', requests: 1, pages: 0 } : okResult()),
+      { maxInFlight: 1 },
     );
     store.setSource(URL_A);
     store.setPoints([POINT], 1.3);
@@ -103,11 +113,118 @@ describe('SquareStore queue', () => {
     expect(store.statusLine()).toContain('Paused after an error (boom)');
     expect(store.stats().bgErrors).toBe(1);
     fail = false;
-    await vi.advanceTimersByTimeAsync(299000);
+    await vi.advanceTimersByTimeAsync(29000);
     expect(calls).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(2000);
     expect(calls.length).toBeGreaterThan(1);
     expect(calls[1]?.rect).toEqual(calls[0]?.rect);
+    store.dispose();
+  });
+
+  it('pauses 30 s, 60 s, then 120 s after consecutive errors; a success resets it', async () => {
+    // Errors on calls 1-3, success on 4, error on 5, then successes.
+    const outcomes: boolean[] = [false, false, false, true, false];
+    const times: number[] = [];
+    const { store } = setup(
+      () => {
+        times.push(Date.now());
+        const ok = outcomes.shift() ?? true;
+        return Promise.resolve(
+          ok ? okResult() : { ok: false, error: 'boom', requests: 1, pages: 0 },
+        );
+      },
+      { maxInFlight: 1 },
+    );
+    store.setSource(URL_A);
+    store.setPoints([POINT], 1.3);
+    await vi.advanceTimersByTimeAsync(2000 + 30000 + 60000 + 120000 + 30000 + 1000);
+    const gaps = times.slice(1, 6).map((t, i) => t - (times[i] ?? 0));
+    // After a success the next square starts at once; after the error that follows, 30 s again.
+    expect(gaps).toEqual([30000, 60000, 120000, 0, 30000]);
+    store.dispose();
+  });
+
+  it('lets a running request finish and stores it when another fails', async () => {
+    let releaseFirst: (r: SquareResult) => void = () => {};
+    let n = 0;
+    const { store, calls } = setup(() => {
+      n++;
+      if (n === 1) {
+        return new Promise<SquareResult>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return Promise.resolve({ ok: false, error: 'boom', requests: 1, pages: 0 });
+    });
+    store.setSource(URL_A);
+    store.setPoints([POINT], 1.3);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.signal.aborted).toBe(false);
+    expect(store.stats().bgErrors).toBe(1);
+    releaseFirst(okResult(4));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.stats().storedSquares).toBe(1);
+    expect(store.stats().storedFeatures).toBe(4);
+    store.dispose();
+  });
+
+  it('starts nothing while held and resumes when released', async () => {
+    const { store, calls } = setup();
+    store.setSource(URL_A);
+    store.holdBackground(true);
+    store.setPoints([POINT], 1.3);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toHaveLength(0);
+    expect(store.statusLine()).toMatch(/Waiting while Run downloads streets\.$/);
+    store.holdBackground(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(store.statusLine()).not.toContain('Waiting while Run');
+    store.dispose();
+  });
+
+  it('shares a running square through pending()', async () => {
+    const releases: ((r: SquareResult) => void)[] = [];
+    const { store, calls } = setup(
+      () =>
+        new Promise<SquareResult>((resolve) => {
+          releases.push(resolve);
+        }),
+      { maxInFlight: 1 },
+    );
+    store.setSource(URL_A);
+    store.setPoints([POINT], 1.3);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toHaveLength(1);
+    const key = '7500_12974';
+    expect(store.pending('7501_12975')).toBeNull();
+    const shared = store.pending(key);
+    expect(shared).not.toBeNull();
+    releases[0]?.(okResult(2));
+    expect((await shared)?.features).toHaveLength(2);
+
+    store.dispose();
+  });
+
+  it('resolves a shared square to null when the source changes', async () => {
+    const { store } = setup(
+      ({ signal }) =>
+        new Promise<SquareResult>((resolve) => {
+          signal.addEventListener('abort', () =>
+            resolve({ ok: false, error: 'aborted', requests: 1, pages: 0 }),
+          );
+        }),
+      { maxInFlight: 1 },
+    );
+    store.setSource(URL_A);
+    store.setPoints([POINT], 0.1);
+    await vi.advanceTimersByTimeAsync(2000);
+    const shared = store.pending('7500_12974');
+    expect(shared).not.toBeNull();
+    store.setSource(URL_B);
+    expect(await shared).toBeNull();
+    expect(store.stats().storedSquares).toBe(0);
     store.dispose();
   });
 

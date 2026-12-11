@@ -1,6 +1,6 @@
 # 0017. Experimental browser walkshed polygons from a FeatureServer street layer
 
-Status: Accepted for experimental development; the fill colour, opacity and outline in "Display" are superseded by [0021](0021-neutral-walkshed-fill-with-outline.md)
+Status: Accepted for experimental development; the fill colour, opacity and outline in "Display" are superseded by [0021](0021-neutral-walkshed-fill-with-outline.md); background download limits in Runtime are superseded by [0024](0024-parallel-street-downloads.md)
 Date: 2026-12-04
 
 ## Context

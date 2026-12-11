@@ -71,9 +71,31 @@ function arcgisAccessError(code: unknown): string | null {
   }
 }
 
+/** Resolves with the promise's value, or null as soon as `signal` aborts. */
+function orAborted<T>(promise: Promise<T>, signal: AbortSignal | null): Promise<T | null> {
+  if (signal === null) return promise;
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise<T | null>((resolve, reject) => {
+    const onAbort = (): void => resolve(null);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 export class FeatureServerClient {
   private readonly fetchImpl: FetchLike;
   private readonly metadata = new Map<string, MetadataCheck>();
+  /** Metadata requests in progress, shared by concurrent square downloads. */
+  private readonly metadataPending = new Map<string, Promise<MetadataCheck>>();
 
   private credentials: { url: string; token: string } | null = null;
   private credentialRevision = 0;
@@ -85,6 +107,7 @@ export class FeatureServerClient {
     this.credentials = next;
     this.credentialRevision++;
     this.metadata.clear();
+    this.metadataPending.clear();
     return true;
   }
 
@@ -113,6 +136,29 @@ export class FeatureServerClient {
     return check;
   }
 
+  /**
+   * The cached successful check, the request already in progress for `url`,
+   * or a new request. `started` is true only for a new request. The request
+   * takes no caller signal: one caller cancelling must not fail the others
+   * sharing it. The timeout still applies.
+   */
+  private sharedMetadata(
+    url: string,
+    timeoutMs: number,
+  ): { check: Promise<MetadataCheck>; started: boolean } {
+    const cached = this.metadata.get(url);
+    if (cached?.ok) return { check: Promise.resolve(cached), started: false };
+    const pending = this.metadataPending.get(url);
+    if (pending) return { check: pending, started: false };
+    const check = this.checkLayer(url, null, timeoutMs);
+    this.metadataPending.set(url, check);
+    const forget = (): void => {
+      if (this.metadataPending.get(url) === check) this.metadataPending.delete(url);
+    };
+    check.then(forget, forget);
+    return { check, started: true };
+  }
+
   async fetchSquare(
     url: string,
     rect: readonly number[],
@@ -126,12 +172,13 @@ export class FeatureServerClient {
         ? { ok: false, error, tooBig: true, requests, pages }
         : { ok: false, error, requests, pages };
     try {
-      let meta = this.metadata.get(url);
-      if (meta === undefined || !meta.ok) {
-        requests++;
-        meta = await this.checkLayer(url, signal, opts.timeoutMs);
-        if (!meta.ok) return fail(meta.error);
-      }
+      if (signal?.aborted) return fail(ABORTED);
+      const shared = this.sharedMetadata(url, opts.timeoutMs);
+      if (shared.started) requests++;
+      // The shared request keeps running for other callers; this caller stops waiting on abort.
+      const meta = await orAborted(shared.check, signal);
+      if (meta === null || signal?.aborted) return fail(ABORTED);
+      if (!meta.ok) return fail(meta.error);
       const oidField = meta.objectIdField;
       const seen = new Set<string>();
       const features: unknown[] = [];

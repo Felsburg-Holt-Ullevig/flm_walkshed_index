@@ -37,6 +37,7 @@ import {
   SNAP_MAX_KM,
   shapeKm,
 } from '../../domain/walkshed/settings';
+import { runLimited, untilAborted } from './pool';
 import type {
   BuildReply,
   BuildRequest,
@@ -54,6 +55,8 @@ import { SQUARE_DEG, SquareStore, type StoreLimits } from './square-store';
 export const BUILD_PAGE_CAP = 500;
 export const BUILD_TIMEOUT_MS = 60000;
 export const CHECK_TIMEOUT_MS = 30000;
+/** Squares a build downloads at once. */
+export const BUILD_CONCURRENCY = 4;
 /** Background status is posted at most this often. */
 export const SQUARES_POST_MS = 500;
 
@@ -76,6 +79,8 @@ export interface EngineDeps {
   client?: StreetClient;
   now?: () => number;
   storeLimits?: Partial<StoreLimits>;
+  /** Squares a build downloads at once; defaults to BUILD_CONCURRENCY. */
+  buildConcurrency?: number;
   /** Lets other work (cancel messages) run between locations. */
   yieldNow?: () => Promise<void>;
 }
@@ -145,6 +150,7 @@ export class WalkshedEngine {
   private readonly now: () => number;
   private readonly yieldNow: () => Promise<void>;
   private readonly store: SquareStore;
+  private readonly buildConcurrency: number;
   private sourceUrl: string | null = null;
   private loaded: LoadedStreets | null = null;
   private lastRun: LastRun | null = null;
@@ -156,6 +162,7 @@ export class WalkshedEngine {
     this.post = deps.post;
     this.client = deps.client ?? new FeatureServerClient();
     this.now = deps.now ?? (() => performance.now());
+    this.buildConcurrency = deps.buildConcurrency ?? BUILD_CONCURRENCY;
     this.yieldNow = deps.yieldNow ?? (() => new Promise((resolve) => setTimeout(resolve, 0)));
     const client = this.client;
     this.store = new SquareStore({
@@ -434,38 +441,90 @@ export class WalkshedEngine {
 
     const downloadStarted = this.now();
     const plan = this.store.squaresFor(boxes);
-    const fresh: SquarePayload[] = [];
+    const missing = plan.missing;
+    const downloads = new AbortController();
+    const stopDownloads = (): void => downloads.abort();
+    signal.addEventListener('abort', stopDownloads);
+    if (signal.aborted) downloads.abort();
+    let done = 0;
     let requests = 0;
     let pages = 0;
-    for (let i = 0; i < plan.missing.length; i++) {
-      if (signal.aborted) throw new BuildStopped(CANCELLED, true);
-      const square = plan.missing[i];
-      if (!square) continue;
+    const postProgress = (): void =>
       this.post({
         type: 'progress',
         runId,
-        text: `Downloading streets… square ${i + 1} of ${plan.missing.length}`,
+        text: `Downloading streets… ${done} of ${missing.length} squares`,
       });
-      const result = await this.client.fetchSquare(url, square.rect, signal, {
-        pageCap: BUILD_PAGE_CAP,
-        timeoutMs: BUILD_TIMEOUT_MS,
+    // The background starts nothing while this build downloads.
+    if (missing.length > 0) this.store.holdBackground(true);
+    let fresh: SquarePayload[];
+    try {
+      if (missing.length > 0) postProgress();
+      const results = await runLimited(
+        missing,
+        this.buildConcurrency,
+        downloads.signal,
+        async (square) => {
+          try {
+            // The background may have finished this square since the plan was made.
+            const stored = this.store.stored(square.key);
+            if (stored) {
+              done++;
+              postProgress();
+              return stored;
+            }
+            // Reuse a background download of this square instead of requesting it again.
+            const shared = this.store.pending(square.key);
+            if (shared) {
+              const payload = await untilAborted(shared, downloads.signal);
+              if (payload) {
+                done++;
+                postProgress();
+                return payload;
+              }
+              if (downloads.signal.aborted) throw new BuildStopped(CANCELLED, true);
+              // The background attempt failed: download it here.
+            }
+            const result = await this.client.fetchSquare(url, square.rect, downloads.signal, {
+              pageCap: BUILD_PAGE_CAP,
+              timeoutMs: BUILD_TIMEOUT_MS,
+            });
+            requests += result.requests;
+            pages += result.pages;
+            if (!result.ok) {
+              if (signal.aborted) throw new BuildStopped(CANCELLED, true);
+              if (result.tooBig) {
+                throw new BuildStopped(
+                  `${STOPPED}square ${square.key} exceeded ${BUILD_PAGE_CAP} pages; the area is too large.`,
+                  false,
+                );
+              }
+              throw new BuildStopped(result.error, false);
+            }
+            this.store.store(square, result.payload);
+            done++;
+            postProgress();
+            return result.payload;
+          } catch (error) {
+            // Stops the other running requests at once; runLimited reports only the first error.
+            downloads.abort();
+            throw error;
+          }
+        },
+      );
+      if (signal.aborted) throw new BuildStopped(CANCELLED, true);
+      // Plan order, not finishing order, so the merged features match a sequential download.
+      fresh = results.map((payload, i) => {
+        if (payload === undefined) throw new Error(`square ${missing[i]?.key} was not downloaded`);
+        return payload;
       });
-      requests += result.requests;
-      pages += result.pages;
-      if (!result.ok) {
-        if (signal.aborted) throw new BuildStopped(CANCELLED, true);
-        if (result.tooBig) {
-          throw new BuildStopped(
-            `${STOPPED}square ${square.key} exceeded ${BUILD_PAGE_CAP} pages; the area is too large.`,
-            false,
-          );
-        }
-        throw new BuildStopped(result.error, false);
-      }
-      this.store.store(square, result.payload);
-      fresh.push(result.payload);
+    } catch (error) {
+      downloads.abort();
+      throw error;
+    } finally {
+      signal.removeEventListener('abort', stopDownloads);
+      if (missing.length > 0) this.store.holdBackground(false);
     }
-    if (signal.aborted) throw new BuildStopped(CANCELLED, true);
     const downloadMs = this.now() - downloadStarted;
 
     const buildStarted = this.now();

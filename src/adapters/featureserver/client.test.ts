@@ -244,6 +244,45 @@ describe('FeatureServerClient.fetchSquare', () => {
   });
 });
 
+describe('FeatureServerClient shared metadata', () => {
+  it('makes one metadata request for two squares started together', async () => {
+    const { fetchImpl, calls } = fakeFetch(METADATA, [{ body: page([1]) }, { body: page([2]) }]);
+    const client = new FeatureServerClient(fetchImpl);
+    const [a, b] = await Promise.all([
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+    ]);
+    expect(calls.filter((c) => c.endsWith('?f=json'))).toHaveLength(1);
+    expect(a.ok && b.ok).toBe(true);
+    // The request is counted once, by the call that started it.
+    expect(a.requests + b.requests).toBe(3);
+  });
+
+  it('fails both calls with the same error when the shared request fails', async () => {
+    const meta = { ...METADATA, fields: [{ name: 'fid', type: 'esriFieldTypeOID' }] };
+    const { fetchImpl, calls } = fakeFetch(meta, []);
+    const client = new FeatureServerClient(fetchImpl);
+    const [a, b] = await Promise.all([
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+    ]);
+    expect(calls).toHaveLength(1);
+    const error = 'Street download failed: service lacks field "highway"';
+    expect(a).toMatchObject({ ok: false, error });
+    expect(b).toMatchObject({ ok: false, error });
+  });
+
+  it('requests metadata again after the credentials change', async () => {
+    const layer = LAYER.replace('http:', 'https:');
+    const { fetchImpl, calls } = fakeFetch(METADATA, [{ body: page([1]) }, { body: page([2]) }]);
+    const client = new FeatureServerClient(fetchImpl);
+    await client.fetchSquare(layer, RECT, null, OPTS);
+    expect(client.setCredentials(layer, 'token-a')).toBe(true);
+    await client.fetchSquare(layer, RECT, null, OPTS);
+    expect(calls.filter((c) => c.endsWith('?f=json'))).toHaveLength(2);
+  });
+});
+
 describe('FeatureServerClient.checkLayer', () => {
   it('returns a failed check instead of rejecting on a network error', async () => {
     const fetchImpl: FetchLike = async () => {
