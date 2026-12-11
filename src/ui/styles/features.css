@@ -594,6 +594,17 @@
   color: var(--color-red);
   border-color: var(--color-danger-border);
 }
+.point-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.point-actions .button {
+  padding-inline: var(--space-2);
+  white-space: normal;
+  line-height: var(--leading-tight);
+  text-align: center;
+}
 .point-actions button.button--primary {
   color: var(--color-surface);
   background: var(--color-accent);
@@ -610,10 +621,6 @@
   }
   .place-search input[type="search"] {
     min-height: var(--control-height-touch);
-  }
-  .point-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .point-actions button.button--large {
     min-height: var(--control-height-touch);
@@ -725,4 +732,63 @@
 
 .snap-connections-check {
   padding-inline-start: var(--space-4);
+}
+
+/* Local point file preview */
+
+.dialog:has(.upload-points) {
+  width: min(38rem, calc(100vw - 2rem));
+}
+@media (width < 48rem) {
+  .dialog:has(.upload-points) {
+    padding: var(--space-4);
+  }
+}
+
+.upload-points {
+  overflow-wrap: anywhere;
+}
+.upload-points input[type="file"] {
+  display: block;
+  max-width: 100%;
+}
+.upload-points input[type="radio"] {
+  accent-color: var(--color-accent);
+}
+.upload-points fieldset {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  border: 1px solid var(--color-divider);
+}
+.upload-preview {
+  max-height: min(16rem, 34dvh);
+  overflow: auto;
+  border: 1px solid var(--color-divider);
+}
+.upload-preview table {
+  width: 100%;
+  min-width: 32rem;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.upload-preview thead {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+}
+.upload-preview :is(th, td) {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-divider);
+  vertical-align: top;
+}
+.upload-preview__coordinate {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.upload-preview__automatic {
+  color: var(--color-text-muted);
+}
+.upload-points footer {
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

@@ -4,9 +4,11 @@ import { IconPlus } from '../icons';
 import { StepSection } from '../layout/StepSection';
 import { AddByCoordinates } from './AddByCoordinates';
 import { PointRow } from './PointRow';
+import { type ImportedPoint, UploadPointsDialog } from './UploadPointsDialog';
 
 interface LocationsPanelProps {
   nextNumber: number;
+  onImport: (points: ImportedPoint[], replace: boolean, fileName: string) => void;
   onAddCoordinates: (lng: number, lat: number, name: string) => void;
   locations: readonly Location[];
   selectedId: string | null;
@@ -27,6 +29,8 @@ export function PointsStep(props: LocationsPanelProps) {
   const { locations, selectedId, addMode } = props;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [coordinatesOpen, setCoordinatesOpen] = useState(false);
+  const uploadDialog = useRef<HTMLDialogElement>(null);
+  const uploadTrigger = useRef<HTMLButtonElement>(null);
   const coordinatesTrigger = useRef<HTMLButtonElement>(null);
   const closeCoordinates = () => {
     setCoordinatesOpen(false);
@@ -74,7 +78,25 @@ export function PointsStep(props: LocationsPanelProps) {
           >
             Add by Coordinates
           </button>
+          <button
+            type="button"
+            className="button button--large"
+            ref={uploadTrigger}
+            aria-haspopup="dialog"
+            onClick={() => uploadDialog.current?.showModal()}
+          >
+            Upload File
+          </button>
         </div>
+        <UploadPointsDialog
+          dialog={uploadDialog}
+          locations={locations}
+          onClose={() => uploadTrigger.current?.focus()}
+          onImport={(points, replace, fileName) => {
+            setFilter('');
+            props.onImport(points, replace, fileName);
+          }}
+        />
         {coordinatesOpen && (
           <AddByCoordinates
             nextName={defaultPointName(props.nextNumber)}

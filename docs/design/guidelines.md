@@ -23,7 +23,7 @@ These guidelines describe how the application's interface looks, reads and behav
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map can also be done from the sidebar with a keyboard (R-09).
 6. **Development tools stay out of the user path.** Street sources, debug layers and inspectors belong in Developer Settings, collapsed at the foot of the sidebar.
 7. **Neutral until scored.** Interface colour comes from the muted blue accent, CDOT navy for header text, and neutral slate. Analysis geometry stays neutral grey until an approved scoring method gives colour a meaning. A later score palette therefore never collides with interface colours.
-8. **Show only what works.** Features are not shown as disabled teasers before they exist (Import File, Project menu). Placeholders appear only where layout stability needs them (Results drawer, inactive Index Analysis step).
+8. **Show only what works.** Features are not shown as disabled teasers before they exist (Project menu). Placeholders appear only where layout stability needs them (Results drawer, inactive Index Analysis step).
 
 ---
 
@@ -37,7 +37,7 @@ These guidelines describe how the application's interface looks, reads and behav
 | Sidebar | left, `--sidebar-width` (320–360px) | Steps, then Developer Settings | Scrolls independently. Each step is a collapsible section. More than one can be open. |
 | Map region | right of the sidebar | Map, overlay slots | Overlays use the five slots in 2.2 only. |
 | Results drawer | below the map, right of the sidebar | Results title and summary; later, results content | 44px collapsed. Expands upward within the map column. |
-| Dialogs | browser top layer | Help, later Settings | Modal, native `<dialog>`. |
+| Dialogs | browser top layer | Help, Upload File, later Settings | Modal, native `<dialog>`. |
 
 DOM order is header, map region, sidebar, drawer. CSS grid places the sidebar on the left. The skip link jumps to the sidebar.
 
@@ -148,6 +148,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 | `Popover` | Non-modal, anchored, DOM-adjacent to its trigger | Map Layers; future small option sets | Escape and outside click close it; focus returns to the trigger. |
 | `MenuButton` | APG menu button | Per-item actions (row ⋯ menus); future Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. |
 | `Dialog` | Native `<dialog>` with `showModal()` | Help; future Settings; confirmations that cannot be undone | Focus returns to the opener. |
+| `UploadPointsDialog` | Native modal dialog with a scrollable preview table and Include checkboxes | CSV, GeoJSON and KML point files | File errors keep current points. Add or replace uses one undo step. |
 | `MessageStack` + `selectMapMessages` | One polite live region | All map-level messages | Add a rule to the pure selector; never a separate banner. |
 | `BottomDrawer` | Heading + optional disclosure | Results | Gains a toggle only when it has content. |
 | `NarrowNotice` | Dismissible note | Larger-screen advice below 48rem | Dismissal lasts for the browser session. |
@@ -155,6 +156,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 | Fields (`.field-label`, `.field-input`, `.field-error`, `.field-hint`) | Label above input | All text entry | Errors sit under their own field, linked by `aria-describedby`, with `aria-invalid`. Focus moves to the first invalid field on submit. |
 | Icons (`src/ui/icons.tsx`) | 24-unit stroke SVG, `currentColor` | Controls and status | Decorative only (`aria-hidden`). The control has visible text or an `aria-label`. Draw new icons in the same style; do not import an icon library without a dependency decision. |
 
+- **Point actions** are Add Point, Add by Coordinates and Upload File. The three buttons have equal width in one row.
 - **Point rows** show a numbered marker and one line for the name. Default names use the marker number, and add and delete notices show it alongside custom names. The list has an outer border and no dividers between rows. Truncate long names in the list and show the full name and selectable coordinates in the point action menu. Long lists scroll with the sidebar on desktop and with the page in the stacked layout. [Decision 0022](../decisions/0022-stable-point-numbers.md) defines how numbers are assigned and retained.
 - **Walk Time** marks 15, 30, 45, and 60 minutes on the slider and supports one-minute adjustments.
 
@@ -185,6 +187,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 
 - **Terminology.**
   - "Point" in the interface, for any user-defined origin ([decision 0019](../decisions/0019-point-as-the-interface-term.md)).
+  - "Add Point", "Add by Coordinates", "Upload File".
   - "Walkshed", "Walk Time", "Walking Speed (mph)".
   - "Generate" for running analysis; "Update" when re-running stale results.
   - "Developer Settings" for development tools.

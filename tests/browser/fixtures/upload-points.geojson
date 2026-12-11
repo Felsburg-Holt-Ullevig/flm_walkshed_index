@@ -1,0 +1,70 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Union Station"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -105.0002,
+          39.7527
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Civic Center"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -104.9849,
+          39.7392
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": ""
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -104.965,
+          39.754
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Union duplicate"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -105.000201,
+          39.752701
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Outside area"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -122.42,
+          37.77
+        ]
+      }
+    }
+  ]
+}

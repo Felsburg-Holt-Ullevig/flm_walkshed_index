@@ -136,3 +136,75 @@ it('keeps numbers through rename, delete, undo and redo', () => {
   const next = run([{ type: 'redo' }, add('d')], restored);
   expect(next.present.locations.map(({ number }) => number)).toEqual([1, 3, 4]);
 });
+
+describe('point file import', () => {
+  const point = { lng: -105, lat: 39.75 };
+  const prior = run([add('a'), add('b'), { type: 'remove', id: 'a' }]);
+  const points = [
+    { ...point, id: 'new', name: ' Union ' },
+    { ...point, id: 'second', name: ' ' },
+  ];
+  const batch = (replace: boolean): LocationsAction => ({
+    type: 'addMany',
+    change: 'import 2 points from stops.csv',
+    points,
+    replace,
+  });
+
+  it('appends points in order as one undoable change', () => {
+    const imported = run([batch(false)], prior);
+    expect(imported.present.locations.map(({ number, name }) => [number, name])).toEqual([
+      [2, 'Point 2'],
+      [3, 'Union'],
+      [4, 'Point 4'],
+    ]);
+    expect(undoChange(imported)).toBe('import 2 points from stops.csv');
+    const undone = run([{ type: 'undo' }], imported);
+    expect(undone.present.locations).toEqual(prior.present.locations);
+    expect(undone.present.nextNumber).toBe(5);
+    expect(run([{ type: 'redo' }], undone).present).toEqual(imported.present);
+  });
+
+  it('restarts replacement numbering and restores both sequences on undo and redo', () => {
+    const imported = run([batch(true)], prior);
+    expect(imported.present.locations.map(({ id, number }) => [id, number])).toEqual([
+      ['new', 1],
+      ['second', 2],
+    ]);
+    const longer = run([add('n3'), add('n4'), { type: 'undo' }, { type: 'undo' }], imported);
+    const undone = run([{ type: 'undo' }], longer);
+    expect(undone.present).toEqual(prior.present);
+    const redone = run([{ type: 'redo' }], undone);
+    expect(redone.present.locations).toEqual(imported.present.locations);
+    expect(redone.present.nextNumber).toBe(5);
+    expect(run([{ type: 'undo' }], redone).present).toEqual(prior.present);
+  });
+
+  it('rejects each invalid batch without changing state or history', () => {
+    const invalid = [
+      [],
+      [{ ...point, id: 'b' }],
+      [points[0], points[0]],
+      [points[0], { ...point, id: 'outside', lng: -120 }],
+      Array.from({ length: MAX_LOCATIONS }, (_, i) => ({ ...point, id: String(i) })),
+    ].map((batchPoints) => batchPoints.filter((entry) => entry !== undefined));
+    for (const batchPoints of invalid) {
+      expect(
+        run(
+          [
+            {
+              ...batch(false),
+              type: 'addMany',
+              points: batchPoints,
+              replace: false,
+              change: 'import',
+            },
+          ],
+          prior,
+        ),
+      ).toBe(prior);
+    }
+    const exhausted = initialState({ locations: [], nextNumber: Number.MAX_SAFE_INTEGER });
+    expect(run([batch(false)], exhausted)).toBe(exhausted);
+  });
+});

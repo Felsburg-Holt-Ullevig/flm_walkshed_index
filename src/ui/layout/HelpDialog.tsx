@@ -14,8 +14,8 @@ export function HelpDialog({
       <h3>Quick Start</h3>
       <ol>
         <li>
-          Select Add Point, then click the map. Or select Add by Coordinates and type a latitude and
-          longitude.
+          Select Add Point, then click the map. Or select Add by Coordinates to type a latitude and
+          longitude, or Upload File to add points from a CSV, GeoJSON or KML file.
         </li>
         <li>Set the walk time under Walkshed Settings.</li>
         <li>Select Generate Walksheds.</li>

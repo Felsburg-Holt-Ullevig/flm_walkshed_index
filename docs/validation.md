@@ -214,3 +214,9 @@ Task 5.7 recorded 473 Python, 16 TypeScript and eight Chromium tests passing,
 alongside schema/lint/build and package validation. The readiness review independently
 checked artifact hashes and exact GIS/allocation parity; it did not rerun all suites.
 No authoritative scores, production readiness or distribution approval follows.
+
+## Point file upload checks
+
+Vitest checks CSV quoting and structure, GeoJSON geometry and CRS validation, field fallbacks, file and record limits, candidate issues, and duplicate coordinates at five decimals. The reducer suite checks batch numbering, capacity and invalid batch rejection, and undo and redo across replacement boundaries.
+
+The Chromium location suite loads synthetic CSV, GeoJSON and KML fixtures through the file picker input. It checks preview counts and statuses, duplicate and invalid selections, explicit choices across modes, replacement at capacity, default names, append and replace undo, file error preservation, keyboard traversal and focus return, and the three equal point actions at 320 CSS pixels.

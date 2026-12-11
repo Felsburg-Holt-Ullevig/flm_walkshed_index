@@ -364,3 +364,177 @@ test('retains badge numbers across legacy migration, deletion, undo and reload',
   await expect(badges).toHaveText(['2', '6', '5', '7']);
   await expect(notice).toContainText('Added Point 7.');
 });
+
+const uploadButton = (page: Page) => page.getByRole('button', { name: 'Upload File' });
+const uploadModal = (page: Page) => page.getByRole('dialog', { name: 'Upload File' });
+const fileInput = (page: Page) => uploadModal(page).getByLabel('Point File');
+const mapUndo = (page: Page) =>
+  page.locator('.map-area').getByRole('button', { name: 'Undo', exact: true });
+
+async function loadFixture(page: Page, extension: string) {
+  await uploadButton(page).click();
+  await fileInput(page).setInputFiles(`tests/browser/fixtures/upload-points.${extension}`);
+}
+
+async function expectPreview(page: Page, extension: string) {
+  const dialog = uploadModal(page);
+  await expect(dialog.getByRole('status')).toHaveText(
+    `upload-points.${extension}: 5 records · 3 ready · 1 possible duplicate · 1 needs correction`,
+  );
+  await expect(dialog.getByRole('row')).toHaveCount(6);
+  await expect(dialog.getByRole('checkbox', { name: 'Include record 4' })).not.toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Include record 5' })).toBeDisabled();
+  await expect(dialog.getByText('Outside the supported Colorado area.')).toBeVisible();
+  await expect(dialog.getByText('39.75270').first()).toBeVisible();
+  await expect(dialog.getByText('Automatic')).toBeVisible();
+}
+
+test('uploads a CSV and adds the ready records with one undo', async ({ page }) => {
+  await loadFixture(page, 'csv');
+  await expectPreview(page, 'csv');
+  await uploadModal(page).getByRole('button', { name: 'Add 3 Points' }).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '2', '3']);
+  await expect(items(page).locator('.location-name')).toHaveText([
+    'Union Station',
+    'Civic Center',
+    'Point 3',
+  ]);
+  await expect(
+    page.getByText('Added 3 points from upload-points.csv.', { exact: true }),
+  ).toBeVisible();
+  await mapUndo(page).click();
+  await expect(items(page)).toHaveCount(0);
+});
+
+test('replaces current points from a GeoJSON file', async ({ page }) => {
+  const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+  if (!canvas) throw Error('no map');
+  await addOnMap(page, canvas.width / 2, canvas.height / 2);
+  await addOnMap(page, canvas.width / 2 + 25, canvas.height / 2);
+  await items(page)
+    .first()
+    .getByRole('button', { name: /^Actions for/ })
+    .press('ArrowDown');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['2']);
+  await loadFixture(page, 'geojson');
+  const dialog = uploadModal(page);
+  await expect(dialog.getByRole('radio', { name: 'Add to Current Points (1)' })).toBeChecked();
+  await dialog.getByRole('radio', { name: 'Replace Current Points' }).check();
+  await expectPreview(page, 'geojson');
+  await dialog.getByRole('button', { name: 'Replace with 3 Points' }).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '2', '3']);
+  await mapUndo(page).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['2']);
+  await expect(items(page).locator('.location-name')).toHaveText(['Point 2']);
+});
+
+test('reads a KML file', async ({ page }) => {
+  await loadFixture(page, 'kml');
+  await expectPreview(page, 'kml');
+  await uploadModal(page).getByRole('button', { name: 'Add 3 Points' }).click();
+  await expect(items(page).locator('.location-name')).toHaveText([
+    'Union Station',
+    'Civic Center',
+    'Point 3',
+  ]);
+});
+
+test('reports an unreadable file without changing points', async ({ page }) => {
+  await addOnMap(page, 300, 250);
+  await uploadButton(page).click();
+  const dialog = uploadModal(page);
+  await fileInput(page).setInputFiles({
+    name: 'damaged.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('name,lat\nUnion Station,39.7'),
+  });
+  const error = 'CSV needs latitude and longitude columns in WGS 84 decimal degrees.';
+  await expect(dialog.getByRole('alert')).toHaveText(error);
+  await expect(fileInput(page)).toHaveAccessibleDescription(new RegExp(error.replace('.', '\\.')));
+  await expect(fileInput(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByRole('button', { name: 'Add 0 Points' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(items(page).locator('.location-name')).toHaveText(['Point 1']);
+});
+
+test('upload dialog works from the keyboard and returns focus', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add by Coordinates' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(uploadButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(fileInput(page)).toBeFocused();
+  await fileInput(page).setInputFiles('tests/browser/fixtures/upload-points.csv');
+  const dialog = uploadModal(page);
+  await expect(dialog.getByRole('status')).toContainText('3 ready');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('region', { name: 'File records' })).toBeFocused();
+  for (const record of [1, 2, 3, 4]) {
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('checkbox', { name: `Include record ${record}` })).toBeFocused();
+  }
+  await page.keyboard.press('Space');
+  await expect(dialog.getByRole('button', { name: 'Add 4 Points' })).toBeEnabled();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Add 4 Points' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(uploadButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('table')).toHaveCount(0);
+  await fileInput(page).setInputFiles('tests/browser/fixtures/upload-points.csv');
+  await expect(dialog.getByRole('button', { name: 'Add 3 Points' })).toBeEnabled();
+});
+
+test('keeps explicit choices across modes and allows replacement at capacity', async ({ page }) => {
+  await page.evaluate(() => {
+    const locations = Array.from({ length: 100 }, (_, i) => ({
+      id: String(i),
+      number: i + 1,
+      name: `Existing ${i + 1}`,
+      lng: -105.0002,
+      lat: 39.7527,
+    }));
+    localStorage.setItem(
+      'flm-walkshed-index:locations',
+      JSON.stringify({ version: 2, nextNumber: 101, locations }),
+    );
+  });
+  await page.reload();
+  await expect(items(page)).toHaveCount(100);
+  await loadFixture(page, 'csv');
+  const dialog = uploadModal(page);
+  const existingDuplicate = dialog.getByRole('checkbox', { name: 'Include record 1' });
+  await expect(existingDuplicate).not.toBeChecked();
+  const readyPoint = dialog.getByRole('checkbox', { name: 'Include record 2' });
+  await readyPoint.uncheck();
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Select at most 0 records. The limit is 100 points.',
+  );
+  await expect(dialog.getByRole('button', { name: 'Add 1 Point' })).toBeDisabled();
+  await dialog.getByRole('radio', { name: 'Replace Current Points' }).check();
+  await expect(existingDuplicate).toBeChecked();
+  await expect(readyPoint).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Replace with 2 Points' }).click();
+  await expect(items(page)).toHaveCount(2);
+});
+
+test('keeps the three point actions in one equal row at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const layout = await page.locator('.point-actions button').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { y, width, height } = button.getBoundingClientRect();
+      return { y, width, height, fits: button.scrollWidth <= button.clientWidth };
+    }),
+  );
+  expect(layout).toHaveLength(3);
+  for (const button of layout) {
+    expect(button.y).toBe(layout[0]?.y);
+    expect(button.width).toBeCloseTo(layout[0]?.width ?? 0, 1);
+    expect(button.height).toBe(layout[0]?.height);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.fits).toBe(true);
+  }
+});

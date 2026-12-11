@@ -407,6 +407,24 @@ export function AppShell() {
                 action: { label: 'Undo', run: undo },
               });
             }}
+            onImport={(points, replace, fileName) => {
+              const withIds = points.map((point) => ({ ...point, id: crypto.randomUUID() }));
+              const count = withIds.length;
+              const label = count === 1 ? 'point' : 'points';
+              dispatch({
+                type: 'addMany',
+                points: withIds,
+                replace,
+                change: `import ${count} ${label} from ${fileName}`,
+              });
+              setSelectedId(null);
+              setAddMode(false);
+              controller.current?.fitPoints(withIds);
+              setNotice({
+                text: `${replace ? 'Replaced points with' : 'Added'} ${count} ${label} from ${fileName}.`,
+                action: { label: 'Undo', run: undo },
+              });
+            }}
             locations={locations}
             selectedId={selectedId}
             addMode={addMode}
