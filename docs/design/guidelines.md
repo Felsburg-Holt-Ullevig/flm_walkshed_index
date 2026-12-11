@@ -18,7 +18,7 @@ These guidelines describe how the application's interface looks, reads and behav
 
 1. **The map and the workflow share the screen.** The map is the largest region. The analysis steps sit beside it, not over it. Results open below the map, not over the steps.
 2. **One workflow, in order.** The sidebar presents steps in the order a user works: Points, Walkshed Settings, Index Analysis, and later steps as they arrive. A step that is not yet available is shown inactive, without explanatory filler.
-3. **Explicit actions, visible state.** Nothing recalculates on its own (requirement R-08). When inputs change, results are marked out of date where the user is looking: the step header, the map message and the action label.
+3. **Explicit actions, visible state.** Nothing recalculates on its own (requirement R-08). When inputs change, results are marked out of date where the user is looking: the step header, the map message and the action label. The Results summary and table also show when displayed results are out of date.
 4. **Undo instead of confirmation.** Destructive actions on the user's own inputs act at once and offer Undo. Open Project and New Project ask for confirmation when they would replace a project with unsaved changes and points.
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map can also be done from the sidebar with a keyboard (R-09).
 6. **Development tools stay out of the user path.** Street sources, debug layers and inspectors belong in Developer Settings, collapsed at the foot of the sidebar.
@@ -33,10 +33,10 @@ These guidelines describe how the application's interface looks, reads and behav
 
 | Region | Position (≥ 48rem) | Contents | Rules |
 |---|---|---|---|
-| Header | top, full width, 56px + 1px border | CDOT logo, then title, place search, Project, Help, Methodology, User Guide | Grey background (`--color-header-bg`) with navy text. |
+| Header | top, full width, 56px minimum height plus a 1px border | CDOT logo, then title, place search, Project, Help, Methodology, User Guide | Grey background (`--color-header-bg`) with navy text. |
 | Sidebar | left, `--sidebar-width` (320–360px) | Steps, then Developer Settings | Scrolls independently. Each step is a collapsible section. More than one can be open. |
 | Map region | right of the sidebar | Map, overlay slots | Overlays use the five slots in 2.2 only. |
-| Results drawer | below the map, right of the sidebar | Results title, summary and per-point table | 44px collapsed. Expands to `--drawer-expanded-height` on desktop when results exist. |
+| Results drawer | below the map, right of the sidebar | Results title, summary and per-point table | 44px minimum collapsed height. The panel uses `--drawer-expanded-height` on desktop and follows the sidebar in the stacked layout. The table scrolls within its own region. |
 | Dialogs | browser top layer | Help, Upload File, project save, replacement and file errors | Modal, native `<dialog>`. |
 
 DOM order is header, map region, sidebar, drawer. CSS grid places the sidebar on the left. The skip link jumps to the sidebar.
@@ -111,7 +111,7 @@ Interface palette adopted in [decision 0024](../decisions/0024-grey-header-cdot-
 - **Numbers that align** (coordinates, counts, minutes) use tabular figures. Coordinates show five decimals, latitude first, with an ASCII hyphen-minus so they paste cleanly.
 - **Headings follow the page outline:**
   - h1 is the application title.
-  - h2 is a step, Developer Settings, the drawer title, a popover or legend title, or a dialog title.
+  - h2 is a step, the drawer title, or a dialog title. Developer Settings uses a native disclosure summary.
   - h3 is a subsection within those.
 
 ---
@@ -144,15 +144,15 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 | Component | Pattern | Use for | Notes |
 |---|---|---|---|
 | `StepSection` | APG accordion item (heading + button + region) | Each workflow step | Headings are unnumbered. Collapsed steps show a one-line summary and status pills. `inactive` renders a heading only. |
-| `Disclosure` | Button with `aria-expanded` + region | Advanced Settings, Developer Settings, Legend, narrow header menu | Opening does not move focus. |
+| Disclosures | Button with `aria-expanded` or native `details` with `summary` | Advanced Settings, Developer Settings, Legend, narrow header menu | Opening does not move focus. |
 | `Popover` | Non-modal, anchored, DOM-adjacent to its trigger | Map Layers; future small option sets | Escape and outside click close it; focus returns to the trigger. |
 | `MenuButton` | APG menu button | Point actions and Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. |
-| `Dialog` | Native `<dialog>` with `showModal()` | Help; future Settings; confirmations that cannot be undone | Focus returns to the opener. |
-| `UploadPointsDialog` | Native modal dialog with a scrollable preview table and Include checkboxes | CSV, GeoJSON and KML point files | File errors keep current points. Add or replace uses one undo step. |
+| `Dialog` | Native `<dialog>` with `showModal()` | Help, point upload, project save, replacement and file errors | Focus returns to the opener or the header menu trigger. |
+| `UploadPointsDialog` (`src/ui/locations/`) | Native modal dialog with a scrollable preview table and Include checkboxes | CSV, GeoJSON and KML point files | File errors keep current points. Add or replace uses one undo step. |
 | `MessageStack` + `selectMapMessages` | One polite live region | All map-level messages | Add a rule to the pure selector; never a separate banner. |
-| `BottomDrawer` | Heading + optional disclosure | Results: per-point table with walkshed status. Rank and sample columns appear after a sample index run. | Gains a toggle only when it has content. |
+| `BottomDrawer` | Heading + optional disclosure | Results: per-point table with walkshed status. Rank and sample columns appear after a sample index run. | Gains a toggle after a walkshed run with current points to list. Column header buttons sort the table. |
 | `NarrowNotice` | Dismissible note | Larger-screen advice below 48rem | Dismissal lasts for the browser session. |
-| `IndexAnalysisStep` | Step disclosure | Developer-only sample index, with a Sample pill and an Out of Date pill when the walksheds change | Uses the status spacing from Walkshed Settings. |
+| `IndexAnalysisStep` (`src/ui/results/`) | Step disclosure | Developer-only sample index, with a Sample pill and an Out of Date pill when the walksheds change | Uses the status spacing from Walkshed Settings. |
 | Buttons (`.button` variants, `controls.css`) | — | Actions | One primary button per step. Secondary is the default. Ghost for icon triggers. Danger for destructive secondary actions. `link-button` for low-emphasis actions such as Clear Walksheds. `.pill--neutral` for neutral status such as Sample. |
 | Fields (`.field-label`, `.field-input`, `.field-error`, `.field-hint`) | Label above input | All text entry | Errors sit under their own field, linked by `aria-describedby`, with `aria-invalid`. Focus moves to the first invalid field on submit. |
 | Icons (`src/ui/icons.tsx`) | 24-unit stroke SVG, `currentColor` | Controls and status | Decorative only (`aria-hidden`). The control has visible text or an `aria-label`. Draw new icons in the same style; do not import an icon library without a dependency decision. |
@@ -166,7 +166,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 ## 7. Interaction rules
 
 - **Modes.** A toggled mode (Add Point) uses `aria-pressed`. It shows an instruction in the message stack and ends with Escape or a second press. Only one mode is active at a time.
-- **Selection.** Selecting a point on the map or in the list selects it in both places. Selection is shown on the map by marker size and the orange ring, and in the list by the tinted row with the orange bar, by "Selected" text, and by `aria-pressed`.
+- **Selection.** The map, Points list and Results table share selection. The selected map marker grows and gains an orange ring. The selected list row and Results row use a tint and orange bar, with `aria-pressed` on their selection buttons.
 - **Filtering** affects lists only. It never changes analysis inputs, numbering or the map.
 - **Undo.** Point edits go through the undoable reducer and their notices offer Undo. Opening or starting a project resets undo history. Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) work outside text fields.
 - **Escape** closes the innermost open thing: menu, popover, inline form, dialog, then add mode. Each component stops propagation once it has handled Escape.
@@ -174,7 +174,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
   - Opening a form or menu moves focus into it. Opening a popover or disclosure does not.
   - Closing anything returns focus to its trigger.
   - Deleting an item moves focus to the next item, then the previous, then the add action.
-- **Messages.** Loading saved points fits the map to their locations without showing a point-count notice.
+- **Messages.** Restoring browser-stored points on startup fits the map without a point-count notice. Opening a project file fits its points and shows the project name, point count and next step.
   - Text is sentence case and short.
   - The cause comes first, then the remedy.
   - An action appears when one fixes the situation (Undo, Update Walksheds, Add Point Here).

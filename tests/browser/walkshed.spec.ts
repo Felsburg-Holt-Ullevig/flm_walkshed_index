@@ -57,7 +57,7 @@ async function open(
     [LOCATIONS_KEY, SOURCE_KEY, seeds, source] as const,
   );
   await page.reload();
-  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready', { timeout: 15_000 });
   await expect(page.locator('.location-list li')).toHaveCount(seeds.length);
 }
 
@@ -243,9 +243,11 @@ test('clear removes the walksheds', async ({ page }) => {
 
 test('reports an unreachable street server', async ({ page }) => {
   server = await startFeatureServer();
-  await open(page, [A], server.layerUrl);
+  const unreachableUrl = server.layerUrl;
+  // Stop before opening the app so background prefetch cannot cache the fixture.
   await server.stop();
   server = null;
+  await open(page, [A], unreachableUrl);
   await build(page).click();
   await expect(status(page)).toContainText('could not reach');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'error');

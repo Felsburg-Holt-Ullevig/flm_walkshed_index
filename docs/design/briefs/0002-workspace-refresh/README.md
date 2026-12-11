@@ -1,6 +1,6 @@
 # Brief 0002. Workspace refresh: header, point upload, results drawer, sample index and project files
 
-Status: Ready for implementation
+Status: Implemented
 Base: `main` at `6a71bcc` (after PRs #30 and #31)
 Applies: [design guidelines](../../guidelines.md), [AGENTS.md](../../../../AGENTS.md)
 
@@ -925,6 +925,13 @@ Branch: `codex/workspace-refresh-closeout` (documentation only, unless a check f
 5. Run all four checks and the five-width visual and keyboard review once more on the combined result. Attach screenshots at 1440 and 390 to the PR.
 
 ---
+
+## Differences from this brief
+
+- Zipped shapefile upload remains optional and requires project lead approval of its dependency. Upload File supports CSV, GeoJSON and KML.
+- Selected list and Results rows use a tint and orange bar. Their buttons expose the pressed state to assistive technology. The point names remain single-line labels.
+- The Open Project notice uses singular or plural based on the count. Fitting waits until the new point overlays are in place and uses an immediate camera change so restored points are in view as soon as the project opens.
+- The project file reader checks for concurrent edits before applying a file that finished loading. If the workspace changed after the picker opened and has unsaved input, replacement requires confirmation again.
 
 ## 10. Open items outside this brief
 
