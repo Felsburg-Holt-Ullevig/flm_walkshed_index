@@ -39,7 +39,7 @@ export function HelpDialog({
         </tbody>
       </table>
       <h3>About</h3>
-      <p>Development preview. Results are experimental and not authoritative.</p>
+      <p>Results are experimental and not authoritative.</p>
       <p className="build">Build {__APP_COMMIT__}</p>
       <footer>
         <button type="button" className="button" onClick={() => dialog.current?.close()}>

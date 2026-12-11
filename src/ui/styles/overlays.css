@@ -34,9 +34,9 @@
   background: var(--color-surface-hover);
 }
 .map-controls button[aria-expanded="true"] {
-  background: var(--color-navy-tint);
-  border-color: var(--color-navy);
-  color: var(--color-navy);
+  background: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 .map-controls button:focus-visible {
   outline-offset: -3px;
@@ -64,7 +64,7 @@
 .map-layers .check input {
   width: 20px;
   height: 20px;
-  accent-color: var(--color-navy);
+  accent-color: var(--color-accent);
 }
 @media (width < 48rem) {
   .map-controls {
@@ -101,7 +101,7 @@
   pointer-events: none;
 }
 .message {
-  background: var(--color-navy);
+  background: var(--color-accent);
   color: var(--color-surface);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
@@ -320,7 +320,7 @@
 }
 .legend__point {
   border-radius: var(--radius-pill);
-  background: var(--color-navy);
+  background: var(--color-accent);
 }
 .legend__walkshed {
   border: 1px solid var(--color-walkshed);

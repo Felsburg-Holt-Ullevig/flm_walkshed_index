@@ -26,9 +26,9 @@
   align-items: center;
   gap: 0.5rem 1rem;
   padding: 0.6rem 1rem;
-  background: var(--color-navy);
-  color: var(--color-surface);
-  border-bottom: 4px solid var(--color-orange);
+  background: var(--color-header-bg);
+  color: var(--color-navy);
+  border-bottom: 1px solid var(--color-header-border);
   /* Keeps the search results above the map. */
   position: relative;
   z-index: 20;
@@ -146,12 +146,27 @@ button {
   grid-template-rows: auto minmax(0, 1fr);
 }
 .app-header {
-  min-height: calc(var(--header-height) + var(--header-rule));
-  border-bottom-width: var(--header-rule);
+  min-height: calc(var(--header-height) + 1px);
   flex-wrap: nowrap;
 }
 .app-header h1 {
   font-size: var(--text-lg);
+}
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.app-brand__logo {
+  display: block;
+  flex: none;
+  width: 9rem;
+  height: auto;
+}
+.app-brand h1 {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-header-border);
 }
 .header-nav {
   margin-left: auto;
@@ -174,14 +189,7 @@ button {
   cursor: pointer;
 }
 .header-link:focus-visible {
-  outline-color: var(--color-focus-on-dark);
-}
-.environment-pill {
-  display: none;
-  font-size: var(--text-xs);
-  border: 1px solid currentColor;
-  border-radius: var(--radius-pill);
-  padding: 2px var(--space-2);
+  outline-color: var(--color-focus);
 }
 .header-menu-trigger,
 .narrow-notice {
@@ -226,11 +234,6 @@ button {
   background: var(--color-surface-subtle);
   padding: var(--space-3) var(--space-4);
 }
-@media (width >= 85rem) {
-  .environment-pill {
-    display: inline-block;
-  }
-}
 @media (width < 48rem) {
   .app {
     display: block;
@@ -239,8 +242,13 @@ button {
     flex-wrap: wrap;
     padding: var(--space-2) var(--space-2) var(--space-3) var(--space-4);
   }
-  .app-header h1 {
+  .app-brand {
     flex: 1;
+  }
+  .app-brand__logo {
+    width: min(7rem, 30vw);
+  }
+  .app-header h1 {
     font-size: 1rem;
   }
   .header-menu-trigger {
@@ -252,7 +260,7 @@ button {
     background: transparent;
     border: 1px solid currentColor;
     border-radius: var(--radius-md);
-    color: var(--color-surface);
+    color: var(--color-navy);
   }
   .app-header .place-search {
     order: 2;
@@ -266,7 +274,7 @@ button {
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-md);
     background: var(--color-surface);
-    color: var(--color-text);
+    color: var(--color-navy);
   }
   .header-nav[data-open="true"] {
     display: block;
@@ -292,9 +300,9 @@ button {
     align-items: flex-start;
     justify-content: space-between;
     padding: 10px var(--space-2) 10px var(--space-4);
-    background: var(--color-navy-tint);
-    border-bottom: 1px solid var(--color-navy-tint-border);
-    color: var(--color-navy);
+    background: var(--color-accent-tint);
+    border-bottom: 1px solid var(--color-accent-tint-border);
+    color: var(--color-accent);
     font-size: var(--text-sm);
   }
 }

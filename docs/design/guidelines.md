@@ -1,7 +1,7 @@
 # Interface design guidelines
 
 Status: Working draft; the project lead approves changes
-Updated: 2026-12-07
+Updated: 2026-12-11
 First applied by: [brief 0001](briefs/0001-workspace-layout/README.md)
 
 These guidelines describe how the application's interface looks, reads and behaves. They exist so that each new feature fits the same workspace without a new layout. They are rules of thumb that hold until a reviewed change replaces them.
@@ -22,7 +22,7 @@ These guidelines describe how the application's interface looks, reads and behav
 4. **Undo instead of confirmation.** Destructive actions on the user's own inputs act at once and offer Undo. Confirmation dialogs are reserved for actions that cannot be undone, such as discarding an unsaved project once save exists.
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map can also be done from the sidebar with a keyboard (R-09).
 6. **Development tools stay out of the user path.** Street sources, debug layers and inspectors belong in Developer Settings, collapsed at the foot of the sidebar.
-7. **Neutral until scored.** Interface colour comes from the CDOT navy and neutral slate. Analysis geometry stays neutral grey until an approved scoring method gives colour a meaning. A later score palette therefore never collides with interface colours.
+7. **Neutral until scored.** Interface colour comes from the muted blue accent, CDOT navy for header text, and neutral slate. Analysis geometry stays neutral grey until an approved scoring method gives colour a meaning. A later score palette therefore never collides with interface colours.
 8. **Show only what works.** Features are not shown as disabled teasers before they exist (Import File, Project menu). Placeholders appear only where layout stability needs them (Results drawer, inactive Index Analysis step).
 
 ---
@@ -33,7 +33,7 @@ These guidelines describe how the application's interface looks, reads and behav
 
 | Region | Position (≥ 48rem) | Contents | Rules |
 |---|---|---|---|
-| Header | top, full width, 56px + 4px orange rule | Title, place search, environment pill, Help, Methodology, User Guide | Navy background. Text links, not buttons, for documentation. A future Project menu sits left of the links; a future logo sits left of the title. |
+| Header | top, full width, 56px + 1px border | CDOT logo, then title, place search, a future Project menu, Help, Methodology, User Guide | Grey background (`--color-header-bg`) with navy text. |
 | Sidebar | left, `--sidebar-width` (320–360px) | Steps, then Developer Settings | Scrolls independently. Each step is a collapsible section. More than one can be open. |
 | Map region | right of the sidebar | Map, overlay slots | Overlays use the five slots in 2.2 only. |
 | Results drawer | below the map, right of the sidebar | Results title and summary; later, results content | 44px collapsed. Expands upward within the map column. |
@@ -57,8 +57,7 @@ Do not place floating elements elsewhere on the map. A new overlay either fits a
 
 | Width | Layout |
 |---|---|
-| ≥ 85rem | Full desktop layout including the environment pill |
-| 48–85rem | Same; the environment pill is hidden |
+| ≥ 48rem | Full desktop layout |
 | < 48rem | Stacked: header (with menu), larger-screen notice, map, messages, steps, Developer Settings, results. The map stays pinned as the page scrolls. Controls are at least 44px. No horizontal scrolling at 320 CSS px. |
 
 The CSS breakpoint and the `NARROW_QUERY` constant in `AppShell.tsx` must stay identical.
@@ -67,13 +66,15 @@ The CSS breakpoint and the `NARROW_QUERY` constant in `AppShell.tsx` must stay i
 
 ## 3. Colour
 
-Colour option A, adopted in [decision 0018](../decisions/0018-workspace-layout-and-interface-design.md).
+Interface palette adopted in [decision 0024](../decisions/0024-grey-header-cdot-logo-and-muted-blue-accent.md). No teal or green-blue hues in the interface.
 
 | Role | Token | Value | Use | Never |
 |---|---|---|---|---|
-| Brand navy | `--color-navy` | `#001970` | Header, primary buttons, point markers and badges, focus ring, pressed and expanded toggles | Large background fills inside the sidebar |
-| Navy tint | `--color-navy-tint` | `#eef0f8` | Selected rows, pressed toggles, open inline forms, narrow notice | Text |
-| CDOT orange | `--color-orange` | `#e57200` | Header rule, selection ring on markers and badges, selected-row bar | Text, icons, buttons, or as the only sign of a state (3.1:1 on white) |
+| Brand navy | `--color-navy` | `#001970` | Header text, title, focus ring | Large background fills inside the sidebar |
+| Muted blue accent | `--color-accent` / `--color-accent-hover` | `#3b5a8f` / `#2f4b7c` | Primary buttons, point markers and badges, pressed and expanded toggles, checkbox accent | Analysis geometry |
+| Accent tint | `--color-accent-tint` / `--color-accent-tint-border` / `--color-accent-tint-subtle` | `#eef2f8` / `#7f93b8` / `#f6f8fb` | Selected rows, pressed toggles, open inline forms, narrow notice | Text |
+| Header | `--color-header-bg` / `--color-header-border` | `#e4ebf0` / `#aabcc9` | Header background and border | — |
+| CDOT orange | `--color-orange` | `#e57200` | Selection ring on map markers, selected-row bar | Text, icons, buttons, or as the only sign of a state (3.1:1 on white) |
 | CDOT red | `--color-red` | `#c3002f` | Errors, invalid input borders, destructive labels | Decoration |
 | Slate text | `--color-text` / `-secondary` / `-muted` / `-disabled` | `#0f172a` / `#334155` / `#475569` / `#64748b` | Body / labels / secondary lines / disabled and placeholders | Text below `-muted` on tinted backgrounds without checking contrast |
 | Dividers | `--color-divider` | `#e2e8f0` | Section rules, list rows, card borders | Input borders |
@@ -162,7 +163,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 ## 7. Interaction rules
 
 - **Modes.** A toggled mode (Add Point) uses `aria-pressed`. It shows an instruction in the message stack and ends with Escape or a second press. Only one mode is active at a time.
-- **Selection.** Selecting a point on the map or in the list selects it in both places. Selection is shown by marker size and the orange ring, by the tinted row with the orange bar, by "Selected" text, and by `aria-pressed`.
+- **Selection.** Selecting a point on the map or in the list selects it in both places. Selection is shown on the map by marker size and the orange ring, and in the list by the tinted row with the orange bar, by "Selected" text, and by `aria-pressed`.
 - **Filtering** affects lists only. It never changes analysis inputs, numbering or the map.
 - **Undo.** Every change to points goes through the undoable reducer. Notices that report a change offer Undo. Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) work outside text fields.
 - **Escape** closes the innermost open thing: menu, popover, inline form, dialog, then add mode. Each component stops propagation once it has handled Escape.
@@ -201,7 +202,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 ## 9. Map styling
 
 - **Point markers:**
-  - Navy circles, radius 11, with a 2px white stroke and white numbers.
+  - Muted blue circles (`--color-accent`), radius 11, with a 2px white stroke and white numbers.
   - Selected: radius 14 with a 4px orange stroke.
   - Marker numbers match list numbers.
 - **Walksheds** before scoring: slate fill at 18% opacity with a 1.5px slate outline, beneath basemap labels ([decision 0021](../decisions/0021-neutral-walkshed-fill-with-outline.md)). Additional bands use lighter slates.
@@ -215,7 +216,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 
 The legal requirement is WCAG 2.1 AA; the engineering target is WCAG 2.2 AA (R-09).
 
-- Keyboard access to every function, with a visible focus ring (3px navy; white on navy).
+- Keyboard access to every function, with a visible focus ring (3px navy).
 - The skip link goes to the analysis steps.
 - No horizontal scrolling at 320 CSS px. Content is usable at 400% zoom.
 - Names, roles and states use native elements first, then the WAI-ARIA Authoring Practices patterns named in section 6.

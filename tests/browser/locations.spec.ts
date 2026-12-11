@@ -53,6 +53,7 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await addOnMap(page, canvas.width / 2, canvas.height / 2);
   const row = items(page).first();
   await expect(row).toHaveAttribute('data-selected', 'true');
+  await expect(row.locator('.location-number')).not.toHaveCSS('box-shadow', /rgb\(229, 114, 0\)/);
   const coords = row.locator('.point-menu__coordinates');
   const actions = row.getByRole('button', { name: /^Actions for/ });
   await actions.press('ArrowDown');

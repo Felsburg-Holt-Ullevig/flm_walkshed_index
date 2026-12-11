@@ -5,7 +5,7 @@ input[type="checkbox"] {
   height: 1.25rem;
   margin: 0.1rem 0 0;
   flex: none;
-  accent-color: var(--color-navy);
+  accent-color: var(--color-accent);
 }
 .check {
   display: flex;
@@ -45,8 +45,11 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 .button--primary {
-  background: var(--color-navy);
+  background: var(--color-accent);
   color: var(--color-surface);
+}
+.button--primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
 }
 .button--large {
   min-height: var(--control-height-primary);

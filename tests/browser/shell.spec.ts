@@ -51,6 +51,17 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   await page.screenshot({ path: 'data/staging/prototype/shell-desktop.png' });
 });
 
+test('shows the CDOT logo and no preview label', async ({ page }) => {
+  await stubServices(page);
+  await page.goto('/');
+  await expect(
+    page.getByRole('img', { name: 'Colorado Department of Transportation' }),
+  ).toBeVisible();
+  const header = page.locator('.app-header');
+  await expect(header).not.toContainText(/preview/i);
+  await expect(header).toHaveCSS('background-color', 'rgb(228, 235, 240)');
+});
+
 test('takes the basemap style from the address and records the label choice in it', async ({
   page,
 }) => {

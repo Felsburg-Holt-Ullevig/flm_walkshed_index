@@ -40,9 +40,9 @@ export function locationsOverlay(
         layout: { visibility: visible ? 'visible' : 'none' },
         source: LOCATIONS_SOURCE_ID,
         paint: {
-          'circle-color': '#001970',
+          'circle-color': '#3b5a8f', // --color-accent
           'circle-radius': ['case', ['get', 'selected'], 14, 11],
-          'circle-stroke-color': ['case', ['get', 'selected'], '#e57200', '#ffffff'],
+          'circle-stroke-color': ['case', ['get', 'selected'], '#e57200', '#ffffff'], // --color-orange
           'circle-stroke-width': ['case', ['get', 'selected'], 4, 2],
         },
       },

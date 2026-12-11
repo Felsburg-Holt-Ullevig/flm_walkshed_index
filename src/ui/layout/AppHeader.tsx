@@ -35,9 +35,17 @@ export function AppHeader({ children }: { children: ReactNode }) {
           }
         }}
       >
-        <h1>First/Last Mile Walkshed Index</h1>
+        <div className="app-brand">
+          <img
+            className="app-brand__logo"
+            src={`${import.meta.env.BASE_URL}cdot-logo.png`}
+            alt="Colorado Department of Transportation"
+            width={3044}
+            height={667}
+          />
+          <h1>First/Last Mile Walkshed Index</h1>
+        </div>
         {children}
-        <span className="environment-pill">Development Preview</span>
         <button
           ref={menuTrigger}
           type="button"

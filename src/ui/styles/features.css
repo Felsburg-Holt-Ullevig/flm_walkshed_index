@@ -16,10 +16,6 @@
   color: var(--color-text);
   font: inherit;
 }
-/* The default dark blue outline would vanish against the header. */
-.place-search input:focus-visible {
-  outline-color: var(--color-surface);
-}
 .place-search [role="listbox"] {
   position: absolute;
   z-index: 5;
@@ -56,7 +52,7 @@
   background: var(--color-surface-subtle);
 }
 .place-search [role="option"][aria-selected="true"] {
-  background: var(--color-navy);
+  background: var(--color-accent);
   color: var(--color-surface);
 }
 .option-kind {
@@ -105,12 +101,12 @@
   color: var(--color-text);
   cursor: pointer;
 }
-.button-row button:hover:not(:disabled) {
+.button-row button:hover:not(:disabled):where(:not(.button--primary)) {
   background: var(--color-surface-subtle);
 }
 .button-row button[aria-pressed="true"] {
-  background: var(--color-navy);
-  border-color: var(--color-navy);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
   color: var(--color-surface);
 }
 .button-row button:disabled {
@@ -130,7 +126,7 @@
 }
 .location-list li[data-selected] {
   background: var(--color-surface-subtle);
-  box-shadow: inset 4px 0 0 var(--color-navy);
+  box-shadow: inset 4px 0 0 var(--color-accent);
 }
 .location-row {
   display: flex;
@@ -152,14 +148,11 @@
   height: 1.6rem;
   border: 2px solid var(--color-surface);
   border-radius: 50%;
-  background: var(--color-navy);
-  box-shadow: 0 0 0 1px var(--color-navy);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
   color: var(--color-surface);
   font-size: 0.75rem;
   font-weight: bold;
-}
-li[data-selected] .location-number {
-  box-shadow: 0 0 0 3px var(--color-orange);
 }
 .location-name,
 .location-coords {
@@ -461,8 +454,8 @@ li[data-selected] .location-number {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--color-navy-tint-border);
-  background: var(--color-navy-tint-subtle);
+  border: 1px solid var(--color-accent-tint-border);
+  background: var(--color-accent-tint-subtle);
   border-radius: var(--radius-lg);
 }
 .point-form__coordinates {
@@ -514,7 +507,7 @@ li[data-selected] .location-number {
   display: block;
   width: 100%;
   margin: 0;
-  accent-color: var(--color-navy);
+  accent-color: var(--color-accent);
   height: var(--control-height);
 }
 .walk-time__ticks {
@@ -557,7 +550,7 @@ li[data-selected] .location-number {
   grid-column: 1 / -1;
 }
 .point-list [data-selected="true"] {
-  background: var(--color-navy-tint);
+  background: var(--color-accent-tint);
   box-shadow: inset 4px 0 0 var(--color-orange);
 }
 .advanced-settings {
@@ -603,8 +596,8 @@ li[data-selected] .location-number {
 }
 .point-actions button.button--primary {
   color: var(--color-surface);
-  background: var(--color-navy);
-  border-color: var(--color-navy);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 .point-actions button.button--large {
   min-height: var(--control-height-primary);
@@ -640,7 +633,7 @@ li[data-selected] .location-number {
   font-weight: var(--weight-regular);
 }
 .location-list.point-list li[data-selected] {
-  background: var(--color-navy-tint);
+  background: var(--color-accent-tint);
   box-shadow: inset 4px 0 0 var(--color-orange);
 }
 .points-filter label {
@@ -668,11 +661,15 @@ li[data-selected] .location-number {
   color: var(--color-warning-text);
   padding: 0 var(--space-4);
 }
-.point-actions button[aria-expanded="true"],
+.point-actions button[aria-expanded="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-tint);
+  color: var(--color-accent);
+}
+
+/* The pressed Add Point toggle keeps the primary accent and shows an inset border. */
 .point-actions button.button--primary[aria-pressed="true"] {
-  border-color: var(--color-navy);
-  background: var(--color-navy-tint);
-  color: var(--color-navy);
+  box-shadow: inset 0 0 0 2px var(--color-surface);
 }
 
 .advanced-settings .disclosure-trigger {
