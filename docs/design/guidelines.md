@@ -23,7 +23,7 @@ These guidelines describe how the application's interface looks, reads and behav
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map can also be done from the sidebar with a keyboard (R-09).
 6. **Development tools stay out of the user path.** Street sources, debug layers and inspectors belong in Developer Settings, collapsed at the foot of the sidebar.
 7. **Neutral until scored.** Interface colour comes from the muted blue accent, CDOT navy for header text, and neutral slate. Analysis geometry stays neutral grey until an approved scoring method gives colour a meaning. A later score palette therefore never collides with interface colours.
-8. **Show only what works.** Features are not shown as disabled teasers before they exist (Project menu). Placeholders appear only where layout stability needs them (the empty Results drawer and inactive Index Analysis step).
+8. **Show only what works.** Features are not shown as disabled teasers before they exist (Project menu). Placeholders appear only where layout stability needs them (the empty Results drawer and inactive Index Analysis step). Index Analysis becomes active only when sample values are enabled in Developer Settings.
 
 ---
 
@@ -150,9 +150,10 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 | `Dialog` | Native `<dialog>` with `showModal()` | Help; future Settings; confirmations that cannot be undone | Focus returns to the opener. |
 | `UploadPointsDialog` | Native modal dialog with a scrollable preview table and Include checkboxes | CSV, GeoJSON and KML point files | File errors keep current points. Add or replace uses one undo step. |
 | `MessageStack` + `selectMapMessages` | One polite live region | All map-level messages | Add a rule to the pure selector; never a separate banner. |
-| `BottomDrawer` | Heading + optional disclosure | Results: per-point table with walkshed status. Index columns are planned for the sample index phase. | Gains a toggle only when it has content. |
+| `BottomDrawer` | Heading + optional disclosure | Results: per-point table with walkshed status. Rank and sample columns appear after a sample index run. | Gains a toggle only when it has content. |
 | `NarrowNotice` | Dismissible note | Larger-screen advice below 48rem | Dismissal lasts for the browser session. |
-| Buttons (`.button` variants, `controls.css`) | — | Actions | One primary button per step. Secondary is the default. Ghost for icon triggers. Danger for destructive secondary actions. `link-button` for low-emphasis actions such as Clear Walksheds. |
+| `IndexAnalysisStep` | Step disclosure | Developer-only sample index, with a Sample pill and an Out of Date pill when the walksheds change | Uses the status spacing from Walkshed Settings. |
+| Buttons (`.button` variants, `controls.css`) | — | Actions | One primary button per step. Secondary is the default. Ghost for icon triggers. Danger for destructive secondary actions. `link-button` for low-emphasis actions such as Clear Walksheds. `.pill--neutral` for neutral status such as Sample. |
 | Fields (`.field-label`, `.field-input`, `.field-error`, `.field-hint`) | Label above input | All text entry | Errors sit under their own field, linked by `aria-describedby`, with `aria-invalid`. Focus moves to the first invalid field on submit. |
 | Icons (`src/ui/icons.tsx`) | 24-unit stroke SVG, `currentColor` | Controls and status | Decorative only (`aria-hidden`). The control has visible text or an `aria-label`. Draw new icons in the same style; do not import an icon library without a dependency decision. |
 

@@ -84,6 +84,12 @@ input[type="checkbox"] {
   border-radius: var(--radius-pill);
   font-size: var(--text-xs);
 }
+.pill--neutral {
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border-button);
+  color: var(--color-text-secondary);
+}
+
 .pill--warning {
   background: var(--color-warning-pill-bg);
   border: 1px solid var(--color-warning-pill-border);

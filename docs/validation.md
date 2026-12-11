@@ -226,3 +226,9 @@ The Chromium location suite loads synthetic CSV, GeoJSON and KML fixtures throug
 Vitest covers generated, rejected, not generated and out-of-date statuses for current points, including missing reasons, deleted points, and coordinate or settings changes. The summary test checks that mixed rejection reasons direct users to Results.
 
 Chromium builds walksheds from the synthetic local FeatureServer, checks the empty and collapsed drawer states, and verifies row status, rejection text, changes to current points, list selection sync, pointer and keyboard sorting, and drawer reset after clearing. At 390 and 320 CSS pixels the drawer follows the sidebar, and the results region handles horizontal scrolling.
+
+## Sample index checks
+
+Vitest checks that placeholder values are deterministic integer scores from 0 to 100, independent of input point order, with null results for ineligible points and 100 in each column for a single eligible point. The drawer summary suite checks both current and stale sample notices.
+
+Chromium generates walksheds against the synthetic FeatureServer and checks disabled reasons, ranking and sort order, missing values, drawer expansion, stale styles and messaging after a point edit, updating after a new walkshed run, clearing, and keyboard operation. It reloads the app and confirms that enabling and rerunning the workflow gives the same values for the same eligible point IDs.

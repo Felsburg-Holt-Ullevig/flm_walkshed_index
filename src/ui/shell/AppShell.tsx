@@ -38,7 +38,6 @@ import { selectMapMessages } from '../layout/messages';
 import { NarrowNotice } from '../layout/NarrowNotice';
 import { resultsSummary } from '../layout/results-summary';
 import { Sidebar } from '../layout/Sidebar';
-import { StepSection } from '../layout/StepSection';
 import { locationsOverlay } from '../locations/overlay';
 import { PointsStep } from '../locations/PointsStep';
 import { mergeOverlays } from '../map/compose-style';
@@ -50,7 +49,9 @@ import type {
   LocationInteraction,
   MapController,
 } from '../map/MapView';
+import { IndexAnalysisStep } from '../results/IndexAnalysisStep';
 import { ResultsTable } from '../results/ResultsTable';
+import { useSampleIndex } from '../results/use-sample-index';
 import { PlaceSearch } from '../search/PlaceSearch';
 import { DeveloperSettings } from '../walkshed/DeveloperSettings';
 import { WALKSHED_INSPECT_LAYER_IDS, walkshedOverlay } from '../walkshed/overlay';
@@ -134,6 +135,7 @@ export function AppShell() {
   const [initialPoints] = useState(locations);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [resultsOpen, setResultsOpen] = useState(false);
+  const [sampleIndexEnabled, setSampleIndexEnabled] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
   const mapArea = useRef<HTMLDivElement>(null);
@@ -213,6 +215,19 @@ export function AppShell() {
       })),
     [locations, walkshed.pointResults],
   );
+  const sampleIndex = useSampleIndex({
+    enabled: sampleIndexEnabled,
+    locations,
+    walkshedRunId: walkshed.runId,
+    walkshedsCurrent: walkshed.panel.hasResults && !walkshed.panel.stale,
+    generatedIds: resultRows
+      .filter(({ walkshed }) => walkshed.kind === 'generated')
+      .map(({ id }) => id),
+  });
+  const indexPointCount =
+    sampleIndex.rows?.filter(
+      ({ pointId, overall }) => overall !== null && walkshed.pointResults.has(pointId),
+    ).length ?? 0;
   const glyphs = useMemo(() => localGlyphsUrl(), []);
   const walkshedLayers = useMemo(
     () =>
@@ -406,7 +421,15 @@ export function AppShell() {
             })}
           />
         </div>
-        <Sidebar footer={<DeveloperSettings {...walkshed.panel} />}>
+        <Sidebar
+          footer={
+            <DeveloperSettings
+              {...walkshed.panel}
+              sampleIndex={sampleIndexEnabled}
+              onSampleIndex={setSampleIndexEnabled}
+            />
+          }
+        >
           <PointsStep
             nextNumber={history.present.nextNumber}
             onAddCoordinates={(lng, lat, name) => {
@@ -481,7 +504,19 @@ export function AppShell() {
             defaultOpen={startOpen}
             pointCount={locations.length}
           />
-          <StepSection id="step-index" title="Index Analysis" inactive />
+          <IndexAnalysisStep
+            enabled={sampleIndexEnabled}
+            hasRows={sampleIndex.rows !== null}
+            pointCount={indexPointCount}
+            stale={sampleIndex.stale}
+            canRun={sampleIndex.canRun}
+            disabledReason={sampleIndex.disabledReason}
+            onRun={() => {
+              sampleIndex.run();
+              setResultsOpen(true);
+            }}
+            onClear={sampleIndex.clear}
+          />
         </Sidebar>
         <BottomDrawer
           title="Results"
@@ -490,6 +525,7 @@ export function AppShell() {
           summary={resultsSummary({
             status: walkshed.panel.status.kind,
             hasResults: walkshed.panel.hasResults,
+            ...(sampleIndex.rows && { index: sampleIndex.stale ? 'stale' : 'current' }),
             rows: walkshed.panel.debug.locations.map(({ result }) => ({
               status: result.status,
               detail: result.status === 'Rejected' ? result.reason : '',
@@ -497,7 +533,14 @@ export function AppShell() {
           })}
         >
           {walkshed.panel.hasResults ? (
-            <ResultsTable rows={resultRows} selectedId={selectedId} onSelect={setSelectedId} />
+            <ResultsTable
+              rows={resultRows}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              {...(sampleIndex.rows && {
+                index: { rows: sampleIndex.rows, stale: sampleIndex.stale },
+              })}
+            />
           ) : null}
         </BottomDrawer>
       </main>

@@ -45,3 +45,27 @@ it('directs users to Results for mixed rejection reasons', () => {
     }),
   ).toBe('Walksheds could not be generated. Open Results to see why each point was rejected.');
 });
+
+it('labels current sample values as placeholders in the drawer summary', () => {
+  expect(
+    resultsSummary({
+      status: 'done',
+      hasResults: true,
+      rows: [{ status: 'Built', detail: '' }],
+      index: 'current',
+    }),
+  ).toBe('1 walkshed generated. Sample index values shown; not a scoring method.');
+});
+
+it('keeps the stale sample notice even if walkshed regeneration fails', () => {
+  expect(
+    resultsSummary({
+      status: 'error',
+      hasResults: true,
+      rows: [{ status: 'Rejected', detail: REASON_TEXT['no-reachable-area'] }],
+      index: 'stale',
+    }),
+  ).toBe(
+    'Walksheds could not be generated. Nearby streets are too sparse or disconnected. Try moving the points near connected walkable streets. Sample index values are out of date.',
+  );
+});

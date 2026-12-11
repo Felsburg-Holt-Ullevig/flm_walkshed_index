@@ -55,3 +55,4 @@ The concrete condition that would reopen the decision.
 | 0023 | [Session-only ArcGIS street-source tokens](0023-session-only-arcgis-street-source-tokens.md) | Accepted for experimental development | 2026-12-10 |
 | 0024 | [Grey header, CDOT logo and muted blue accent](0024-grey-header-cdot-logo-and-muted-blue-accent.md) | Accepted for the prototype | 2026-12-11 |
 | 0025 | [Point file upload](0025-point-file-upload.md) | Accepted for the prototype | 2026-12-11 |
+| 0026 | [Sample index values for interface testing](0026-sample-index-values-for-interface-testing.md) | Accepted for development only | 2026-12-11 |

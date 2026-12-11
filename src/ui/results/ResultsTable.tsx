@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointResult } from '../../domain/walkshed/results';
+import { SAMPLE_COLUMNS, type SampleIndexRow } from './sample-index';
 
 export interface ResultRow {
   id: string;
@@ -8,16 +9,33 @@ export interface ResultRow {
   walkshed: PointResult;
 }
 
-const columns = [
-  { id: 'number', label: 'No.' },
-  { id: 'name', label: 'Point' },
-  { id: 'walkshed', label: 'Walkshed' },
+const baseColumns = [
+  { id: 'number', label: 'No.', defaultDirection: 'ascending' },
+  { id: 'name', label: 'Point', defaultDirection: 'ascending' },
+  { id: 'walkshed', label: 'Walkshed', defaultDirection: 'ascending' },
+] as const;
+const indexColumns = [
+  { id: 'rank', label: 'Rank', defaultDirection: 'ascending' },
+  ...SAMPLE_COLUMNS.map(({ key, label }) => ({
+    id: key,
+    label,
+    defaultDirection: 'descending' as const,
+  })),
 ] as const;
 
-type Column = (typeof columns)[number]['id'];
+type IndexColumn = (typeof indexColumns)[number]['id'];
+type Column = (typeof baseColumns)[number]['id'] | IndexColumn;
 type Sort = { column: Column; direction: 'ascending' | 'descending' };
+type IndexValues = Record<IndexColumn, number | null>;
 
-function compareRows(a: ResultRow, b: ResultRow, sort: Sort): number {
+const DEFAULT_SORT: Sort = { column: 'number', direction: 'ascending' };
+
+function compareRows(
+  a: ResultRow,
+  b: ResultRow,
+  sort: Sort,
+  values: ReadonlyMap<string, IndexValues>,
+): number {
   let difference: number;
   switch (sort.column) {
     case 'number':
@@ -33,6 +51,14 @@ function compareRows(a: ResultRow, b: ResultRow, sort: Sort): number {
         difference = a.walkshed.reason.localeCompare(b.walkshed.reason);
       }
       break;
+    default: {
+      const left = values.get(a.id)?.[sort.column] ?? null;
+      const right = values.get(b.id)?.[sort.column] ?? null;
+      if (left === null || right === null) {
+        return Number(left === null) - Number(right === null) || a.number - b.number;
+      }
+      difference = left - right;
+    }
   }
   return difference * (sort.direction === 'ascending' ? 1 : -1) || a.number - b.number;
 }
@@ -54,13 +80,39 @@ export function ResultsTable({
   rows,
   selectedId,
   onSelect,
+  index,
 }: {
   rows: readonly ResultRow[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  index?: { rows: readonly SampleIndexRow[]; stale: boolean };
 }) {
-  const [sort, setSort] = useState<Sort>({ column: 'number', direction: 'ascending' });
-  const sorted = useMemo(() => [...rows].sort((a, b) => compareRows(a, b, sort)), [rows, sort]);
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
+  const columns = index ? [...baseColumns, ...indexColumns] : baseColumns;
+  const activeSort = columns.some(({ id }) => id === sort.column) ? sort : DEFAULT_SORT;
+  const samples = index?.rows;
+  const values = useMemo(() => {
+    const sampleById = new Map(samples?.map((sample) => [sample.pointId, sample]));
+    const ranked = rows.flatMap(({ id, number }) => {
+      const sample = sampleById.get(id);
+      if (!sample || sample.overall === null) return [];
+      return [{ id, number, overall: sample.overall, subIndices: sample.subIndices }];
+    });
+    ranked.sort((a, b) => b.overall - a.overall || a.number - b.number);
+    return new Map<string, IndexValues>(
+      ranked.map(({ id, overall, subIndices }, position) => [
+        id,
+        {
+          rank: position + 1,
+          overall,
+          'sub-1': subIndices[0],
+          'sub-2': subIndices[1],
+          'sub-3': subIndices[2],
+        },
+      ]),
+    );
+  }, [rows, samples]);
+  const sorted = [...rows].sort((a, b) => compareRows(a, b, activeSort, values));
   const selectedRow = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
@@ -70,30 +122,41 @@ export function ResultsTable({
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable table needs a keyboard focus target.
     <section className="results-table" aria-label="Results table" tabIndex={0}>
-      <table>
-        <caption className="visually-hidden">Walkshed results by point</caption>
+      <table data-sample-index={index ? true : undefined}>
+        <caption className="visually-hidden">
+          {index ? 'Walkshed and sample index results by point' : 'Walkshed results by point'}
+          {index?.stale && ' (out of date)'}
+        </caption>
         <thead>
           <tr>
-            {columns.map(({ id, label }) => {
-              const direction = sort.column === id ? sort.direction : 'none';
+            {columns.map(({ id, label, defaultDirection }) => {
+              const direction = activeSort.column === id ? activeSort.direction : 'none';
               return (
                 <th
                   key={id}
                   scope="col"
                   aria-sort={direction}
-                  className={id === 'number' ? 'results-table__number' : undefined}
+                  className={
+                    id === 'number'
+                      ? 'results-table__number'
+                      : indexColumns.some((column) => column.id === id)
+                        ? 'results-table__index'
+                        : undefined
+                  }
                 >
                   <button
                     type="button"
                     className="results-table__sort"
                     onClick={() =>
-                      setSort((current) => ({
+                      setSort({
                         column: id,
                         direction:
-                          current.column === id && current.direction === 'ascending'
-                            ? 'descending'
-                            : 'ascending',
-                      }))
+                          direction === 'none'
+                            ? defaultDirection
+                            : direction === 'ascending'
+                              ? 'descending'
+                              : 'ascending',
+                      })
                     }
                   >
                     {label}
@@ -138,6 +201,12 @@ export function ResultsTable({
                 >
                   {walkshedText(row.walkshed)}
                 </td>
+                {index &&
+                  indexColumns.map(({ id }) => (
+                    <td key={id} className={index.stale ? 'results-table__index-stale' : undefined}>
+                      {values.get(row.id)?.[id] ?? '—'}
+                    </td>
+                  ))}
               </tr>
             );
           })}

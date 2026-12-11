@@ -3,10 +3,19 @@ import { REASON_TEXT } from '../../domain/walkshed/reasons';
 interface ResultsInput {
   status: 'idle' | 'running' | 'done' | 'error';
   hasResults: boolean;
+  index?: 'current' | 'stale';
   rows: readonly { status: string; detail: string }[];
 }
 
-export function resultsSummary({ status, hasResults, rows }: ResultsInput): string {
+export function resultsSummary(input: ResultsInput): string {
+  const summary = walkshedSummary(input);
+  if (input.index === 'current')
+    return `${summary} Sample index values shown; not a scoring method.`;
+  if (input.index === 'stale') return `${summary} Sample index values are out of date.`;
+  return summary;
+}
+
+function walkshedSummary({ status, hasResults, rows }: ResultsInput): string {
   if (status === 'running') return 'Generating walksheds…';
 
   const rejected = rows.filter((row) => row.status === 'Rejected');

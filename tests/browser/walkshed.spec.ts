@@ -557,3 +557,176 @@ test('results drawer follows the sidebar and contains narrow table overflow', as
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
+
+const indexStep = (page: Page) => page.locator('.step[aria-labelledby="step-index-heading"]');
+const sampleCheckbox = (page: Page) =>
+  page.getByRole('checkbox', { name: 'Use Sample Index Values' });
+const runIndex = (page: Page) =>
+  indexStep(page).getByRole('button', { name: /^(Run|Update) Index$/ });
+const indexTable = (page: Page) =>
+  resultsRegion(page).getByRole('table', { name: /^Walkshed and sample index results by point/ });
+
+async function enableSampleIndex(page: Page) {
+  await openDebug(page);
+  await sampleCheckbox(page).check();
+}
+
+test('index step is inactive until sample values are enabled', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [R], server.layerUrl);
+  await expect(indexStep(page).getByRole('heading')).toHaveText(
+    'Index Analysis (not yet available)',
+  );
+  await expect(runIndex(page)).toHaveCount(0);
+  await enableSampleIndex(page);
+  await expect(runIndex(page)).toBeDisabled();
+  await expect(runIndex(page)).toHaveAccessibleDescription('Generate walksheds first.');
+  await build(page).click();
+  await expect(runIndex(page)).toHaveAccessibleDescription('No point has a walkshed.');
+  await expect(runIndex(page)).toBeDisabled();
+  await resultsToggle(page).click();
+  await expect(resultsTable(page).getByRole('columnheader')).toHaveCount(3);
+});
+
+test('runs the sample index after walksheds and fills the table', async ({ page }) => {
+  server = await startFeatureServer();
+  const onNode = { id: 'loc-node', name: 'On node', lng: -105, lat: 40 };
+  await open(page, [A, onNode, R], server.layerUrl);
+  await enableSampleIndex(page);
+  await build(page).click();
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2');
+  await expect(resultsToggle(page)).toHaveAttribute('aria-expanded', 'false');
+  await runIndex(page).click();
+  await expect(resultsToggle(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(indexStep(page).getByRole('status')).toHaveText(
+    'Sample index values calculated for 2 points.',
+  );
+  const table = indexTable(page);
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'No. ▲',
+    'Point',
+    'Walkshed',
+    'Rank',
+    'Overall (Sample)',
+    'Sub-index 1 (Sample)',
+    'Sub-index 2 (Sample)',
+    'Sub-index 3 (Sample)',
+  ]);
+  const rows = table.locator('tbody tr');
+  const values = await rows.allTextContents();
+  expect(values).toHaveLength(3);
+  for (const row of await rows.all()) {
+    for (const cell of (await row.getByRole('cell').all()).slice(4)) {
+      await expect(cell).toHaveText(/^(?:100|[1-9]?[0-9]|—)$/);
+    }
+  }
+  const overall = table.getByRole('columnheader', { name: 'Overall (Sample)' });
+  await overall.getByRole('button').click();
+  await expect(overall).toHaveAttribute('aria-sort', 'descending');
+  await expect(rows.first().getByRole('cell').nth(3)).toHaveText('1');
+  await expect(rows.first().getByRole('cell').nth(4)).toHaveText('100');
+  await expect(rows.last().getByRole('cell').nth(4)).toHaveText('—');
+  await overall.getByRole('button').click();
+  await expect(rows.first().getByRole('cell').nth(4)).toHaveText('0');
+  await expect(rows.last().getByRole('cell').nth(4)).toHaveText('—');
+  await expect(drawer(page)).toContainText('Sample index values shown; not a scoring method.');
+
+  await page.reload();
+  await openDebug(page);
+  await expect(sampleCheckbox(page)).not.toBeChecked();
+  await expect(runIndex(page)).toHaveCount(0);
+  await sampleCheckbox(page).check();
+  await build(page).click();
+  await runIndex(page).click();
+  expect(await rows.allTextContents()).toEqual(values);
+});
+
+test('moving a point makes the index out of date until the index is updated', async ({ page }) => {
+  await builtOne(page);
+  await enableSampleIndex(page);
+  await runIndex(page).click();
+  await page.getByRole('button', { name: 'Actions for Point A' }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await page.getByLabel('Latitude').fill(String(A.lat + 0.0001));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(indexStep(page).getByText('Out of Date', { exact: true })).toBeVisible();
+  await expect(runIndex(page)).toHaveText('Update Index');
+  await expect(runIndex(page)).toBeDisabled();
+  await expect(runIndex(page)).toHaveAccessibleDescription('Update walksheds first.');
+  await expect(indexTable(page).locator('caption')).toContainText('(out of date)');
+  const cell = indexTable(page).getByRole('cell').nth(4);
+  const muted = await cell.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-text-muted)';
+    element.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(cell).toHaveCSS('color', muted);
+  await expect(drawer(page)).toContainText('Sample index values are out of date.');
+  await page
+    .getByRole('complementary', { name: 'Analysis Steps' })
+    .getByRole('button', { name: 'Update Walksheds' })
+    .click();
+  await expect(runIndex(page)).toBeEnabled();
+  await expect(runIndex(page)).toHaveText('Update Index');
+  await runIndex(page).click();
+  await expect(indexTable(page).locator('caption')).not.toContainText('(out of date)');
+  await expect(drawer(page)).toContainText('Sample index values shown; not a scoring method.');
+});
+
+test('clearing the index or walksheds removes sample results', async ({ page }) => {
+  await builtOne(page);
+  await enableSampleIndex(page);
+  await runIndex(page).click();
+  await page.getByRole('button', { name: 'Clear Index' }).click();
+  await expect(resultsTable(page).getByRole('columnheader')).toHaveCount(3);
+  await runIndex(page).click();
+  await page.getByRole('button', { name: 'Clear Walksheds' }).click();
+  await expect(indexTable(page)).toHaveCount(0);
+  await expect(runIndex(page)).toHaveAccessibleDescription('Generate walksheds first.');
+  await expect(page.getByRole('button', { name: 'Clear Index' })).toHaveCount(0);
+  await build(page).click();
+  await expect(runIndex(page)).toBeEnabled();
+  await expect(drawer(page)).not.toContainText('Sample index');
+});
+
+test('turning sample values off restores the inactive step', async ({ page }) => {
+  await builtOne(page);
+  await enableSampleIndex(page);
+  await runIndex(page).click();
+  await sampleCheckbox(page).uncheck();
+  await expect(indexStep(page).getByRole('heading')).toHaveText(
+    'Index Analysis (not yet available)',
+  );
+  await expect(resultsTable(page).getByRole('columnheader')).toHaveCount(3);
+  await expect(drawer(page)).not.toContainText('Sample index');
+  await sampleCheckbox(page).check();
+  await expect(runIndex(page)).toBeEnabled();
+  await expect(indexTable(page)).toHaveCount(0);
+});
+
+test('enables and runs the sample index by keyboard', async ({ page }) => {
+  await builtOne(page);
+  await debug(page).locator('summary').focus();
+  await page.keyboard.press('Enter');
+  const checkbox = sampleCheckbox(page);
+  for (let step = 0; step < 12; step++) {
+    await page.keyboard.press('Tab');
+    if (await checkbox.evaluate((element) => element === document.activeElement)) break;
+  }
+  await expect(checkbox).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(checkbox).toBeChecked();
+  const run = runIndex(page);
+  for (let step = 0; step < 12; step++) {
+    await page.keyboard.press('Shift+Tab');
+    if (await run.evaluate((element) => element === document.activeElement)) break;
+  }
+  await expect(run).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(indexTable(page)).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(indexStep(page).getByRole('button', { name: 'Clear Index' })).toBeFocused();
+});
