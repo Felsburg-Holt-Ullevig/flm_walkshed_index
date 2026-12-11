@@ -50,6 +50,7 @@ import type {
   LocationInteraction,
   MapController,
 } from '../map/MapView';
+import { ResultsTable } from '../results/ResultsTable';
 import { PlaceSearch } from '../search/PlaceSearch';
 import { DeveloperSettings } from '../walkshed/DeveloperSettings';
 import { WALKSHED_INSPECT_LAYER_IDS, walkshedOverlay } from '../walkshed/overlay';
@@ -132,6 +133,7 @@ export function AppShell() {
   const locations = history.present.locations;
   const [initialPoints] = useState(locations);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [resultsOpen, setResultsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
   const mapArea = useRef<HTMLDivElement>(null);
@@ -201,6 +203,16 @@ export function AppShell() {
   }, [addMode, undo, redo]);
 
   const walkshed = useWalkshed(locations, controller);
+  const resultRows = useMemo(
+    () =>
+      locations.map(({ id, number, name }) => ({
+        id,
+        number,
+        name,
+        walkshed: walkshed.pointResults.get(id) ?? { kind: 'not-generated' as const },
+      })),
+    [locations, walkshed.pointResults],
+  );
   const glyphs = useMemo(() => localGlyphsUrl(), []);
   const walkshedLayers = useMemo(
     () =>
@@ -462,6 +474,10 @@ export function AppShell() {
           )}
           <WalkshedSettingsStep
             {...walkshed.panel}
+            onClear={() => {
+              walkshed.panel.onClear();
+              setResultsOpen(false);
+            }}
             defaultOpen={startOpen}
             pointCount={locations.length}
           />
@@ -469,6 +485,8 @@ export function AppShell() {
         </Sidebar>
         <BottomDrawer
           title="Results"
+          expanded={resultsOpen}
+          onExpandedChange={setResultsOpen}
           summary={resultsSummary({
             status: walkshed.panel.status.kind,
             hasResults: walkshed.panel.hasResults,
@@ -477,7 +495,11 @@ export function AppShell() {
               detail: result.status === 'Rejected' ? result.reason : '',
             })),
           })}
-        />
+        >
+          {walkshed.panel.hasResults ? (
+            <ResultsTable rows={resultRows} selectedId={selectedId} onSelect={setSelectedId} />
+          ) : null}
+        </BottomDrawer>
       </main>
     </div>
   );

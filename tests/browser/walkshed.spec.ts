@@ -20,6 +20,13 @@ const mapArea = (page: Page) => page.locator('.map-area');
 const status = (page: Page) => page.locator('.walkshed-status');
 const build = (page: Page) => page.getByRole('button', { name: /^(Generate|Update) Walksheds$/ });
 const debug = (page: Page) => page.locator('.dev-settings');
+const drawer = (page: Page) => page.locator('.drawer');
+const resultsToggle = (page: Page) =>
+  drawer(page).getByRole('button', { name: 'Results', exact: true });
+const resultsRegion = (page: Page) => drawer(page).getByRole('region', { name: 'Results table' });
+const resultsTable = (page: Page) =>
+  resultsRegion(page).getByRole('table', { name: 'Walkshed results by point' });
+const pointRows = (page: Page) => resultsTable(page).locator('tbody tr');
 
 let server: FeatureServer | null = null;
 
@@ -220,12 +227,18 @@ test('editing, deleting and undoing a location updates the results', async ({ pa
 
 test('clear removes the walksheds', async ({ page }) => {
   await builtOne(page);
+  await resultsToggle(page).click();
+  await expect(resultsTable(page)).toBeVisible();
   await page
     .locator('.walkshed')
     .getByRole('button', { name: 'Clear Walksheds', exact: true })
     .click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
   await expect(status(page)).toHaveText('Walksheds cleared.');
+  await expect(resultsToggle(page)).toHaveCount(0);
+  await expect(drawer(page)).toContainText('Appear here after you generate walksheds.');
+  await build(page).click();
+  await expect(resultsToggle(page)).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('reports an unreachable street server', async ({ page }) => {
@@ -427,4 +440,120 @@ test('captures the laptop workspace with stale walksheds and open controls', asy
   await expect(form.getByLabel('Longitude')).toHaveAttribute('aria-invalid', 'true');
   await page.getByRole('button', { name: 'Map Layers' }).click();
   await page.screenshot({ path: 'data/staging/prototype/workspace-1280.png' });
+});
+
+test("results drawer lists each point's walkshed status", async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [A, R], server.layerUrl);
+  await expect(drawer(page).getByRole('heading', { name: 'Results' })).toBeVisible();
+  await expect(drawer(page)).toContainText('Appear here after you generate walksheds.');
+  await expect(resultsToggle(page)).toHaveCount(0);
+
+  await build(page).click();
+  await expect(status(page)).toContainText('1 point rejected; see Results.');
+  await expect(resultsToggle(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(resultsTable(page)).toBeHidden();
+  await resultsToggle(page).click();
+  await expect(pointRows(page)).toHaveCount(2);
+  await expect(pointRows(page).filter({ hasText: A.name })).toContainText('Generated');
+  await expect(pointRows(page).filter({ hasText: R.name })).toContainText(
+    'Rejected: No walkable street within 500 ft',
+  );
+});
+
+test('results table selection follows the map and list', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [A, R], server.layerUrl);
+  await build(page).click();
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
+  await resultsToggle(page).click();
+  const tableA = resultsTable(page).getByRole('button', { name: A.name });
+  const tableR = resultsTable(page).getByRole('button', { name: R.name });
+  const list = page.locator('.location-list');
+  await tableA.click();
+  await expect(list.getByRole('button', { name: A.name, exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(tableA).toHaveAttribute('aria-pressed', 'true');
+  await list.getByRole('button', { name: R.name, exact: true }).click();
+  await expect(tableR).toHaveAttribute('aria-pressed', 'true');
+  await expect(tableA).toHaveAttribute('aria-pressed', 'false');
+  await tableR.click();
+  await expect(tableR).toHaveAttribute('aria-pressed', 'false');
+  await expect(list.getByRole('button', { name: R.name, exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+});
+
+test('results table sorts from the keyboard', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [R, A], server.layerUrl);
+  await build(page).click();
+  const toggle = resultsToggle(page);
+  await toggle.press('Enter');
+  const table = resultsTable(page);
+  const point = table.getByRole('columnheader', { name: 'Point' });
+  const number = table.getByRole('columnheader', { name: 'No.' });
+  await expect(number).toHaveAttribute('aria-sort', 'ascending');
+  await expect(pointRows(page).getByRole('button')).toHaveText([R.name, A.name]);
+  await page.keyboard.press('Tab');
+  await expect(resultsRegion(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(number.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(point.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(point).toHaveAttribute('aria-sort', 'ascending');
+  await expect(number).toHaveAttribute('aria-sort', 'none');
+  await expect(pointRows(page).getByRole('button')).toHaveText([A.name, R.name]);
+  await page.keyboard.press('Enter');
+  await expect(point).toHaveAttribute('aria-sort', 'descending');
+  await expect(pointRows(page).getByRole('button')).toHaveText([R.name, A.name]);
+  const walkshed = table.getByRole('columnheader', { name: 'Walkshed' });
+  await walkshed.getByRole('button').click();
+  await expect(walkshed).toHaveAttribute('aria-sort', 'ascending');
+  await expect(pointRows(page).getByRole('button')).toHaveText([A.name, R.name]);
+});
+
+test('moving a point marks its row out of date', async ({ page }) => {
+  await builtOne(page);
+  await resultsToggle(page).click();
+  await expect(pointRows(page)).toContainText('Generated');
+  await page.getByRole('button', { name: 'Actions for Point A' }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await page.getByLabel('Latitude').fill(String(A.lat + 0.0001));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(pointRows(page)).toContainText('Out of date');
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByLabel('Latitude').fill('40.1');
+  await page.getByLabel('Longitude').fill('-105.1');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(pointRows(page)).toHaveCount(2);
+  await expect(pointRows(page).last()).toContainText('Not generated');
+});
+
+test('results drawer follows the sidebar and contains narrow table overflow', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [A, R], server.layerUrl, { width: 390, height: 844 });
+  await page.getByRole('button', { name: /^Walkshed Settings/ }).click();
+  await build(page).click();
+  await resultsToggle(page).click();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const drawerBounds = await drawer(page).boundingBox();
+    const sidebarBounds = await page.locator('.panel').boundingBox();
+    expect(drawerBounds?.y ?? 0).toBeGreaterThanOrEqual(
+      (sidebarBounds?.y ?? 0) + (sidebarBounds?.height ?? 0) - 1,
+    );
+    const region = resultsRegion(page);
+    await region.focus();
+    expect(await region.evaluate((element) => element.scrollWidth)).toBeGreaterThan(
+      await region.evaluate((element) => element.clientWidth),
+    );
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
 });

@@ -20,7 +20,7 @@ export function resultsSummary({ status, hasResults, rows }: ResultsInput): stri
     if (reasons.size === 1 && reasons.has(REASON_TEXT['no-reachable-area'])) {
       return `${failure} Nearby streets are too sparse or disconnected. Try moving the points near connected walkable streets.`;
     }
-    return `${failure} Review the rejected points in Developer Settings before trying again.`;
+    return `${failure} Open Results to see why each point was rejected.`;
   }
   if (status === 'error') return `${failure} See Walkshed Settings for details.`;
   if (!hasResults) return 'Appear here after you generate walksheds.';

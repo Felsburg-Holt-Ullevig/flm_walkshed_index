@@ -32,3 +32,16 @@ it('explains how to address a shared rejection reason when all points fail', () 
     'Walksheds could not be generated. No walkable street was found within 500 ft of any point. Move the points closer to walkable streets and try again.',
   );
 });
+
+it('directs users to Results for mixed rejection reasons', () => {
+  expect(
+    resultsSummary({
+      status: 'error',
+      hasResults: true,
+      rows: [
+        { status: 'Rejected', detail: REASON_TEXT['no-street-within-500-ft'] },
+        { status: 'Rejected', detail: REASON_TEXT['no-reachable-area'] },
+      ],
+    }),
+  ).toBe('Walksheds could not be generated. Open Results to see why each point was rejected.');
+});

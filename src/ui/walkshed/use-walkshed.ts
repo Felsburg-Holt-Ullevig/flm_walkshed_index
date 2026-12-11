@@ -13,7 +13,7 @@ import type {
   LineFeature,
 } from '../../application/walkshed/protocol';
 import type { Location } from '../../domain/locations';
-import { type RunRecord, resultView } from '../../domain/walkshed/results';
+import { pointResults, type RunRecord, resultView } from '../../domain/walkshed/results';
 import {
   activeBudgets,
   locationSignature,
@@ -169,15 +169,22 @@ export function useWalkshed(
   );
 
   // Invalid inputs give NaN, so every location reads as out of date until they are fixed.
-  const view = useMemo(
-    () =>
-      resultView(
-        run?.record ?? null,
-        locations,
-        signatureInput(sourceUrl ?? '', visibleMinutes ?? Number.NaN, speedMph ?? Number.NaN),
-      ),
-    [run, locations, signatureInput, sourceUrl, visibleMinutes, speedMph],
+
+  const currentInput = useMemo(
+    () => signatureInput(sourceUrl ?? '', visibleMinutes ?? Number.NaN, speedMph ?? Number.NaN),
+    [signatureInput, sourceUrl, visibleMinutes, speedMph],
   );
+  const view = useMemo(
+    () => resultView(run?.record ?? null, locations, currentInput),
+    [run, locations, currentInput],
+  );
+  const currentPointResults = useMemo(() => {
+    const reasons = new Map<string, string>();
+    for (const entry of run?.reply.entries ?? []) {
+      if (entry.reason !== null) reasons.set(entry.locationId, entry.reason);
+    }
+    return pointResults(run?.record ?? null, locations, currentInput, reasons);
+  }, [run, locations, currentInput]);
 
   useEffect(() => {
     if (!run || sameIds(view.shownIds, fillIds)) return;
@@ -366,14 +373,14 @@ export function useWalkshed(
     if (built === 0) {
       setStatus({
         kind: 'error',
-        text: `No walksheds generated. ${plural(rejected, 'point')} rejected; see Developer Settings.`,
+        text: `No walksheds generated. ${plural(rejected, 'point')} rejected; see Results.`,
       });
     } else {
       setStatus({
         kind: 'done',
         text:
           `Generated ${plural(built, 'walkshed')}.` +
-          (rejected > 0 ? ` ${plural(rejected, 'point')} rejected; see Developer Settings.` : ''),
+          (rejected > 0 ? ` ${plural(rejected, 'point')} rejected; see Results.` : ''),
       });
     }
     console.table(
@@ -567,6 +574,8 @@ export function useWalkshed(
 
   return {
     panel,
+    pointResults: currentPointResults,
+    runId: run?.record.runId ?? null,
     fill,
     streets: showStreets ? streets : null,
     state,

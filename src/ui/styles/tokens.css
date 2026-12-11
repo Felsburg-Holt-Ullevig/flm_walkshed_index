@@ -79,7 +79,7 @@
   --control-height-touch: 2.75rem; /* 44px: every control in the stacked layout */
   --step-header-height: 3.5rem; /* 56px */
   --drawer-height: 2.75rem; /* 44px collapsed */
-  --drawer-expanded-height: min(40vh, 22rem); /* reserved for later content */
+  --drawer-expanded-height: min(40vh, 22rem);
   --map-inset: 1rem; /* map overlay distance from the map edge; 0.75rem when stacked */
   --icon-size: 1rem; /* 16px */
 

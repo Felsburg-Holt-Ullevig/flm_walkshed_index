@@ -138,7 +138,17 @@ button {
 }
 #drawer-panel {
   height: var(--drawer-expanded-height);
-  overflow: auto;
+}
+.drawer__title :where(button[aria-expanded="true"]) svg {
+  transform: rotate(180deg);
+}
+@media (width < 48rem) {
+  #drawer-panel {
+    height: auto;
+  }
+  .drawer__title button {
+    min-height: var(--control-height-touch);
+  }
 }
 
 .app {

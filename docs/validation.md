@@ -220,3 +220,9 @@ No authoritative scores, production readiness or distribution approval follows.
 Vitest checks CSV quoting and structure, GeoJSON geometry and CRS validation, field fallbacks, file and record limits, candidate issues, and duplicate coordinates at five decimals. The reducer suite checks batch numbering, capacity and invalid batch rejection, and undo and redo across replacement boundaries.
 
 The Chromium location suite loads synthetic CSV, GeoJSON and KML fixtures through the file picker input. It checks preview counts and statuses, duplicate and invalid selections, explicit choices across modes, replacement at capacity, default names, append and replace undo, file error preservation, keyboard traversal and focus return, and the three equal point actions at 320 CSS pixels.
+
+## Per-point results drawer checks
+
+Vitest covers generated, rejected, not generated and out-of-date statuses for current points, including missing reasons, deleted points, and coordinate or settings changes. The summary test checks that mixed rejection reasons direct users to Results.
+
+Chromium builds walksheds from the synthetic local FeatureServer, checks the empty and collapsed drawer states, and verifies row status, rejection text, changes to current points, list selection sync, pointer and keyboard sorting, and drawer reset after clearing. At 390 and 320 CSS pixels the drawer follows the sidebar, and the results region handles horizontal scrolling.
