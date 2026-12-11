@@ -31,7 +31,7 @@ function walkshedSummary({ status, hasResults, rows }: ResultsInput): string {
     }
     return `${failure} Open Results to see why each point was rejected.`;
   }
-  if (status === 'error') return `${failure} See Walkshed Settings for details.`;
+  if (status === 'error') return `${failure} See Create Walksheds for details.`;
   if (!hasResults) return 'Appear here after you generate walksheds.';
 
   const summary = `${built} ${built === 1 ? 'walkshed' : 'walksheds'} generated.`;

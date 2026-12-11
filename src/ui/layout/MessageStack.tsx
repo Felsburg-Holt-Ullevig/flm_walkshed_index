@@ -3,7 +3,7 @@ import { IconClose, IconWarning } from '../icons';
 import type { MapMessage } from './messages';
 
 function MessageItem({
-  message: { kind, text, strong, action, hidden },
+  message: { kind, text, action, hidden },
   onDismiss,
 }: {
   message: MapMessage;
@@ -17,27 +17,26 @@ function MessageItem({
     <div className={`message message--${kind}`}>
       <div className="message__content">
         {(kind === 'warning' || kind === 'error') && <IconWarning />}
-        <span>
-          {strong && <strong>{strong} </strong>}
-          {text}
-        </span>
+        <span>{text}</span>
         {action && (
           <button type="button" className="message__action" onClick={action.run}>
             {action.label}
           </button>
         )}
       </div>
-      <button
-        type="button"
-        className="message__dismiss"
-        aria-label={`Dismiss message: ${strong ?? text}`}
-        onClick={() => {
-          setDismissed(true);
-          onDismiss();
-        }}
-      >
-        <IconClose />
-      </button>
+      {kind !== 'update' && (
+        <button
+          type="button"
+          className="message__dismiss"
+          aria-label={`Dismiss message: ${text}`}
+          onClick={() => {
+            setDismissed(true);
+            onDismiss();
+          }}
+        >
+          <IconClose />
+        </button>
+      )}
     </div>
   );
 }

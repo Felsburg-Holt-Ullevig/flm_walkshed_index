@@ -1,15 +1,16 @@
 import { type ReactNode, useState } from 'react';
-import { IconChevronDown } from '../icons';
 
 export function Disclosure({
   id,
   label,
+  expandedLabel,
   children,
   defaultOpen = false,
   className,
 }: {
   id: string;
   label: ReactNode;
+  expandedLabel: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
   className?: string;
@@ -20,13 +21,12 @@ export function Disclosure({
       <button
         id={`${id}-trigger`}
         type="button"
-        className="disclosure-trigger"
+        className="link-button disclosure-trigger"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
       >
-        {label}
-        <IconChevronDown />
+        {open ? expandedLabel : label}
       </button>
       <section id={id} aria-labelledby={`${id}-trigger`} hidden={!open}>
         {children}

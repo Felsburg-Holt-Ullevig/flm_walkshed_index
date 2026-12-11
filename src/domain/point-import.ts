@@ -17,9 +17,9 @@ export function candidateIssue(candidate: PointCandidate): string | null {
   if (candidate.issue !== null) return candidate.issue;
   const { lng, lat, name } = candidate;
   if (lng === null || lat === null || !Number.isFinite(lng) || !Number.isFinite(lat)) {
-    return 'Latitude and longitude are required.';
+    return 'Enter numeric latitude and longitude.';
   }
-  if (!inBounds(lng, lat)) return 'Outside the supported Colorado area.';
+  if (!inBounds(lng, lat)) return 'Outside the supported map area.';
   if (name.length > MAX_IMPORT_NAME_LENGTH) return 'Name must be 200 characters or fewer.';
   return null;
 }

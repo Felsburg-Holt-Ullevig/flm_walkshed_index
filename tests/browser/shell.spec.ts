@@ -150,6 +150,63 @@ test('supports keyboard use of the panel and label option', async ({ page }) => 
   await expect(page).toHaveURL(/labels=original/);
 });
 
+test('resizes the desktop sidebar and map with pointer and keyboard', async ({ page }) => {
+  await stubServices(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready', { timeout: 15_000 });
+
+  const sidebar = page.getByRole('complementary', { name: 'Analysis Steps' });
+  const handle = page.getByRole('separator', { name: 'Resize analysis sidebar' });
+  const canvas = page.locator('.maplibregl-canvas');
+  await expect(sidebar).toHaveCSS('width', '360px');
+  const grip = await handle.boundingBox();
+  if (!grip) throw new Error('Sidebar resize handle is missing');
+
+  expect(grip.height).toBe(
+    await sidebar.evaluate((element) => element.getBoundingClientRect().height),
+  );
+  await page.mouse.move(grip.x + 2, grip.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 122, grip.y + 100, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(sidebar).toHaveCSS('width', '480px');
+  await expect(canvas).toHaveAttribute('width', '960');
+  await expect(handle).toHaveAttribute('aria-valuenow', '480');
+  await expect(handle).toBeFocused();
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(sidebar).toHaveCSS('width', '470px');
+  await page.keyboard.press('ArrowRight');
+  await expect(sidebar).toHaveCSS('width', '480px');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowLeft');
+  await expect(sidebar).toHaveCSS('width', '280px');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowRight');
+  await expect(sidebar).toHaveCSS('width', '540px');
+  await handle.dblclick();
+  await expect(sidebar).toHaveCSS('width', '360px');
+  await handle.press('End');
+
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect(handle).toHaveAttribute('aria-valuemax', '345');
+  await expect(handle).toHaveAttribute('aria-valuenow', '345');
+  const mapWidth = await mapArea(page).evaluate((element) => element.clientWidth);
+  await expect(canvas).toHaveAttribute('width', String(mapWidth));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(handle).toBeHidden();
+  await expect(sidebar).toHaveCSS('width', '390px');
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(sidebar).toHaveCSS('width', '540px');
+  await page.reload();
+  await expect(sidebar).toHaveCSS('width', '360px');
+});
+
 test('reflows without horizontal scrolling at narrow widths', async ({ page }) => {
   await stubServices(page);
   for (const width of [390, 320]) {
@@ -174,6 +231,19 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
   }
 });
 
+test('centers place search at wide, intermediate and narrow widths', async ({ page }) => {
+  await stubServices(page);
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const field = page.getByRole('combobox', { name: 'Search places' });
+    const box = await field.boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.x ?? 0) + (box?.width ?? 0) / 2).toBeCloseTo(width / 2, 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test('opens Help and returns keyboard focus on Escape', async ({ page }) => {
   await stubServices(page);
   await page.goto('/');
@@ -194,12 +264,12 @@ test('fits all saved points, supports zoom and toggles map layers', async ({ pag
   await page.goto('/');
   const fit = page.getByRole('button', { name: 'Zoom to All Points' });
   await expect(fit).toBeDisabled();
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByRole('button', { name: 'Coordinates', exact: true }).click();
   const form = page.locator('#add-by-coordinates');
   for (const longitude of ['-105.0', '-104.8', '-104.9']) {
     await form.getByLabel('Latitude').fill('39.75');
     await form.getByLabel('Longitude').fill(longitude);
-    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    await form.getByRole('button', { name: 'Add Point', exact: true }).click();
   }
   await form.getByRole('button', { name: 'Cancel' }).click();
   const map = page.getByTestId('map');
@@ -333,7 +403,7 @@ test('keeps the map onscreen and contains long point lists', async ({ page }) =>
         nextNumber: 31,
         locations: Array.from({ length: 30 }, (_, index) => ({
           id: String(index),
-          name,
+          name: index === 29 ? name : `Site ${index + 1}`,
           lat: 39.75 + index / 1000,
           lng: -105,
         })),
@@ -343,15 +413,68 @@ test('keeps the map onscreen and contains long point lists', async ({ page }) =>
   for (const width of [768, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
-    const points = page.getByRole('button', { name: /^Points/ }).first();
+    const points = page.getByRole('button', { name: /^Add Points/ }).first();
     if ((await points.getAttribute('aria-expanded')) === 'false') await points.click();
     const panel = page.locator('.panel');
-    const lastRow = page.locator('.point-row').last();
-    await expect(page.locator('.point-row')).toHaveCount(30);
+    const list = page.getByRole('list', { name: 'Points' });
+    const rows = list.locator('.point-row');
+    const lastRow = rows.last();
+    await expect(rows).toHaveCount(30);
+    const geometry = await list.evaluate((element) => {
+      const viewport = element.getBoundingClientRect();
+      const visibleRows = [...element.children].filter((child) => {
+        const row = child.getBoundingClientRect();
+        return row.top < viewport.bottom - 1 && row.bottom > viewport.top + 1;
+      });
+      return {
+        visible: visibleRows.length,
+        scrollable: element.scrollHeight > element.clientHeight,
+      };
+    });
+    expect(geometry).toEqual(
+      width === 768 ? { visible: 6, scrollable: true } : { visible: 30, scrollable: false },
+    );
+    if (width === 768) {
+      await rows.nth(5).getByRole('button', { name: 'Actions for Site 6' }).press('Tab');
+      await expect(rows.nth(6).locator('.point-row__select')).toBeFocused();
+      expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+      const filter = page.getByRole('searchbox', { name: 'Filter Points' });
+      await filter.fill('Site 12');
+      await expect(rows).toHaveCount(1);
+      expect(await list.evaluate((element) => element.scrollHeight)).toBe(
+        await list.evaluate((element) => element.clientHeight),
+      );
+      await filter.clear();
+      const search = page.getByRole('combobox', { name: 'Search places' });
+      await search.fill(longName.slice(0, 12));
+      await page.getByRole('option').first().click();
+      await expect(lastRow).toHaveAttribute('data-selected', 'true');
+      await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    }
     await lastRow.getByRole('button', { name: `Actions for ${longName}` }).press('ArrowDown');
-    await expect(lastRow.locator('.point-menu__details')).toContainText(longName);
-    await expect(lastRow.getByRole('menuitem', { name: 'Edit' })).toBeFocused();
+    const rename = lastRow.getByRole('menuitem', { name: 'Rename' });
+    await expect(rename).toBeFocused();
+    await rename.press('Enter');
+    const name = lastRow.getByRole('textbox', { name: 'Point name' });
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue(longName);
     await page.keyboard.press('Escape');
+    const actions = lastRow.getByRole('button', { name: `Actions for ${longName}` });
+    await expect(actions).toBeFocused();
+    await actions.click();
+    const rowHeight = await lastRow.evaluate((element) => element.clientHeight);
+    await lastRow.getByRole('menuitem', { name: 'Edit Coordinates' }).click();
+    const editor = page.getByRole('form', { name: `Edit ${longName}` });
+    await expect(editor.getByLabel('Latitude')).toBeFocused();
+    await expect(editor.getByLabel('Latitude')).toHaveValue('39.77900');
+    await expect(editor.getByLabel('Longitude')).toHaveValue('-105.00000');
+    expect(
+      await editor.evaluate((element) => element.nextElementSibling?.matches('.point-list')),
+    ).toBe(true);
+    expect(await lastRow.evaluate((element) => element.clientHeight)).toBe(rowHeight);
+    await page.keyboard.press('Escape');
+    await expect(actions).toBeFocused();
     expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

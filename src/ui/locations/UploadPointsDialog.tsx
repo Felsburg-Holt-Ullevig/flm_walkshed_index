@@ -1,7 +1,12 @@
 import { type ChangeEvent, type RefObject, useMemo, useRef, useState } from 'react';
 import { readPointFile } from '../../adapters/point-file';
 import { MAX_LOCATIONS } from '../../domain/locations';
-import { candidateIssue, coordinateKey, type PointCandidate } from '../../domain/point-import';
+import {
+  candidateIssue,
+  coordinateKey,
+  MAX_IMPORT_RECORDS,
+  type PointCandidate,
+} from '../../domain/point-import';
 import { Dialog } from '../layout/Dialog';
 
 export interface ImportedPoint {
@@ -36,7 +41,7 @@ function preview(candidates: readonly PointCandidate[], existing: readonly Impor
       candidate,
       point,
       duplicate,
-      status: issue ?? (duplicate ? 'Possible duplicate' : 'Ready'),
+      issue,
     };
   });
 }
@@ -50,7 +55,7 @@ function fileSummary(name: string, rows: ReturnType<typeof preview>): string {
   ];
   if (duplicates)
     parts.push(`${duplicates} possible ${duplicates === 1 ? 'duplicate' : 'duplicates'}`);
-  if (invalid) parts.push(`${invalid} ${invalid === 1 ? 'needs' : 'need'} correction`);
+  if (invalid) parts.push(`${invalid} blocked`);
   return parts.join(' · ');
 }
 
@@ -135,8 +140,43 @@ export function UploadPointsDialog({
           onChange={(event) => void read(event)}
         />
         <p id="point-file-hint" className="field-hint">
-          CSV, GeoJSON or KML in WGS 84 decimal degrees. Up to 5 MB and 2,000 records.
+          CSV (.csv), GeoJSON (.geojson or .json), or KML (.kml). One point per record in WGS 84
+          decimal degrees. Up to 5 MB and {MAX_IMPORT_RECORDS.toLocaleString('en-US')} records per
+          file. Up to {MAX_LOCATIONS} points per project.
         </p>
+        <details className="upload-formats">
+          <summary>File format examples</summary>
+          <h3>CSV</h3>
+          <pre>{'name,latitude,longitude\nTransit Center,39.7527,-104.9992'}</pre>
+          <p>Latitude: latitude, lat, y. Longitude: longitude, lng, lon, x. Name is optional.</p>
+          <a href={`${import.meta.env.BASE_URL}point-upload-template.csv`} download>
+            Download CSV template
+          </a>
+          <p>Replace the sample row with your points.</p>
+          <h3>GeoJSON</h3>
+          <p>Use a FeatureCollection of Points. Longitude comes first.</p>
+          <pre>{`{
+  "type": "FeatureCollection",
+  "features": [{
+    "type": "Feature",
+    "properties": {"name": "Transit Center"},
+    "geometry": {
+      "type": "Point",
+      "coordinates": [-104.9992, 39.7527]
+    }
+  }]
+}`}</pre>
+          <h3>KML</h3>
+          <p>Use one Point per Placemark. Longitude comes first.</p>
+          <pre>{`<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Placemark>
+    <name>Transit Center</name>
+    <Point>
+      <coordinates>-104.9992,39.7527</coordinates>
+    </Point>
+  </Placemark>
+</kml>`}</pre>
+        </details>
         {file.kind === 'reading' && <p role="status">Reading {file.name}…</p>}
         {file.kind === 'error' && (
           <p id="point-file-error" className="field-error" role="alert">
@@ -184,14 +224,15 @@ export function UploadPointsDialog({
                 </thead>
                 <tbody>
                   {rows.map((row) => {
-                    const { candidate, point, status } = row;
+                    const { candidate, point, issue, duplicate } = row;
+                    const checked = included(row);
                     return (
                       <tr key={candidate.record}>
                         <td>
                           <input
                             type="checkbox"
                             aria-label={`Include record ${candidate.record}`}
-                            checked={included(row)}
+                            checked={checked}
                             disabled={!point}
                             onChange={(event) => {
                               const checked = event.currentTarget.checked;
@@ -210,7 +251,14 @@ export function UploadPointsDialog({
                         </td>
                         <td className="upload-preview__coordinate">{coordinate(candidate.lat)}</td>
                         <td className="upload-preview__coordinate">{coordinate(candidate.lng)}</td>
-                        <td>{status}</td>
+                        <td>
+                          {issue ??
+                            (duplicate
+                              ? checked
+                                ? 'Possible duplicate · included'
+                                : 'Possible duplicate · check Include to import'
+                              : 'Ready')}
+                        </td>
                       </tr>
                     );
                   })}

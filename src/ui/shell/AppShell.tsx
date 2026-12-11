@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   lazy,
   Suspense,
   useCallback,
@@ -38,6 +39,7 @@ import { MapOverlay } from '../layout/MapOverlay';
 import { MessageStack } from '../layout/MessageStack';
 import { selectMapMessages } from '../layout/messages';
 import { NarrowNotice } from '../layout/NarrowNotice';
+import { ResizeBar } from '../layout/ResizeBar';
 import { resultsSummary } from '../layout/results-summary';
 import { Sidebar } from '../layout/Sidebar';
 import { locationsOverlay } from '../locations/overlay';
@@ -115,6 +117,7 @@ interface Notice {
 
 export function AppShell() {
   const [startOpen] = useState(() => !isNarrow());
+  const [sidebarWidth, setSidebarWidth] = useState<number>();
   // The basemap style comes from the address (e.g. ?basemap=dark) and otherwise the default. The
   // page offers no control to change it.
   const [basemapId] = useState(() => basemapFromAddress(window.location.search));
@@ -369,7 +372,14 @@ export function AppShell() {
       </AppHeader>
       <ProjectDialogs project={project} />
       <NarrowNotice />
-      <main className="app-body">
+      <main
+        className="app-body"
+        style={
+          sidebarWidth === undefined
+            ? undefined
+            : ({ '--sidebar-user-width': `${sidebarWidth}px` } as CSSProperties)
+        }
+      >
         {/* MapLibre labels its canvas as the "Map" region, so this wrapper adds no landmark. */}
         <div
           ref={mapArea}
@@ -456,7 +466,7 @@ export function AppShell() {
             messages={selectMapMessages({
               addMode,
               notice,
-              walkshedsStale: walkshed.panel.hasResults && walkshed.panel.stale,
+              walkshedsStale: walkshedsVisible && walkshed.fillCount > 0 && walkshed.panel.stale,
               ...(walkshed.panel.canBuild && { onUpdateWalksheds: walkshed.panel.onBuild }),
               basemap: { kind: basemapState.kind, text: statusMessage(basemapId, basemapState) },
             })}
@@ -522,13 +532,20 @@ export function AppShell() {
             }}
             onUndo={undo}
             onRedo={redo}
+            canClear={locations.length > 0 || walkshed.panel.hasResults || walkshed.panel.running}
             onClear={() => {
               const count = locations.length;
-              dispatch({ type: 'clear' });
+              const clearsResults = walkshed.panel.hasResults || walkshed.panel.running;
+              if (count > 0) dispatch({ type: 'clear' });
+              walkshed.panel.onClear();
+              sampleIndex.clear();
+              setResultsOpen(false);
               setAddMode(false);
               setNotice({
-                text: `Cleared ${count} ${count === 1 ? 'point' : 'points'}.`,
-                action: { label: 'Undo', run: undo },
+                text: clearsResults
+                  ? 'Cleared points, walksheds, and index results.'
+                  : `Cleared ${count} ${count === 1 ? 'point' : 'points'}.`,
+                ...(count > 0 && { action: { label: 'Undo', run: undo } }),
               });
             }}
           />
@@ -539,10 +556,6 @@ export function AppShell() {
           )}
           <WalkshedSettingsStep
             {...walkshed.panel}
-            onClear={() => {
-              walkshed.panel.onClear();
-              setResultsOpen(false);
-            }}
             defaultOpen={startOpen}
             pointCount={locations.length}
           />
@@ -557,9 +570,9 @@ export function AppShell() {
               sampleIndex.run();
               setResultsOpen(true);
             }}
-            onClear={sampleIndex.clear}
           />
         </Sidebar>
+        <ResizeBar axis="sidebar" onResize={setSidebarWidth} />
         <BottomDrawer
           title="Results"
           expanded={resultsOpen}

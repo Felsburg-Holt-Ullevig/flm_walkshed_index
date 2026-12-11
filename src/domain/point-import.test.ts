@@ -19,12 +19,12 @@ it('reports geometry, coordinate, bounds and name issues in order', () => {
   expect(candidateIssue({ ...point, issue: 'Invalid geometry', lng: null })).toBe(
     'Invalid geometry',
   );
-  expect(candidateIssue({ ...point, lng: null })).toBe('Latitude and longitude are required.');
+  expect(candidateIssue({ ...point, lng: null })).toBe('Enter numeric latitude and longitude.');
   expect(candidateIssue({ ...point, lat: Number.POSITIVE_INFINITY })).toBe(
-    'Latitude and longitude are required.',
+    'Enter numeric latitude and longitude.',
   );
   expect(candidateIssue({ ...point, lng: -120, name: 'a'.repeat(201) })).toBe(
-    'Outside the supported Colorado area.',
+    'Outside the supported map area.',
   );
   expect(candidateIssue({ ...point, name: 'a'.repeat(201) })).toBe(
     'Name must be 200 characters or fewer.',

@@ -39,12 +39,12 @@ async function choose(page: Page, action: 'New Project' | 'Open Project…' | 'S
 }
 
 async function addPoint(page: Page, lat = '40.0007', lng = '-104.9993') {
-  const trigger = page.getByRole('button', { name: 'Add by Coordinates' });
+  const trigger = page.getByRole('button', { name: 'Coordinates', exact: true });
   if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
   const form = page.locator('#add-by-coordinates');
   await form.getByLabel('Latitude').fill(lat);
   await form.getByLabel('Longitude').fill(lng);
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await form.getByRole('button', { name: 'Add Point', exact: true }).click();
 }
 
 async function downloadProject(page: Page, name: string) {
@@ -72,7 +72,7 @@ test('saves and reopens a project', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Use Sample Index Values' }).check();
   await page.getByRole('button', { name: 'Generate Walksheds' }).click();
   await expect(map(page)).toHaveAttribute('data-walkshed-count', '2');
-  await page.getByRole('button', { name: 'Run Index' }).click();
+  await page.getByRole('button', { name: 'Run Index', exact: true }).click();
   await expect(page.getByRole('table', { name: /sample index results/ })).toBeVisible();
 
   await choose(page, 'Save Project');
@@ -106,7 +106,6 @@ test('saves and reopens a project', async ({ page }) => {
   await expect(items(page)).toHaveCount(2);
   await expect(map(page)).toHaveAttribute('data-walkshed-count', '0');
   await expect(page.getByRole('table', { name: /sample index results/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Clear Index' })).toHaveCount(0);
   await expect(page.locator('.walkshed-source')).toHaveText(fixture.layerUrl);
   await expect(
     page.getByText('Opened Test Project: 2 points. Generate walksheds to see results.'),

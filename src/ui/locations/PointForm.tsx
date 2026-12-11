@@ -20,20 +20,19 @@ export function PointForm({
 }) {
   const titleId = useId();
   const [values, setValues] = useState({
-    name: point?.name ?? '',
+    name: '',
     lat: point ? coord(point.lat) : '',
     lng: point ? coord(point.lng) : '',
   });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const inputs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
-  useEffect(() => inputs.current.name?.focus(), []);
+  useEffect(() => inputs.current[point ? 'lat' : 'name']?.focus(), [point]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (disabled) return;
     const result = parseCoordinates(values.lat, values.lng);
-    const name = values.name.trim();
+    const name = point?.name ?? values.name.trim();
     const nextErrors: Partial<Record<Field, string>> = result.ok ? {} : { ...result.errors };
-    if (point && !name) nextErrors.name = 'Enter a name.';
     const first = (['name', 'lat', 'lng'] as const).find((field) => nextErrors[field]);
     setErrors(nextErrors);
     if (first || !result.ok) {
@@ -96,10 +95,9 @@ export function PointForm({
   };
   return (
     <form
-      className={point ? 'point-form location-edit' : 'point-form'}
+      className="point-form"
       id={point ? undefined : 'add-by-coordinates'}
-      aria-label={point ? `Edit ${point.name}` : undefined}
-      aria-labelledby={point ? undefined : 'abc-title'}
+      aria-labelledby={titleId}
       noValidate
       onSubmit={submit}
       onKeyDown={(event) => {
@@ -109,19 +107,17 @@ export function PointForm({
         }
       }}
     >
-      {!point && (
-        <h3 id="abc-title" className="point-form__title">
-          Add by Coordinates
-        </h3>
-      )}
-      {field('name', 'Name')}
+      <h3 id={titleId} className="point-form__title">
+        {point ? `Edit ${point.name}` : 'New Point'}
+      </h3>
+      {!point && field('name', 'Name')}
       <div className="point-form__coordinates">
         {field('lat', 'Latitude')}
         {field('lng', 'Longitude')}
       </div>
       <div className="button-row">
         <button type="submit" className="button button--primary" disabled={disabled}>
-          {point ? 'Save' : 'Add'}
+          {point ? 'Save' : 'Add Point'}
         </button>
         <button type="button" className="button" onClick={onClose}>
           Cancel

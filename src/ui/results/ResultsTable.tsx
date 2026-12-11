@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointResult } from '../../domain/walkshed/results';
 import { SAMPLE_COLUMNS, type SampleIndexRow } from './sample-index';
 
@@ -113,15 +113,39 @@ export function ResultsTable({
     );
   }, [rows, samples]);
   const sorted = [...rows].sort((a, b) => compareRows(a, b, activeSort, values));
+  const tableRegion = useRef<HTMLElement>(null);
   const selectedRow = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
     if (selectedId) selectedRow.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [selectedId]);
 
+  useLayoutEffect(() => {
+    const region = tableRegion.current;
+    const table = region?.querySelector('table');
+    const header = table?.tHead;
+    if (!region || !table || !header) return;
+
+    const previewRows = Array.from(table.tBodies[0]?.rows ?? []).slice(0, 6);
+    const measure = () => {
+      const height = previewRows.reduce(
+        (total, row) => total + row.getBoundingClientRect().height,
+        header.getBoundingClientRect().height,
+      );
+      const scrollbar = region.offsetHeight - region.clientHeight;
+      region.style.setProperty('--results-preview-height', `${Math.ceil(height + scrollbar)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    observer.observe(region);
+    for (const row of previewRows) observer.observe(row);
+    return () => observer.disconnect();
+  });
+
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable table needs a keyboard focus target.
-    <section className="results-table" aria-label="Results table" tabIndex={0}>
+    <section ref={tableRegion} className="results-table" aria-label="Results table" tabIndex={0}>
       <table data-sample-index={index ? true : undefined}>
         <caption className="visually-hidden">
           {index ? 'Walkshed and sample index results by point' : 'Walkshed results by point'}

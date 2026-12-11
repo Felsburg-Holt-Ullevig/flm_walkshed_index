@@ -17,13 +17,13 @@ These guidelines describe how the application's interface looks, reads and behav
 ## 1. Principles
 
 1. **The map and the workflow share the screen.** The map is the largest region. The analysis steps sit beside it, not over it. Results open below the map, not over the steps.
-2. **One workflow, in order.** The sidebar presents steps in the order a user works: Points, Walkshed Settings, Index Analysis, and later steps as they arrive. A step that is not yet available is shown inactive, without explanatory filler.
-3. **Explicit actions, visible state.** Nothing recalculates on its own (requirement R-08). When inputs change, results are marked out of date where the user is looking: the step header, the map message and the action label. The Results summary and table also show when displayed results are out of date.
+2. **One workflow, in order.** The sidebar presents steps in the order a user works: Add Points, Create Walksheds, Run Index Analysis, and later steps as they arrive. A step that is not yet available is shown inactive, without explanatory filler.
+3. **Explicit actions, visible state.** Nothing recalculates on its own (requirement R-08). When inputs change, the map shows an update notice while outdated walkshed polygons are visible. The walkshed action changes to Update Walksheds, and the Results table identifies outdated rows.
 4. **Undo instead of confirmation.** Destructive actions on the user's own inputs act at once and offer Undo. Open Project and New Project ask for confirmation when they would replace a project with unsaved changes and points.
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map can also be done from the sidebar with a keyboard (R-09).
 6. **Development tools stay out of the user path.** Street sources, debug layers and inspectors belong in Developer Settings, collapsed at the foot of the sidebar.
 7. **Neutral until scored.** Interface colour comes from the muted blue accent, CDOT navy for header text, and neutral slate. Analysis geometry stays neutral grey until an approved scoring method gives colour a meaning. A later score palette therefore never collides with interface colours.
-8. **Show only what works.** Features are shown once their actions work. Placeholders appear only where layout stability needs them (the empty Results drawer and inactive Index Analysis step). Index Analysis becomes active only when sample values are enabled in Developer Settings.
+8. **Show only what works.** Features are shown once their actions work. Placeholders appear only where layout stability needs them (the empty Results drawer and inactive Run Index Analysis step). Run Index Analysis becomes active only when sample values are enabled in Developer Settings.
 
 ---
 
@@ -34,12 +34,12 @@ These guidelines describe how the application's interface looks, reads and behav
 | Region | Position (≥ 48rem) | Contents | Rules |
 |---|---|---|---|
 | Header | top, full width, 56px minimum height plus a 1px border | CDOT logo, then title, place search, Project, Help, Methodology, User Guide | Grey background (`--color-header-bg`) with navy text. |
-| Sidebar | left, `--sidebar-width` (320–360px) | Steps, then Developer Settings | Scrolls independently. Each step is a collapsible section. More than one can be open. |
+| Sidebar | left, `--sidebar-width` (320–360px by default) | Steps, then Developer Settings | Scrolls independently. Drag the full-height divider on the right edge or focus it and use Left/Right to adjust the width. Home/End set the minimum/maximum. Each step has a 2px divider and inset content. More than one can be open. |
 | Map region | right of the sidebar | Map, overlay slots | Overlays use the five slots in 2.2 only. |
-| Results drawer | below the map, right of the sidebar | Results title, summary and per-point table | 44px minimum collapsed height. The panel uses `--drawer-expanded-height` on desktop and follows the sidebar in the stacked layout. The table scrolls within its own region. |
+| Results drawer | below the map, right of the sidebar | Results title, summary and per-point table | 44px minimum collapsed height. The caret opens a preview of up to six rows. On desktop, drag the top edge from any height, including closed, or focus the bar and use Up/Down to resize. Home/End set the minimum/maximum. Double-click either resize bar or press Enter on it to restore the default size. The table scrolls within its own region. |
 | Dialogs | browser top layer | Help, Upload File, project save, replacement and file errors | Modal, native `<dialog>`. |
 
-DOM order is header, map region, sidebar, drawer. CSS grid places the sidebar on the left. The skip link jumps to the sidebar.
+DOM order is header, map region, sidebar, sidebar resize handle, drawer. CSS grid places the sidebar on the left. The skip link jumps to the sidebar.
 
 ### 2.2 Map overlay slots
 
@@ -71,7 +71,7 @@ Interface palette adopted in [decision 0024](../decisions/0024-grey-header-cdot-
 | Role | Token | Value | Use | Never |
 |---|---|---|---|---|
 | Brand navy | `--color-navy` | `#001970` | Header text, title, focus ring | Large background fills inside the sidebar |
-| Muted blue accent | `--color-accent` / `--color-accent-hover` | `#3b5a8f` / `#2f4b7c` | Primary buttons, point markers and badges, pressed and expanded toggles, checkbox accent | Analysis geometry |
+| Muted blue accent | `--color-accent` / `--color-accent-hover` | `#3b5a8f` / `#2f4b7c` | Primary buttons, pressed and expanded toggles, checkbox accent | Analysis geometry |
 | Accent tint | `--color-accent-tint` / `--color-accent-tint-border` / `--color-accent-tint-subtle` | `#eef2f8` / `#7f93b8` / `#f6f8fb` | Selected rows, pressed toggles, open inline forms, narrow notice | Text |
 | Header | `--color-header-bg` / `--color-header-border` | `#e4ebf0` / `#aabcc9` | Header background and border | — |
 | CDOT orange | `--color-orange` | `#e57200` | Selection ring on map markers, selected-row bar | Text, icons, buttons, or as the only sign of a state (3.1:1 on white) |
@@ -118,11 +118,11 @@ Interface palette adopted in [decision 0024](../decisions/0024-grey-header-cdot-
 
 ## 5. Space, size and shape
 
-- **Spacing:** a 4px scale (`--space-1` … `--space-6`). Sidebar content has 16px side padding. Elements within a step are 12px apart.
+- **Spacing:** a 4px scale (`--space-1` … `--space-6`). Sidebar headers have 16px side padding. Expanded content starts 4px farther in, and the point controls use an 8px vertical gap.
 - **Control heights:**
-  - 36px default.
-  - 40px for the primary action of a step.
-  - 44px for everything in the stacked layout.
+  - 36px default, 32px in the desktop sidebar.
+  - 40px for standalone primary actions, 36px in the desktop sidebar.
+  - 44px in the stacked layout, with 40px sidebar controls.
 - **Minimum target:** 24×24px everywhere (WCAG 2.2, 2.5.8).
 - **Radii:**
   - 6px: controls.
@@ -143,22 +143,22 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 
 | Component | Pattern | Use for | Notes |
 |---|---|---|---|
-| `StepSection` | APG accordion item (heading + button + region) | Each workflow step | Headings are unnumbered. Collapsed steps show a one-line summary and status pills. `inactive` renders a heading only. |
-| Disclosures | Button with `aria-expanded` or native `details` with `summary` | Advanced Settings, Developer Settings, Legend, narrow header menu | Opening does not move focus. |
+| `StepSection` | APG accordion item (heading + button + region) | Each workflow step | Headings are unnumbered. Collapsed steps can show a short summary and status pills. `inactive` renders a heading only. |
+| Disclosures | Button with `aria-expanded` or native `details` with `summary` | Advanced Settings, Developer Settings, Legend, narrow header menu | Opening does not move focus. Advanced Settings uses a Show/Hide text toggle. |
 | `Popover` | Non-modal, anchored, DOM-adjacent to its trigger | Map Layers; future small option sets | Escape and outside click close it; focus returns to the trigger. |
 | `MenuButton` | APG menu button | Point actions and Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. |
 | `Dialog` | Native `<dialog>` with `showModal()` | Help, point upload, project save, replacement and file errors | Focus returns to the opener or the header menu trigger. |
-| `UploadPointsDialog` (`src/ui/locations/`) | Native modal dialog with a scrollable preview table and Include checkboxes | CSV, GeoJSON and KML point files | File errors keep current points. Add or replace uses one undo step. |
+| `UploadPointsDialog` (`src/ui/locations/`) | Native modal dialog with a scrollable preview table and Include checkboxes | CSV, GeoJSON and KML point files | Inline requirements, expandable examples, and a downloadable CSV template. File errors keep current points. Add or replace uses one undo step. |
 | `MessageStack` + `selectMapMessages` | One polite live region | All map-level messages | Add a rule to the pure selector; never a separate banner. |
 | `BottomDrawer` | Heading + optional disclosure | Results: per-point table with walkshed status. Rank and sample columns appear after a sample index run. | Gains a toggle after a walkshed run with current points to list. Column header buttons sort the table. |
 | `NarrowNotice` | Dismissible note | Larger-screen advice below 48rem | Dismissal lasts for the browser session. |
-| `IndexAnalysisStep` (`src/ui/results/`) | Step disclosure | Developer-only sample index, with a Sample pill and an Out of Date pill when the walksheds change | Uses the status spacing from Walkshed Settings. |
-| Buttons (`.button` variants, `controls.css`) | — | Actions | One primary button per step. Secondary is the default. Ghost for icon triggers. Danger for destructive secondary actions. `link-button` for low-emphasis actions such as Clear Walksheds. `.pill--neutral` for neutral status such as Sample. |
+| `IndexAnalysisStep` (`src/ui/results/`) | Step disclosure | Developer-only sample index, with a Sample pill and an Out of Date pill when the walksheds change | Uses the status spacing from Create Walksheds. |
+| Buttons (`.button` variants, `controls.css`) | — | Actions | One primary button per step. Secondary is the default. Ghost for icon triggers. Danger for destructive secondary actions. `link-button` for low-emphasis actions such as Show Advanced Settings. Clear All confirms removal of points and derived results. `.pill--neutral` for neutral status such as Sample. |
 | Fields (`.field-label`, `.field-input`, `.field-error`, `.field-hint`) | Label above input | All text entry | Errors sit under their own field, linked by `aria-describedby`, with `aria-invalid`. Focus moves to the first invalid field on submit. |
 | Icons (`src/ui/icons.tsx`) | 24-unit stroke SVG, `currentColor` | Controls and status | Decorative only (`aria-hidden`). The control has visible text or an `aria-label`. Draw new icons in the same style; do not import an icon library without a dependency decision. |
 
-- **Point actions** are Add Point, Add by Coordinates and Upload File. The three buttons have equal width in one row.
-- **Point rows** show a numbered marker and one line for the name. Default names use the marker number, and add and delete notices show it alongside custom names. The list has an outer border and no dividers between rows. Truncate long names in the list and show the full name and selectable coordinates in the point action menu. Long lists scroll with the sidebar on desktop and with the page in the stacked layout. [Decision 0022](../decisions/0022-stable-point-numbers.md) defines how numbers are assigned and retained.
+- **Point actions** are Add on Map, Coordinates and Upload File. Add on Map uses the primary style. The actions wrap when space is limited.
+- **Point rows** show a numbered marker and one line for the name. Default names use the marker number, and add and delete notices show it alongside custom names. The list has an outer border and no dividers between rows. Truncate long names in the list. Coordinates opens the New Point form immediately above the list. Adding selects and reveals the new row. Rename replaces the point name with an input in the same row. Enter saves and Esc cancels. Edit Coordinates opens the same form location with the point’s current latitude and longitude. On desktop the list scrolls within a six-row maximum height, with the point controls outside the list. In the stacked layout the list scrolls with the page. Point action menus open above the list so they remain usable at either edge. [Decision 0022](../decisions/0022-stable-point-numbers.md) defines how numbers are assigned and retained.
 - **Walk Time** marks 15, 30, 45, and 60 minutes on the slider and supports one-minute adjustments.
 
 ---
@@ -188,7 +188,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 
 - **Terminology.**
   - "Point" in the interface, for any user-defined origin ([decision 0019](../decisions/0019-point-as-the-interface-term.md)).
-  - "Add Point", "Add by Coordinates", "Upload File".
+  - "Add on Map", "Coordinates", "Upload File".
   - "Walkshed", "Walk Time", "Walking Speed (mph)".
   - "Generate" for running analysis; "Update" when re-running stale results.
   - "Developer Settings" for development tools.
@@ -206,8 +206,8 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 ## 9. Map styling
 
 - **Point markers:**
-  - Muted blue circles (`--color-accent`), radius 11, with a 2px white stroke and white numbers.
-  - Selected: radius 14 with a 4px orange stroke.
+  - White circles, radius 11, with a 2px navy outline and navy numbers. Point badges and legend swatches use the same colours.
+  - Selected: radius 14 with a 2px orange ring outside the navy outline.
   - Marker numbers match list numbers.
 - **Walksheds** before scoring: slate fill at 18% opacity with a 1.5px slate outline, beneath basemap labels ([decision 0021](../decisions/0021-neutral-walkshed-fill-with-outline.md)). Additional bands use lighter slates.
 - **Debug layers** (reachable and downloaded streets, inspected street) keep their distinct colours. They appear only through Developer Settings.

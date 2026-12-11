@@ -399,7 +399,7 @@ export function useWalkshed(
     setTiming(null);
     setDrawn(null);
     setState('idle');
-    setStatus({ kind: 'idle', text: 'Walksheds cleared.' });
+    setStatus({ kind: 'idle', text: '' });
   }, [getClient, running, closeInspection]);
 
   const saveSource = useCallback(

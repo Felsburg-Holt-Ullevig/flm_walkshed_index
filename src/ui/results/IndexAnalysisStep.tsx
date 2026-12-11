@@ -8,7 +8,6 @@ export function IndexAnalysisStep({
   canRun,
   disabledReason,
   onRun,
-  onClear,
 }: {
   enabled: boolean;
   hasRows: boolean;
@@ -17,18 +16,17 @@ export function IndexAnalysisStep({
   canRun: boolean;
   disabledReason: string | null;
   onRun: () => void;
-  onClear: () => void;
 }) {
   if (!enabled)
-    return <StepSection key="inactive" id="step-index" title="Index Analysis" inactive />;
+    return <StepSection key="inactive" id="step-index" title="Run Index Analysis" inactive />;
 
   return (
     <StepSection
       key="enabled"
       id="step-index"
-      title="Index Analysis"
+      title="Run Index Analysis"
       initiallyOpen
-      summary={hasRows ? `Sample values · ${pointCount} points` : 'Not run'}
+      summary={hasRows ? `${pointCount} ${pointCount === 1 ? 'point' : 'points'}` : 'Not run'}
       status={
         <>
           <span className="pill pill--neutral">Sample</span>
@@ -50,11 +48,6 @@ export function IndexAnalysisStep({
           <p id="sample-index-disabled" className="field-hint">
             {disabledReason}
           </p>
-        )}
-        {hasRows && (
-          <button type="button" className="link-button" onClick={onClear}>
-            Clear Index
-          </button>
         )}
         <p role="status" className="walkshed-status">
           {hasRows ? `Sample index values calculated for ${pointCount} points.` : ''}

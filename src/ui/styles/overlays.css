@@ -141,9 +141,16 @@
   width: 14px;
   height: 14px;
 }
+.message--update,
 .message--warning,
 .message--error {
   border-radius: var(--radius-lg);
+}
+.message--update {
+  padding-inline-end: var(--space-4);
+  background: var(--color-surface);
+  border-color: var(--color-divider);
+  color: var(--color-text);
 }
 .message--warning {
   background: var(--color-warning-bg);
@@ -163,6 +170,9 @@
   text-underline-offset: 3px;
   font-weight: bold;
   min-height: 24px;
+}
+.message--update .message__action {
+  color: var(--color-accent);
 }
 .visually-hidden {
   position: absolute;
@@ -338,8 +348,9 @@
   height: 14px;
 }
 .legend__point {
+  border: 2px solid var(--color-navy);
   border-radius: var(--radius-pill);
-  background: var(--color-accent);
+  background: var(--color-surface);
 }
 .legend__walkshed {
   border: 1px solid var(--color-walkshed);
@@ -363,16 +374,7 @@
   box-shadow: var(--shadow-md);
   background: var(--color-surface);
 }
-.point-menu__details {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-divider);
-  overflow-wrap: anywhere;
-  font-size: var(--text-sm);
-}
-.point-menu__coordinates {
-  user-select: text;
-}
-.point-menu__items button {
+.point-menu__items [role="menuitem"] {
   width: 100%;
   text-align: left;
   min-height: var(--control-height);
@@ -380,23 +382,23 @@
   border: 0;
   background: transparent;
 }
-.point-menu__items button:is(:hover, :focus-visible) {
+.point-menu__items [role="menuitem"]:is(:hover, :focus-visible) {
   background: var(--color-surface-hover);
 }
-.point-menu__items:has(.point-menu__details) [role="menu"] > :last-child button {
+.point-menu__items[popover] [role="menuitem"] {
+  min-height: 2rem;
+}
+.point-menu__items[popover] [role="menu"] > :last-child button {
   color: var(--color-red);
 }
 @media (width < 48rem) {
   .legend button,
-  .point-menu__items button {
+  .point-menu__items [role="menuitem"],
+  .point-menu__items[popover] [role="menuitem"] {
     min-height: var(--control-height-touch);
   }
 }
 
-.legend__point {
-  border: 2px solid var(--color-surface);
-  box-shadow: 0 0 0 1px var(--color-border-strong);
-}
 .legend__point--selected {
   box-shadow: 0 0 0 2px var(--color-orange);
 }
@@ -407,9 +409,14 @@
   border-radius: 2px;
 }
 
-.point-menu__items[data-above="true"] {
-  top: auto;
-  bottom: calc(100% + 4px);
+.point-menu__items[popover] {
+  position: fixed;
+  width: 10rem;
+  inset: auto;
+  max-width: calc(100vw - 8px);
+  overflow: auto;
+  margin: 0;
+  color: var(--color-text);
 }
 
 .map-controls__zoom button {

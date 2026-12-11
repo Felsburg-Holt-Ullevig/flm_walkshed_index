@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { defaultPointName, type Location, MAX_LOCATIONS } from '../../domain/locations';
-import { IconPlus } from '../icons';
+import { IconMapPin } from '../icons';
+import { Dialog } from '../layout/Dialog';
 import { StepSection } from '../layout/StepSection';
 import { AddByCoordinates } from './AddByCoordinates';
+import { PointForm } from './PointForm';
 import { PointRow } from './PointRow';
 import { type ImportedPoint, UploadPointsDialog } from './UploadPointsDialog';
 
@@ -22,6 +24,7 @@ interface LocationsPanelProps {
   onRemove: (id: string) => void;
   onUndo: () => void;
   onRedo: () => void;
+  canClear: boolean;
   onClear: () => void;
 }
 
@@ -29,6 +32,9 @@ export function PointsStep(props: LocationsPanelProps) {
   const { locations, selectedId, addMode } = props;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [coordinatesOpen, setCoordinatesOpen] = useState(false);
+  const clearDialog = useRef<HTMLDialogElement>(null);
+  const clearTrigger = useRef<HTMLButtonElement>(null);
+  const addTrigger = useRef<HTMLButtonElement>(null);
   const uploadDialog = useRef<HTMLDialogElement>(null);
   const uploadTrigger = useRef<HTMLButtonElement>(null);
   const coordinatesTrigger = useRef<HTMLButtonElement>(null);
@@ -38,49 +44,54 @@ export function PointsStep(props: LocationsPanelProps) {
   };
   const full = locations.length >= MAX_LOCATIONS;
   const [filter, setFilter] = useState('');
-  const shown = locations.filter((location) =>
-    location.name.trim().toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
-  );
+  const matchesFilter = (name: string) =>
+    name.trim().toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase());
+  const shown = locations.filter((location) => matchesFilter(location.name));
+  const editingPoint =
+    editingId === selectedId ? locations.find((location) => location.id === editingId) : undefined;
   const selectedRow = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
-    if (selectedId) selectedRow.current?.scrollIntoView({ block: 'nearest' });
+    if (selectedId && !editingId) selectedRow.current?.scrollIntoView({ block: 'nearest' });
     if (selectedId !== editingId) setEditingId(null);
   }, [selectedId, editingId]);
 
   return (
-    <StepSection
-      id="step-points"
-      title="Points"
-      initiallyOpen
-      summary={locations.length === 1 ? '1 point' : `${locations.length} points`}
-    >
+    <StepSection id="step-points" title="Add Points" initiallyOpen>
       <div className="points-panel">
         <div className="button-row point-actions">
           <button
             type="button"
-            className="button button--primary button--large"
+            className="button button--map-action button--large"
             aria-pressed={addMode}
             id="add-point"
+            ref={addTrigger}
             disabled={full && !addMode}
             onClick={props.onToggleAddMode}
           >
-            <IconPlus /> Add Point
+            <IconMapPin size={18} /> Add on Map
           </button>
           <button
             type="button"
-            className="button button--large"
+            className="button"
             ref={coordinatesTrigger}
             disabled={full && !coordinatesOpen}
             aria-expanded={coordinatesOpen}
             aria-controls="add-by-coordinates"
-            onClick={() => (coordinatesOpen ? closeCoordinates() : setCoordinatesOpen(true))}
+            onClick={() => {
+              if (coordinatesOpen) {
+                closeCoordinates();
+              } else {
+                setEditingId(null);
+                setCoordinatesOpen(true);
+              }
+            }}
           >
-            Add by Coordinates
+            Coordinates
           </button>
           <button
             type="button"
-            className="button button--large"
+            className="button"
             ref={uploadTrigger}
             aria-haspopup="dialog"
             onClick={() => uploadDialog.current?.showModal()}
@@ -97,80 +108,99 @@ export function PointsStep(props: LocationsPanelProps) {
             props.onImport(points, replace, fileName);
           }}
         />
-        {coordinatesOpen && (
+        {full && <p className="hint">Maximum of {MAX_LOCATIONS} points reached.</p>}
+        {locations.length > 0 && (
+          <div className="points-filter">
+            <label htmlFor="points-filter">Filter Points</label>
+            <input
+              id="points-filter"
+              type="search"
+              className="field-input"
+              placeholder="Name"
+              aria-describedby={filter.trim() ? 'points-filter-count' : undefined}
+              value={filter}
+              onChange={(event) => setFilter(event.currentTarget.value)}
+            />
+            {filter.trim() && (
+              <span id="points-filter-count">
+                {shown.length} of {locations.length} {locations.length === 1 ? 'point' : 'points'}
+              </span>
+            )}
+          </div>
+        )}
+        {editingPoint ? (
+          <PointForm
+            key={editingPoint.id}
+            point={editingPoint}
+            onSave={(name, lng, lat) => {
+              props.onEdit(editingPoint.id, name, lng, lat);
+              setEditingId(null);
+              (
+                document.getElementById(`select-${editingPoint.id}`) ??
+                document.getElementById('points-filter')
+              )?.focus();
+            }}
+            onClose={() => {
+              setEditingId(null);
+              (
+                document.getElementById(`actions-${editingPoint.id}-trigger`) ??
+                document.getElementById('points-filter')
+              )?.focus();
+            }}
+          />
+        ) : coordinatesOpen ? (
           <AddByCoordinates
             nextName={defaultPointName(props.nextNumber)}
             disabled={full}
-            onAdd={props.onAddCoordinates}
+            onAdd={(lng, lat, name) => {
+              if (!matchesFilter(name || defaultPointName(props.nextNumber))) setFilter('');
+              props.onAddCoordinates(lng, lat, name);
+            }}
             onClose={closeCoordinates}
           />
-        )}
-        {full && <p className="hint">Maximum of {MAX_LOCATIONS} points reached.</p>}
-        {locations.length === 0 ? (
-          <p className="hint">No points yet.</p>
-        ) : (
-          <>
-            <div className="points-filter">
-              <label htmlFor="points-filter">Filter Points</label>
-              <div className="points-filter__row">
-                <input
-                  id="points-filter"
-                  type="search"
-                  className="field-input"
-                  placeholder="Name"
-                  aria-describedby="points-filter-count"
-                  value={filter}
-                  onChange={(event) => setFilter(event.currentTarget.value)}
-                />
-                <span id="points-filter-count">
-                  {shown.length} of {locations.length} {locations.length === 1 ? 'point' : 'points'}
-                </span>
-              </div>
-            </div>
-            {shown.length === 0 ? (
-              <p className="hint">No points match “{filter.trim()}”.</p>
-            ) : (
-              <ol className="location-list point-list" aria-label="Points">
-                {shown.map((location, visibleIndex) => {
-                  const selected = location.id === selectedId;
-                  return (
-                    <PointRow
-                      key={location.id}
-                      point={location}
-                      selected={selected}
-                      editing={selected && editingId === location.id}
-                      rowRef={selected ? selectedRow : undefined}
-                      onSelect={() => props.onSelect(selected ? null : location.id)}
-                      onStartEdit={() => {
-                        props.onSelect(location.id);
-                        setEditingId(location.id);
-                      }}
-                      onZoom={() => {
-                        props.onSelect(location.id);
-                        props.onZoomTo(location);
-                      }}
-                      onDelete={() => {
-                        props.onRemove(location.id);
-                        if (locations.length === 1) setFilter('');
-                        const next = shown[visibleIndex + 1] ?? shown[visibleIndex - 1];
-                        requestAnimationFrame(() =>
-                          document
-                            .getElementById(next ? `select-${next.id}` : 'add-point')
-                            ?.focus(),
-                        );
-                      }}
-                      onEdit={(name, lng, lat) => {
-                        props.onEdit(location.id, name, lng, lat);
-                        setEditingId(null);
-                      }}
-                      onCloseEdit={() => setEditingId(null)}
-                    />
-                  );
-                })}
-              </ol>
-            )}
-          </>
-        )}
+        ) : null}
+        {locations.length > 0 &&
+          (shown.length === 0 ? (
+            <p className="hint">No points match “{filter.trim()}”.</p>
+          ) : (
+            <ol className="location-list point-list" aria-label="Points">
+              {shown.map((location, visibleIndex) => {
+                const selected = location.id === selectedId;
+                return (
+                  <PointRow
+                    key={location.id}
+                    point={location}
+                    selected={selected}
+                    rowRef={selected ? selectedRow : undefined}
+                    onSelect={() => props.onSelect(selected ? null : location.id)}
+                    onStartEdit={() => {
+                      setCoordinatesOpen(false);
+                      props.onSelect(location.id);
+                      setEditingId(location.id);
+                    }}
+                    onRename={(name) => {
+                      props.onEdit(location.id, name, location.lng, location.lat);
+                      if (!matchesFilter(name)) {
+                        document.getElementById('points-filter')?.focus();
+                      }
+                    }}
+                    onZoom={() => {
+                      props.onSelect(location.id);
+                      props.onZoomTo(location);
+                    }}
+                    onDelete={() => {
+                      props.onRemove(location.id);
+                      if (locations.length === 1) setFilter('');
+                      const next = shown[visibleIndex + 1] ?? shown[visibleIndex - 1];
+                      requestAnimationFrame(() =>
+                        document.getElementById(next ? `select-${next.id}` : 'add-point')?.focus(),
+                      );
+                    }}
+                  />
+                );
+              })}
+            </ol>
+          ))}
         <div className="button-row point-history">
           <button
             type="button"
@@ -190,11 +220,47 @@ export function PointsStep(props: LocationsPanelProps) {
           >
             Redo
           </button>
-          <button type="button" disabled={locations.length === 0} onClick={props.onClear}>
+          <button
+            type="button"
+            ref={clearTrigger}
+            aria-haspopup="dialog"
+            disabled={!props.canClear}
+            onClick={() => clearDialog.current?.showModal()}
+          >
             Clear All
           </button>
         </div>
       </div>
+      <Dialog
+        dialog={clearDialog}
+        titleId="clear-points-title"
+        descriptionId="clear-points-description"
+        onClose={() => {
+          const trigger = props.canClear ? clearTrigger : addTrigger;
+          trigger.current?.focus();
+        }}
+      >
+        <h2 id="clear-points-title">Clear All?</h2>
+        <p id="clear-points-description">
+          This removes all points, walksheds, and index results. Undo restores points only.
+        </p>
+        <footer className="clear-points-actions">
+          <button type="button" className="button" onClick={() => clearDialog.current?.close()}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="button button--danger"
+            onClick={() => {
+              clearDialog.current?.close();
+              setFilter('');
+              props.onClear();
+            }}
+          >
+            Clear All
+          </button>
+        </footer>
+      </Dialog>
     </StepSection>
   );
 }
