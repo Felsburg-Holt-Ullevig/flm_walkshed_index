@@ -226,3 +226,10 @@ FeatureServer adapter and analysis worker consume this service unchanged.
 Raw data, partition releases, hosting manifests and deployment archives stay in
 ignored local directories. See decision 0025 for identity, activation, attribution,
 coverage and prototype limits; this does not establish authoritative methodology.
+
+
+Pedestrian display loading retains the union of complete cached areas and a
+stable deduplicated street collection. Panning fetches only uncovered rectangles
+and reuses existing map geometry on cache hits. The bounded cache retains up to
+24 regions and 50,000 source records; source identity, cancellation and failure
+handling remain independent of the analysis worker (decision 0023 amendment).

@@ -82,3 +82,27 @@ request succeeds. Cached requests reuse their clipped geometry. A failed refresh
 keeps the prior streets visible and offers retry. Turning off the layer, leaving
 the display scope, zooming below the display threshold, clearing walksheds or
 changing their source or boundary still prevents drawing data for the old view.
+
+
+## Loaded-area reuse (December 10, 2026)
+
+Keep a deduplicated collection of source streets across successful display loads,
+rather than replacing it with only the latest viewport response. Preserve its
+object identity on cache hits so panning between loaded areas does not reparse
+the map's GeoJSON source. Clip that collection to the existing walkshed/context
+boundary; it never expands analytical geometry or changes walking costs.
+
+Use the union of complete cached query rectangles to establish coverage. Fetch
+only uncovered rectangles, preserving real gaps between separate areas. Round
+query bounds outward to the service's six-decimal request precision. Retain the
+15% display padding and 400 ms view debounce. Increase the provisional history
+limit to 24 successful regions while retaining the 50,000-record memory limit.
+New loads share the existing 16-page/30,000-feature budget across fragments.
+Commit additions only after every requested part passes validation; failures or
+cancellation leave the prior complete snapshot available. Eviction must not
+turn an incomplete current view into a successful display.
+
+First visits to uncovered areas still load data. Revisits to retained areas use
+the existing geometry without network requests. Source changes, clearing results,
+layer visibility and zoom gating retain their established behavior. This is a
+display-cache change, with no data release or analytical baseline change.

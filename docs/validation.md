@@ -288,3 +288,11 @@ loopback service. Run live comparisons separately from deterministic checks.
 The production-build example regression in `locations.spec.ts` covers all three
 presets, custom-station preservation, undo/redo, keyboard loading and narrow layout.
 Hosted network availability and application scores have separate acceptance gates.
+
+
+Display-cache regressions cover overlapping-area coverage, real gaps between
+cached areas, stable merged collections, object-ID deduplication, failure atomicity
+and bounded eviction. The two-walkshed browser regression verifies retained
+geometry and zero additional display requests on return visits, alongside existing
+pending-refresh, cancellation, failure-retry and keyboard-toggle checks. Verify
+Steamboat panning against the hosted source separately from synthetic regressions.

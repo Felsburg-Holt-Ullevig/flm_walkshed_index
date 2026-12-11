@@ -131,13 +131,73 @@ describe('independent viewport network loading', () => {
       queries++;
       return response(page(1));
     });
-    for (let i = 0; i < 7; i++)
+    for (let i = 0; i < 25; i++)
       await loader.load(
         SOURCE,
         [-105 + i, 39.99, -104.99 + i, 40.01],
         new AbortController().signal,
       );
     await loader.load(SOURCE, [-105, 39.99, -104.99, 40.01], new AbortController().signal);
-    expect(queries).toBe(8);
+    expect(queries).toBe(26);
+  });
+
+  it('retains both visited areas and reuses combined coverage without duplicate streets', async () => {
+    const queries: URL[] = [];
+    const loader = new DisplayNetworkLoader(async (url) => {
+      if (url.endsWith('?f=json')) return response(METADATA);
+      queries.push(new URL(url));
+      return response(queries.length === 1 ? page(1, 2) : page(2, 3));
+    });
+    await loader.load(SOURCE, BOUNDS, new AbortController().signal);
+    const joined = await loader.load(
+      SOURCE,
+      [-105, 39.99, -104.98, 40.01],
+      new AbortController().signal,
+    );
+    expect(joined.features.map((f) => f.properties.fsId)).toEqual([1, 2, 3]);
+    const extension = queries[1]?.searchParams.get('geometry')?.split(',').map(Number);
+    expect(extension?.[0]).toBeGreaterThanOrEqual(-104.987);
+    expect(extension?.[2]).toBeLessThanOrEqual(-104.976999);
+    // Neither single response covers this whole view; their verified union does.
+    expect(
+      await loader.load(SOURCE, [-105.01, 39.99, -104.98, 40.01], new AbortController().signal),
+    ).toBe(joined);
+    expect(await loader.load(SOURCE, BOUNDS, new AbortController().signal)).toBe(joined);
+    expect(queries).toHaveLength(2);
+  });
+
+  it('fetches a gap between cached areas rather than assuming their bounding box is complete', async () => {
+    let queries = 0;
+    const loader = new DisplayNetworkLoader(async (url) => {
+      if (url.endsWith('?f=json')) return response(METADATA);
+      queries++;
+      return response(page(Math.min(queries, 3)));
+    });
+    await loader.load(SOURCE, [-105.03, 39.99, -105.02, 40.01], new AbortController().signal);
+    await loader.load(SOURCE, [-104.98, 39.99, -104.97, 40.01], new AbortController().signal);
+    const joined = await loader.load(
+      SOURCE,
+      [-105.025, 39.995, -104.975, 40.005],
+      new AbortController().signal,
+    );
+    expect(queries).toBeGreaterThan(2);
+    expect(joined.features.map((f) => f.properties.fsId)).toEqual([1, 2, 3]);
+  });
+
+  it('keeps the prior complete snapshot when one part of an extension fails', async () => {
+    let queries = 0;
+    const loader = new DisplayNetworkLoader(async (url) => {
+      if (url.endsWith('?f=json')) return response(METADATA);
+      queries++;
+      if (queries === 3) return { ok: false, status: 503, json: async () => ({}) };
+      return response(page(queries));
+    });
+    const first = await loader.load(SOURCE, BOUNDS, new AbortController().signal);
+    const wider = [-105.02, 39.99, -104.98, 40.01] as const;
+    await expect(loader.load(SOURCE, wider, new AbortController().signal)).rejects.toThrow('503');
+    expect(await loader.load(SOURCE, BOUNDS, new AbortController().signal)).toBe(first);
+    expect(first.features.map((f) => f.properties.fsId)).toEqual([1]);
+    const complete = await loader.load(SOURCE, wider, new AbortController().signal);
+    expect(complete.features.map((f) => f.properties.fsId)).toEqual([1, 4, 5]);
   });
 });

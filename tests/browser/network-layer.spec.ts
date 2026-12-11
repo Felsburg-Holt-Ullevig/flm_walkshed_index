@@ -232,3 +232,47 @@ test('a delayed response cannot restore a layer that was turned off', async ({ p
   await expect(area(page)).toHaveAttribute('data-network-state', 'off');
   await expect(area(page)).toHaveAttribute('data-network-count', '0');
 });
+
+test('retains streets for both walksheds and returns to loaded areas without display requests', async ({
+  page,
+}) => {
+  let queries = 0;
+  page.on('request', (request) => {
+    if (isDisplayQuery(request)) queries++;
+  });
+  await page.goto('/');
+  await addAtFixture(page);
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByLabel('Name (optional)').fill('Far station');
+  await page.getByLabel('Latitude', { exact: true }).fill('39.0605');
+  await page.getByLabel('Longitude', { exact: true }).fill('-108.4995');
+  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  const first = page.locator('.location-row').first();
+  await first.click();
+  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await generate(page);
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '2');
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  const firstCount = Number(await area(page).getAttribute('data-network-count'));
+  expect(firstCount).toBeGreaterThan(0);
+  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  const far = page.locator('.location-row').filter({ hasText: 'Far station' });
+  await far.click();
+  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await expect
+    .poll(async () => Number(await area(page).getAttribute('data-network-count')))
+    .toBeGreaterThan(firstCount);
+  const combined = await area(page).getAttribute('data-network-count');
+  const loadedQueries = queries;
+  await first.click();
+  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  // Let the documented viewport debounce expire; returning must not issue a request.
+  await page.waitForTimeout(650);
+  await expect(area(page)).toHaveAttribute('data-network-count', combined ?? '');
+  expect(queries).toBe(loadedQueries);
+  await far.click();
+  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await page.waitForTimeout(650);
+  expect(queries).toBe(loadedQueries);
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '2');
+});
