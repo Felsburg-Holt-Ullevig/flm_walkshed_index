@@ -276,3 +276,15 @@ Run the shared commands above. Check each screen against its specification and
 wireframe before guided acceptance; passing tests do not establish visual
 conformity. Record simulated index behavior, real file operations, open method
 and PDF gates, and untested browser/accessibility/performance cases separately.
+
+## Hosted pedestrian-network service
+
+`pnpm test:network-host` checks the read-only Worker adapter with literal crossing
+and boundary cases, numeric ordering, pagination, absent/corrupt partition
+failures, invalid queries, upload authorization, immutable objects and complete
+activation inventories. `tools/network-host/verify.py` compares whole geometry,
+identity, requested attributes and pagination against the source GeoPackage's
+loopback service. Run live comparisons separately from deterministic checks.
+The production-build example regression in `locations.spec.ts` covers all three
+presets, custom-station preservation, undo/redo, keyboard loading and narrow layout.
+Hosted network availability and application scores have separate acceptance gates.

@@ -52,3 +52,4 @@ The concrete condition that would reopen the decision.
 | 0022 | [Stage-one analysis workspace](0022-stage-one-analysis-workspace.md) | Accepted for the stage-one prototype | 2026-12-07 |
 | 0023 | [Viewport pedestrian-network display](0023-viewport-pedestrian-network-layer.md) | Accepted for the local prototype | 2026-12-07 |
 | 0024 | [Required concept workflows](0024-required-concept-workflows.md) | Implemented for local interface review; analytical promotion pending | 2026-12-08 |
+| 0025 | [Sites pedestrian-network service](0025-sites-pedestrian-network-service.md) | Selected for the team prototype; validation in progress | 2026-12-10 |

@@ -77,7 +77,7 @@ export function useWalkshed(
 ) {
   const clientRef = useRef<WalkshedClient | null>(null);
   const [sourceUrl, setSourceUrl] = useState<string | null>(
-    () => __LOCAL_WALKSHED_SOURCE__ ?? loadWalkshedSource(),
+    () => __LOCAL_WALKSHED_SOURCE__ ?? loadWalkshedSource() ?? __PUBLIC_WALKSHED_SOURCE__,
   );
   const [sourceCheck, setSourceCheck] = useState<WalkshedPanelProps['sourceCheck']>({
     state: 'idle',

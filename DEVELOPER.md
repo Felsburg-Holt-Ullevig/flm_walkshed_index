@@ -199,6 +199,17 @@ previous saved version. Main integration still requires human review and merge.
 
 The December 10, 2026 team-review snapshot is available at
 [the public concept preview](https://flm-walkshed-team-preview-20261210.fhu-ai-team-8037.chatgpt.site).
-It displays source commit `f5d2364` in Help. Its source branch is
-`codex/team-preview-2026-12-10`; subsequent documentation/test-only commits do
-not change that deployed application artifact.
+Help displays the exact deployed source commit. Its source branch is
+`codex/team-preview-2026-12-10`.
+
+
+### Shared pedestrian network
+
+The Sites team preview can use the supplied statewide pedestrian dataset through
+a separate read-only Sites data API. See [network hosting](tools/network-host/README.md)
+for source identity, attribution, preparation, validation, upload and rollback.
+Set `FLM_PUBLIC_NETWORK_URL` to its immutable HTTPS FeatureServer layer URL when
+building the preview. The public default contains no credentials or local paths.
+Saved explicit browser source preferences still take precedence; use Help >
+Developer Settings > Set street source to replace an old local address.
+Network geometry remains experimental and index values remain illustrative.

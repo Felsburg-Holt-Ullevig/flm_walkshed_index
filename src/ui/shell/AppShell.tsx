@@ -1113,8 +1113,9 @@ export function AppShell() {
           <ol>
             <li>Add stations using coordinates, the map or a place-search result.</li>
             <li>
-              For network-based geometry, connect a street layer in Developer Settings below.
-              Without a configured layer, the concept uses explicitly illustrative shapes.
+              {panelProps.sourceUrl
+                ? 'A pedestrian network is connected. View or change its source in Developer Settings below.'
+                : 'For network-based geometry, connect a street layer in Developer Settings below. Without a configured layer, the concept uses explicitly illustrative shapes.'}
             </li>
             <li>Choose a walking time and select Generate Walksheds.</li>
             <li>

@@ -214,3 +214,15 @@ Hosting manifests and archives stay in ignored `output/`. This adds no applicati
 runtime dependency, public data release, or automatic deployment on source push.
 Developer-local street services are excluded from production builds. The main
 integration and GitHub Pages protection rules remain unchanged.
+
+## Sites pedestrian-network hosting
+
+A separate Sites Worker under `tools/network-host/` serves a read-only subset of
+the FeatureServer protocol from immutable R2 spatial partitions. A standard-library
+Python preparer preserves whole source lines and IDs from the local GeoPackage;
+checksummed manifests bind them to its source hash. The browser's existing
+FeatureServer adapter and analysis worker consume this service unchanged.
+`FLM_PUBLIC_NETWORK_URL` can supply a validated public HTTPS default at build time.
+Raw data, partition releases, hosting manifests and deployment archives stay in
+ignored local directories. See decision 0025 for identity, activation, attribution,
+coverage and prototype limits; this does not establish authoritative methodology.

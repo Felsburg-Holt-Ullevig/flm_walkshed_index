@@ -42,6 +42,22 @@ function localPedestrianNetwork(file: string, python: string): Plugin {
 }
 
 export default defineConfig(({ command, mode, isPreview }) => {
+  const publicSource = process.env.FLM_PUBLIC_NETWORK_URL || null;
+  if (publicSource) {
+    const address = new URL(publicSource);
+    if (
+      address.protocol !== 'https:' ||
+      address.username ||
+      address.password ||
+      address.search ||
+      address.hash ||
+      !/\/FeatureServer\/\d+$/.test(address.pathname)
+    ) {
+      throw new Error(
+        'FLM_PUBLIC_NETWORK_URL must be a public HTTPS FeatureServer layer URL without credentials or query parameters.',
+      );
+    }
+  }
   const env = loadEnv(mode, process.cwd(), 'FLM_LOCAL_NETWORK_');
   const file = command === 'serve' && !isPreview ? env.FLM_LOCAL_NETWORK_GPKG : undefined;
   return {
@@ -87,6 +103,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
     define: {
       __APP_COMMIT__: JSON.stringify(commit),
       __LOCAL_WALKSHED_SOURCE__: JSON.stringify(file ? networkUrl : null),
+      __PUBLIC_WALKSHED_SOURCE__: JSON.stringify(publicSource),
     },
     server: { host: '127.0.0.1', port: 5173, strictPort: true },
     preview: { host: '127.0.0.1', port: 4173, strictPort: true },
