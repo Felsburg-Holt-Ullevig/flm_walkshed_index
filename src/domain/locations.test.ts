@@ -20,6 +20,20 @@ const add = (id: string, lng = -105, lat = 39.75): LocationsAction => ({
 });
 
 describe('locationsReducer', () => {
+  it('loads a project with its numbering and resets undo and redo history', () => {
+    const previous = run([add('a'), add('b'), { type: 'undo' }]);
+    expect(undoChange(previous)).toBeDefined();
+    expect(redoChange(previous)).toBeDefined();
+    const set = {
+      nextNumber: 12,
+      locations: [{ id: 'saved', number: 7, name: 'Saved point', lng: -105, lat: 39.75 }],
+    };
+    const loaded = run([{ type: 'load', set }], previous);
+    expect(loaded).toEqual(initialState(set));
+    expect(run([{ type: 'undo' }, { type: 'redo' }], loaded)).toBe(loaded);
+    expect(run([add('new')], loaded).present.locations.at(-1)?.number).toBe(12);
+  });
+
   it('continues numbering after an individual deletion', () => {
     const state = run([add('a'), add('b'), { type: 'remove', id: 'a' }, add('c')]);
     expect(state.present.locations.map(({ number, name }) => [number, name])).toEqual([

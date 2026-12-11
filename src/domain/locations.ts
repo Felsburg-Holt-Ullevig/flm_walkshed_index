@@ -46,6 +46,7 @@ export type LocationsAction =
   | { type: 'edit'; id: string; name: string; lng: number; lat: number }
   | { type: 'remove'; id: string }
   | { type: 'clear' }
+  | { type: 'load'; set: LocationSet }
   | { type: 'undo' }
   | { type: 'redo' };
 
@@ -101,6 +102,8 @@ function nameOf(set: LocationSet, id: string): string | undefined {
 export function locationsReducer(state: LocationsState, action: LocationsAction): LocationsState {
   const { present } = state;
   switch (action.type) {
+    case 'load':
+      return initialState(action.set);
     case 'add': {
       if (
         present.locations.length >= MAX_LOCATIONS ||

@@ -1,6 +1,7 @@
 import type { Feature, LineString } from 'geojson';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LAYER_ADDRESS_ERROR, parseLayerUrl } from '../../adapters/featureserver/layer';
+import { downloadText } from '../../adapters/project-file';
 import {
   loadWalkshedSource,
   saveWalkshedSource,
@@ -62,15 +63,6 @@ function runTiming(totalMs: number, reply: OkReply): DebugRunTiming {
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
-}
-
-function downloadFile(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/geo+json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /**
@@ -523,9 +515,10 @@ export function useWalkshed(
         geometry: f.geometry,
       })),
     };
-    downloadFile(
+    downloadText(
       `walksheds-${new Date().toISOString().slice(0, 10)}.geojson`,
       JSON.stringify(collection),
+      'application/geo+json',
     );
   }, [run, fill, locations]);
 

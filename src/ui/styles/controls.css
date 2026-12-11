@@ -61,6 +61,9 @@ input[type="checkbox"] {
   padding: 0;
   width: var(--control-height);
 }
+.button--danger {
+  color: var(--color-red);
+}
 .button--ghost {
   border-color: transparent;
   background: transparent;

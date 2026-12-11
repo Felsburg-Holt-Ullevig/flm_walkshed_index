@@ -19,6 +19,9 @@ export function HelpDialog({
         </li>
         <li>Set the walk time under Walkshed Settings.</li>
         <li>Select Generate Walksheds.</li>
+        <li>
+          Use the Project menu to save your points and settings to a file and open them later.
+        </li>
       </ol>
       <h3>Keyboard Shortcuts</h3>
       <table>

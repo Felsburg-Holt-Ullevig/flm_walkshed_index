@@ -232,3 +232,9 @@ Chromium builds walksheds from the synthetic local FeatureServer, checks the emp
 Vitest checks that placeholder values are deterministic integer scores from 0 to 100, independent of input point order, with null results for ineligible points and 100 in each column for a single eligible point. The drawer summary suite checks both current and stale sample notices.
 
 Chromium generates walksheds against the synthetic FeatureServer and checks disabled reasons, ranking and sort order, missing values, drawer expansion, stale styles and messaging after a point edit, updating after a new walkshed run, clearing, and keyboard operation. It reloads the app and confirms that enabling and rerunning the workflow gives the same values for the same eligible point IDs.
+
+## Local project file checks
+
+Vitest covers version 1 serialization, validation of required fields and bounds, UTF-8 byte limits, ignored extra fields, portable filenames, stable point numbering, and the reducer's history reset. Existing browser-storage validation and migration checks apply to the shared point validator.
+
+Chromium checks the downloaded JSON and reopens it with the browser file chooser. It verifies restored names, points, numbering and walking settings, cleared walksheds and sample values, and retention of the configured synthetic street source. Additional cases cover Cancel, Discard Changes, Save First followed by the pending Open, and rejection of damaged inputs without changing the workspace. Keyboard checks cover the nested Project menu and save dialog on desktop and at 390 CSS pixels.

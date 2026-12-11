@@ -19,11 +19,11 @@ These guidelines describe how the application's interface looks, reads and behav
 1. **The map and the workflow share the screen.** The map is the largest region. The analysis steps sit beside it, not over it. Results open below the map, not over the steps.
 2. **One workflow, in order.** The sidebar presents steps in the order a user works: Points, Walkshed Settings, Index Analysis, and later steps as they arrive. A step that is not yet available is shown inactive, without explanatory filler.
 3. **Explicit actions, visible state.** Nothing recalculates on its own (requirement R-08). When inputs change, results are marked out of date where the user is looking: the step header, the map message and the action label.
-4. **Undo instead of confirmation.** Destructive actions on the user's own inputs act at once and offer Undo. Confirmation dialogs are reserved for actions that cannot be undone, such as discarding an unsaved project once save exists.
+4. **Undo instead of confirmation.** Destructive actions on the user's own inputs act at once and offer Undo. Open Project and New Project ask for confirmation when they would replace a project with unsaved changes and points.
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map can also be done from the sidebar with a keyboard (R-09).
 6. **Development tools stay out of the user path.** Street sources, debug layers and inspectors belong in Developer Settings, collapsed at the foot of the sidebar.
 7. **Neutral until scored.** Interface colour comes from the muted blue accent, CDOT navy for header text, and neutral slate. Analysis geometry stays neutral grey until an approved scoring method gives colour a meaning. A later score palette therefore never collides with interface colours.
-8. **Show only what works.** Features are not shown as disabled teasers before they exist (Project menu). Placeholders appear only where layout stability needs them (the empty Results drawer and inactive Index Analysis step). Index Analysis becomes active only when sample values are enabled in Developer Settings.
+8. **Show only what works.** Features are shown once their actions work. Placeholders appear only where layout stability needs them (the empty Results drawer and inactive Index Analysis step). Index Analysis becomes active only when sample values are enabled in Developer Settings.
 
 ---
 
@@ -33,11 +33,11 @@ These guidelines describe how the application's interface looks, reads and behav
 
 | Region | Position (≥ 48rem) | Contents | Rules |
 |---|---|---|---|
-| Header | top, full width, 56px + 1px border | CDOT logo, then title, place search, a future Project menu, Help, Methodology, User Guide | Grey background (`--color-header-bg`) with navy text. |
+| Header | top, full width, 56px + 1px border | CDOT logo, then title, place search, Project, Help, Methodology, User Guide | Grey background (`--color-header-bg`) with navy text. |
 | Sidebar | left, `--sidebar-width` (320–360px) | Steps, then Developer Settings | Scrolls independently. Each step is a collapsible section. More than one can be open. |
 | Map region | right of the sidebar | Map, overlay slots | Overlays use the five slots in 2.2 only. |
 | Results drawer | below the map, right of the sidebar | Results title, summary and per-point table | 44px collapsed. Expands to `--drawer-expanded-height` on desktop when results exist. |
-| Dialogs | browser top layer | Help, Upload File, later Settings | Modal, native `<dialog>`. |
+| Dialogs | browser top layer | Help, Upload File, project save, replacement and file errors | Modal, native `<dialog>`. |
 
 DOM order is header, map region, sidebar, drawer. CSS grid places the sidebar on the left. The skip link jumps to the sidebar.
 
@@ -146,7 +146,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 | `StepSection` | APG accordion item (heading + button + region) | Each workflow step | Headings are unnumbered. Collapsed steps show a one-line summary and status pills. `inactive` renders a heading only. |
 | `Disclosure` | Button with `aria-expanded` + region | Advanced Settings, Developer Settings, Legend, narrow header menu | Opening does not move focus. |
 | `Popover` | Non-modal, anchored, DOM-adjacent to its trigger | Map Layers; future small option sets | Escape and outside click close it; focus returns to the trigger. |
-| `MenuButton` | APG menu button | Per-item actions (row ⋯ menus); future Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. |
+| `MenuButton` | APG menu button | Point actions and Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. |
 | `Dialog` | Native `<dialog>` with `showModal()` | Help; future Settings; confirmations that cannot be undone | Focus returns to the opener. |
 | `UploadPointsDialog` | Native modal dialog with a scrollable preview table and Include checkboxes | CSV, GeoJSON and KML point files | File errors keep current points. Add or replace uses one undo step. |
 | `MessageStack` + `selectMapMessages` | One polite live region | All map-level messages | Add a rule to the pure selector; never a separate banner. |
@@ -168,7 +168,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 - **Modes.** A toggled mode (Add Point) uses `aria-pressed`. It shows an instruction in the message stack and ends with Escape or a second press. Only one mode is active at a time.
 - **Selection.** Selecting a point on the map or in the list selects it in both places. Selection is shown on the map by marker size and the orange ring, and in the list by the tinted row with the orange bar, by "Selected" text, and by `aria-pressed`.
 - **Filtering** affects lists only. It never changes analysis inputs, numbering or the map.
-- **Undo.** Every change to points goes through the undoable reducer. Notices that report a change offer Undo. Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) work outside text fields.
+- **Undo.** Point edits go through the undoable reducer and their notices offer Undo. Opening or starting a project resets undo history. Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) work outside text fields.
 - **Escape** closes the innermost open thing: menu, popover, inline form, dialog, then add mode. Each component stops propagation once it has handled Escape.
 - **Focus.**
   - Opening a form or menu moves focus into it. Opening a popover or disclosure does not.

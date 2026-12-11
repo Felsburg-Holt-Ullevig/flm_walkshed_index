@@ -21,6 +21,7 @@ import { loadPlaceIndex } from '../../adapters/places-index';
 import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
 import {
   defaultPointName,
+  EMPTY_SET,
   initialState,
   type Location,
   locationsReducer,
@@ -49,6 +50,9 @@ import type {
   LocationInteraction,
   MapController,
 } from '../map/MapView';
+import { ProjectDialogs } from '../project/ProjectDialogs';
+import { ProjectMenu } from '../project/ProjectMenu';
+import { useProject } from '../project/use-project';
 import { IndexAnalysisStep } from '../results/IndexAnalysisStep';
 import { ResultsTable } from '../results/ResultsTable';
 import { useSampleIndex } from '../results/use-sample-index';
@@ -132,7 +136,7 @@ export function AppShell() {
     initialState(loadLocations() ?? undefined),
   );
   const locations = history.present.locations;
-  const [initialPoints] = useState(locations);
+  const [initialPoints, setInitialPoints] = useState(locations);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [sampleIndexEnabled, setSampleIndexEnabled] = useState(false);
@@ -223,6 +227,34 @@ export function AppShell() {
     generatedIds: resultRows
       .filter(({ walkshed }) => walkshed.kind === 'generated')
       .map(({ id }) => id),
+  });
+  const project = useProject({
+    points: history.present,
+    minutesText: walkshed.panel.minutesText,
+    speedText: walkshed.panel.speedText,
+    onReplace: (opened) => {
+      const points = opened?.points ?? EMPTY_SET;
+      dispatch({ type: 'load', set: points });
+      if (opened) {
+        walkshed.panel.onMinutesText(String(opened.walkshed.visibleMinutes));
+        walkshed.panel.onSpeedText(String(opened.walkshed.walkSpeedMph));
+      }
+      walkshed.panel.onClear();
+      sampleIndex.clear();
+      setResultsOpen(false);
+      setSelectedId(null);
+      setAddMode(false);
+      if (controller.current) controller.current.fitPoints(points.locations);
+      else setInitialPoints(points.locations);
+      const count = points.locations.length;
+      setNotice(
+        opened
+          ? {
+              text: `Opened ${opened.name}: ${count} ${count === 1 ? 'point' : 'points'}. Generate walksheds to see results.`,
+            }
+          : null,
+      );
+    },
   });
   const indexPointCount =
     sampleIndex.rows?.filter(
@@ -319,7 +351,7 @@ export function AppShell() {
       <a className="skip-link" href="#panel">
         Skip to Analysis Steps
       </a>
-      <AppHeader>
+      <AppHeader project={<ProjectMenu onAction={project.request} />}>
         <PlaceSearch
           places={searchable}
           error={placesError}
@@ -327,6 +359,7 @@ export function AppShell() {
           onChoose={choosePlace}
         />
       </AppHeader>
+      <ProjectDialogs project={project} />
       <NarrowNotice />
       <main className="app-body">
         {/* MapLibre labels its canvas as the "Map" region, so this wrapper adds no landmark. */}
@@ -431,6 +464,7 @@ export function AppShell() {
           }
         >
           <PointsStep
+            key={project.revision}
             nextNumber={history.present.nextNumber}
             onAddCoordinates={(lng, lat, name) => {
               const id = crypto.randomUUID();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { IconMore } from '../icons';
 
 interface MenuItem {
@@ -12,11 +12,15 @@ export function MenuButton({
   name,
   coordinates,
   items,
+  trigger: triggerContent = <IconMore />,
+  triggerClassName = 'button button--icon button--ghost',
 }: {
   id: string;
   label: string;
-  name: string;
-  coordinates: string;
+  name?: string;
+  coordinates?: string;
+  trigger?: ReactNode;
+  triggerClassName?: string;
   items: readonly MenuItem[];
 }) {
   const [open, setOpen] = useState(false);
@@ -44,7 +48,7 @@ export function MenuButton({
         ref={trigger}
         id={`${id}-trigger`}
         type="button"
-        className="button button--icon button--ghost"
+        className={triggerClassName}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -60,19 +64,21 @@ export function MenuButton({
           setOpen(true);
         }}
       >
-        <IconMore />
+        {triggerContent}
       </button>
       {open && (
         <div id={id} className="point-menu__items" ref={menu}>
-          <div className="point-menu__details" id={`${id}-details`}>
-            <strong>{name}</strong>
-            <div>Coordinates</div>
-            <div className="point-menu__coordinates">{coordinates}</div>
-          </div>
+          {name !== undefined && (
+            <div className="point-menu__details" id={`${id}-details`}>
+              <strong>{name}</strong>
+              <div>Coordinates</div>
+              <div className="point-menu__coordinates">{coordinates}</div>
+            </div>
+          )}
           <div
             role="menu"
             aria-label={label}
-            aria-describedby={`${id}-details`}
+            aria-describedby={name === undefined ? undefined : `${id}-details`}
             onKeyDown={(event) => {
               const options = buttons();
               const focused = document.activeElement;

@@ -223,6 +223,25 @@
   justify-content: flex-end;
   margin-top: var(--space-6);
 }
+.dialog:has(.project-dialog) {
+  width: min(27rem, calc(100vw - 2rem));
+}
+.project-dialog {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.project-dialog .field-input {
+  width: 100%;
+}
+@media (width < 48rem) {
+  .project-dialog :is(.button, .field-input) {
+    min-height: var(--control-height-touch);
+  }
+}
+.project-dialog footer {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 /* Keep MapLibre's attribution toggle beside the scale and its credits above both. */
 .map-frame {
   --map-footer-control-height: 24px;
@@ -364,7 +383,7 @@
 .point-menu__items button:is(:hover, :focus-visible) {
   background: var(--color-surface-hover);
 }
-.point-menu__items [role="menu"] > :last-child button {
+.point-menu__items:has(.point-menu__details) [role="menu"] > :last-child button {
   color: var(--color-red);
 }
 @media (width < 48rem) {

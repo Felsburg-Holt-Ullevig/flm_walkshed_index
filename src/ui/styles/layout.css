@@ -198,6 +198,11 @@ button {
   padding: 0;
   cursor: pointer;
 }
+.header-menu-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
 .header-link:focus-visible {
   outline-color: var(--color-focus);
 }
