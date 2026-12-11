@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useReducer,
   useRef,
@@ -244,8 +245,7 @@ export function AppShell() {
       setResultsOpen(false);
       setSelectedId(null);
       setAddMode(false);
-      if (controller.current) controller.current.fitPoints(points.locations);
-      else setInitialPoints(points.locations);
+      if (!controller.current) setInitialPoints(points.locations);
       const count = points.locations.length;
       setNotice(
         opened
@@ -256,6 +256,14 @@ export function AppShell() {
       );
     },
   });
+  const fitProjectPoints = useEffectEvent(() => {
+    controller.current?.fitPoints(locations, false);
+  });
+  useEffect(() => {
+    // Apply the camera change after MapView updates the project overlays.
+    if (project.revision > 0) fitProjectPoints();
+  }, [project.revision]);
+
   const indexPointCount =
     sampleIndex.rows?.filter(
       ({ pointId, overall }) => overall !== null && walkshed.pointResults.has(pointId),

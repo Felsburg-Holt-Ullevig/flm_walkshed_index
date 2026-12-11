@@ -193,6 +193,56 @@ test('rejects a damaged project without changing the workspace', async ({ page }
   await expect(page.getByRole('button', { name: 'Undo', exact: true }).last()).toBeEnabled();
 });
 
+test('opening another project fits its points in the narrow map', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'flm-walkshed-index:locations',
+      JSON.stringify({
+        version: 2,
+        nextNumber: 2,
+        locations: [{ id: 'east', number: 1, name: 'East', lng: -105, lat: 39.75 }],
+      }),
+    );
+  });
+  await openApp(page, 390);
+  const mapView = page.getByTestId('map');
+  await expect(mapView).toHaveAttribute('data-bounds', /^-105/);
+  const fitsNewPoints = async () => {
+    const value = await mapView.getAttribute('data-bounds');
+    if (!value) return false;
+    const [west = 0, south = 0, east = 0, north = 0] = value.split(',').map(Number);
+    return west <= -108.56 && south <= 39.06 && east >= -108.52 && north >= 39.08;
+  };
+  expect(await fitsNewPoints()).toBe(false);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await choose(page, 'Open Project…');
+  const picker = page.waitForEvent('filechooser');
+  await confirm(page).getByRole('button', { name: 'Discard Changes' }).click();
+  await (await picker).setFiles({
+    name: 'west.flm.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'flm-walkshed-project',
+        version: 1,
+        savedAt: '2026-12-11T10:00:00.000Z',
+        appCommit: 'local',
+        name: 'Western points',
+        points: {
+          nextNumber: 6,
+          locations: [
+            { id: 'west-1', number: 2, name: 'West 1', lng: -108.56, lat: 39.06 },
+            { id: 'west-2', number: 5, name: 'West 2', lng: -108.52, lat: 39.08 },
+          ],
+        },
+        walkshed: { visibleMinutes: 15, walkSpeedMph: 2.8 },
+      }),
+    ),
+  });
+  await expect(page).toHaveTitle(`Western points – ${title}`);
+  await expect.poll(fitsNewPoints).toBe(true);
+});
+
 for (const width of [1366, 390]) {
   test(`project menu and save dialog work from the keyboard at ${width}px`, async ({ page }) => {
     await openApp(page, width);
