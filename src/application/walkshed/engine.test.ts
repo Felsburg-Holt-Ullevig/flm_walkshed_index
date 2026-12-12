@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { SquareResult } from '../../adapters/featureserver/client';
 import type { MetadataCheck } from '../../adapters/featureserver/layer';
+import { RecordingTransferMeter } from '../../adapters/featureserver/transfer-meter';
 import { SYNTHETIC_ORIGIN, syntheticNetwork } from '../../domain/walkshed/synthetic-network';
-import { type StreetClient, WalkshedEngine } from './engine';
+import { type EngineDeps, type StreetClient, WalkshedEngine } from './engine';
 import type { BuildReply, BuildRequest, FromWorker } from './protocol';
 
 const URL_A = 'http://127.0.0.1:8086/arcgis/rest/services/test/FeatureServer/0';
@@ -16,7 +17,9 @@ const META: MetadataCheck = {
 
 // Serves the synthetic network: a square returns every line whose bounding box
 // overlaps it, as a FeatureServer GeoJSON page would.
-function fakeClient(opts: { gate?: Promise<void> } = {}): StreetClient & { fetches: number } {
+function fakeClient(
+  opts: { gate?: Promise<void> } = {},
+): StreetClient & { fetches: number; used: { requests: number; bytes: number } } {
   const lines = syntheticNetwork().map((f) => {
     const coords = f.geometry?.type === 'LineString' ? f.geometry.coordinates : [];
     const bbox: [number, number, number, number] = [
@@ -36,6 +39,7 @@ function fakeClient(opts: { gate?: Promise<void> } = {}): StreetClient & { fetch
   });
   const client = {
     fetches: 0,
+    used: { requests: 0, bytes: 0 },
     async checkLayer(): Promise<MetadataCheck> {
       return META;
     },
@@ -45,13 +49,29 @@ function fakeClient(opts: { gate?: Promise<void> } = {}): StreetClient & { fetch
       signal: AbortSignal | null,
     ): Promise<SquareResult> {
       client.fetches++;
+      client.used.requests++;
       if (opts.gate) await opts.gate;
       if (signal?.aborted) return { ok: false, error: 'aborted', requests: 1, pages: 0 };
       const [w = 0, s = 0, e = 0, n = 0] = rect;
       const features = lines
         .filter((l) => l.bbox[0] <= e && l.bbox[2] >= w && l.bbox[1] <= n && l.bbox[3] >= s)
         .map((l) => l.feature);
-      return { ok: true, payload: { features, objectIdField: 'OBJECTID' }, requests: 1, pages: 1 };
+      // Each feature stands for 100 bytes of response body.
+      const bytes = features.length * 100;
+      client.used.bytes += bytes;
+      return {
+        ok: true,
+        payload: { features, objectIdField: 'OBJECTID' },
+        requests: 1,
+        pages: 1,
+        bytes,
+      };
+    },
+    usage() {
+      return { ...client.used };
+    },
+    resetUsage() {
+      client.used = { requests: 0, bytes: 0 };
     },
     setCredentials: () => false,
     lastMetadata(): MetadataCheck {
@@ -59,6 +79,95 @@ function fakeClient(opts: { gate?: Promise<void> } = {}): StreetClient & { fetch
     },
   };
   return client;
+}
+
+const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+interface HeldCall {
+  rect: readonly number[];
+  signal: AbortSignal | null;
+  release: () => void;
+  settled: boolean;
+}
+
+/**
+ * Wraps the synthetic client so that every square waits until released, or
+ * until its signal aborts. `failAt` (1-based call number) fails that call
+ * after two timer ticks instead.
+ */
+function heldClient(opts: { failAt?: number; failBackground?: boolean } = {}) {
+  const base = fakeClient();
+  const calls: HeldCall[] = [];
+  let pending = 0;
+  let maxPending = 0;
+  let callsAtFailure = -1;
+  const client = {
+    ...base,
+    get fetches() {
+      return calls.length;
+    },
+    calls,
+    get pending() {
+      return pending;
+    },
+    get maxPending() {
+      return maxPending;
+    },
+    get callsAtFailure() {
+      return callsAtFailure;
+    },
+    async fetchSquare(
+      url: string,
+      rect: readonly number[],
+      signal: AbortSignal | null,
+      o: { pageCap: number; timeoutMs: number },
+    ): Promise<SquareResult> {
+      const n = calls.length + 1;
+      pending++;
+      maxPending = Math.max(maxPending, pending);
+      let release = (): void => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+        signal?.addEventListener('abort', () => resolve());
+      });
+      const call: HeldCall = { rect, signal, release, settled: false };
+      calls.push(call);
+      try {
+        if (n === opts.failAt) {
+          // Two ticks: the test releases the first square before this fails.
+          await tick();
+          await tick();
+          callsAtFailure = calls.length;
+          return { ok: false, error: 'Street download failed: boom', requests: 1, pages: 1 };
+        }
+        await gate;
+        if (opts.failBackground && n === 1) {
+          return { ok: false, error: 'Street download failed: background', requests: 1, pages: 1 };
+        }
+        return await base.fetchSquare(url, rect, signal, o);
+      } finally {
+        pending--;
+        call.settled = true;
+      }
+    },
+  };
+  return client;
+}
+
+/** Releases held calls, newest first, until `done` settles. */
+async function releaseLastFirst(client: { calls: HeldCall[] }, done: Promise<unknown>) {
+  let finished = false;
+  void done.then(() => {
+    finished = true;
+  });
+  while (!finished) {
+    await tick();
+    const open = client.calls.filter((c) => !c.settled);
+    for (const call of open.reverse()) {
+      call.release();
+      await tick();
+    }
+  }
 }
 
 function request(points: { id: string; lng: number; lat: number }[]): BuildRequest {
@@ -73,13 +182,14 @@ function request(points: { id: string; lng: number; lat: number }[]): BuildReque
   };
 }
 
-function setup(client: StreetClient) {
+function setup(client: StreetClient, extra: Partial<EngineDeps> = {}) {
   const posted: FromWorker[] = [];
   const engine = new WalkshedEngine({
     post: (m) => posted.push(m),
     client,
     now: () => 0,
     yieldNow: () => Promise.resolve(),
+    ...extra,
   });
   const built = (runId: number): BuildReply | undefined =>
     posted.find((m): m is BuildReply => m.type === 'built' && m.runId === runId);
@@ -118,9 +228,7 @@ describe('WalkshedEngine', () => {
     expect(first.fill[0]?.properties).toMatchObject({ locationId: 'A', minutes: 15, bandIdx: 0 });
     expect(first.streets).toMatchObject({ reused: false, missingOptional: ['sidewalk'] });
     expect(
-      posted.some(
-        (m) => m.type === 'progress' && m.text.startsWith('Downloading streets… square 1 of'),
-      ),
+      posted.some((m) => m.type === 'progress' && m.text.startsWith('Downloading streets… 0 of')),
     ).toBe(true);
 
     const fetches = client.fetches;
@@ -235,6 +343,204 @@ describe('WalkshedEngine', () => {
     expect(inspected.detail.locations[0]?.locationId).toBe('A');
     expect(reply(3)).toMatchObject({ type: 'inspected', detail: null });
     expect(reply(4)).toMatchObject({ type: 'inspected', detail: null });
+    engine.dispose();
+  });
+
+  it('gives identical results for sequential and parallel downloads', async () => {
+    const B = { id: 'B', lng: -104.996, lat: 39.748 };
+    const one = setup(fakeClient(), { buildConcurrency: 1 });
+    await one.engine.handle({ type: 'configure', url: URL_A });
+    await one.engine.handle({ type: 'build', runId: 1, request: request([A, B]) });
+    const sequential = one.built(1);
+    if (!sequential?.ok) throw new Error('sequential build failed');
+    expect(sequential.entries.map((e) => e.status)).toEqual(['ok', 'ok']);
+
+    const client = heldClient();
+    const four = setup(client, { buildConcurrency: 4 });
+    await four.engine.handle({ type: 'configure', url: URL_A });
+    const running = four.engine.handle({ type: 'build', runId: 1, request: request([A, B]) });
+    await releaseLastFirst(client, running);
+    const parallel = four.built(1);
+    if (!parallel?.ok) throw new Error(`parallel build failed: ${JSON.stringify(parallel)}`);
+    expect(client.maxPending).toBeGreaterThan(1);
+    expect(parallel.entries).toEqual(sequential.entries);
+    expect(parallel.fill).toEqual(sequential.fill);
+    expect(parallel.streets.features).toBe(sequential.streets.features);
+    one.engine.dispose();
+    four.engine.dispose();
+  });
+
+  it('keeps at most 4 square requests in flight', async () => {
+    const client = heldClient();
+    const { engine, built } = setup(client);
+    await engine.handle({ type: 'configure', url: URL_A });
+    const running = engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    await releaseLastFirst(client, running);
+    const reply = built(1);
+    if (!reply?.ok) throw new Error('build failed');
+    expect(reply.streets.squaresTotal).toBeGreaterThan(4);
+    expect(client.maxPending).toBe(4);
+    engine.dispose();
+  });
+
+  it('fails the run on one failed square and stops the others', async () => {
+    const client = heldClient({ failAt: 2 });
+    const { engine, built } = setup(client);
+    await engine.handle({ type: 'configure', url: URL_A });
+    const running = engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    // The first square arrives; the others wait until the failure aborts them.
+    await tick();
+    client.calls[0]?.release();
+    await running;
+    expect(built(1)).toMatchObject({
+      ok: false,
+      cancelled: false,
+      error: 'Street download failed: boom',
+    });
+    const waiting = client.calls.slice(2);
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const call of waiting) expect(call.signal?.aborted).toBe(true);
+    expect(client.calls.length).toBe(client.callsAtFailure);
+
+    // Squares downloaded before the failure are kept: the next run skips them.
+    const attempted = client.calls.length;
+    const retry = fakeClient();
+    Object.assign(client, { fetchSquare: retry.fetchSquare });
+    await engine.handle({ type: 'build', runId: 2, request: request([A]) });
+    const second = built(2);
+    if (!second?.ok) throw new Error('retry failed');
+    expect(second.streets.squaresReady).toBeGreaterThan(0);
+    expect(retry.fetches).toBe(second.streets.squaresTotal - second.streets.squaresReady);
+    expect(retry.fetches).toBeLessThan(second.streets.squaresTotal);
+    expect(attempted).toBeGreaterThan(1);
+    engine.dispose();
+  });
+
+  it('reuses a square the background is already downloading', async () => {
+    const client = heldClient();
+    const { engine, built } = setup(client, { storeLimits: { debounceMs: 0 } });
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({ type: 'setPoints', points: [A], reachKm: 1.3 });
+    await tick();
+    expect(client.calls).toHaveLength(2);
+    const backgroundRects = client.calls.map((c) => c.rect.join());
+    const running = engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    await releaseLastFirst(client, running);
+    expect(built(1)?.ok).toBe(true);
+    const rects = client.calls.map((c) => c.rect.join());
+    for (const rect of backgroundRects) expect(rects.filter((r) => r === rect)).toHaveLength(1);
+    expect(new Set(rects).size).toBe(rects.length);
+    engine.dispose();
+  });
+
+  it('downloads a square itself when the shared background download fails', async () => {
+    const client = heldClient({ failBackground: true });
+    const { engine, built } = setup(client, { storeLimits: { debounceMs: 0 } });
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({ type: 'setPoints', points: [A], reachKm: 1.3 });
+    await tick();
+    const failedRect = client.calls[0]?.rect.join();
+    const running = engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    await releaseLastFirst(client, running);
+    expect(built(1)?.ok).toBe(true);
+    expect(client.calls.filter((c) => c.rect.join() === failedRect)).toHaveLength(2);
+    engine.dispose();
+  });
+
+  it('holds the background while a build downloads', async () => {
+    const client = heldClient();
+    const { engine, built } = setup(client, { storeLimits: { debounceMs: 0 } });
+    await engine.handle({ type: 'configure', url: URL_A });
+    const running = engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    await tick();
+    const buildCalls = client.calls.length;
+    expect(buildCalls).toBe(4);
+    // Points arrive mid-build; the background must not add requests.
+    await engine.handle({
+      type: 'setPoints',
+      points: [A, { lng: -104.95, lat: 39.75 }],
+      reachKm: 1.3,
+    });
+    await tick();
+    await tick();
+    expect(client.calls.length).toBe(buildCalls);
+    await releaseLastFirst(client, running);
+    expect(built(1)?.ok).toBe(true);
+    engine.dispose();
+  });
+
+  it('reports the bytes received for a run, and none when streets are reused', async () => {
+    const meter = new RecordingTransferMeter();
+    const { engine, built } = setup(fakeClient(), { transferMeter: meter });
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    const first = built(1);
+    if (!first?.ok) throw new Error('build failed');
+    expect(first.streets.bytes).toBeGreaterThan(first.streets.features * 100 - 1);
+    // No timing entries: the compressed size is not reported, rather than 0.
+    expect(first.streets.transferBytes).toBeNull();
+    await engine.handle({ type: 'build', runId: 2, request: request([A]) });
+    expect(built(2)).toMatchObject({ ok: true, streets: { reused: true, bytes: 0 } });
+    engine.dispose();
+  });
+
+  it('reports compressed bytes for the requests made during the download', async () => {
+    let clock = 0;
+    const meter = new RecordingTransferMeter();
+    const client = fakeClient();
+    const fetchSquare = client.fetchSquare;
+    client.fetchSquare = async (url, rect, signal, o) => {
+      clock += 10;
+      meter.record({
+        name: `${URL_A}/query`,
+        initiatorType: 'fetch',
+        startTime: clock,
+        transferSize: 40,
+        encodedBodySize: 30,
+      });
+      return fetchSquare(url, rect, signal, o);
+    };
+    const posted: FromWorker[] = [];
+    const engine = new WalkshedEngine({
+      post: (m) => posted.push(m),
+      client,
+      now: () => clock,
+      yieldNow: () => Promise.resolve(),
+      transferMeter: meter,
+    });
+    await engine.handle({ type: 'configure', url: URL_A });
+    // Traffic to another host is not counted.
+    meter.record({
+      name: 'https://tiles.example.com/1.pbf',
+      initiatorType: 'fetch',
+      startTime: 1,
+      transferSize: 999,
+      encodedBodySize: 999,
+    });
+    await engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    const reply = posted.find((m): m is BuildReply => m.type === 'built');
+    if (!reply?.ok) throw new Error('build failed');
+    expect(reply.streets.transferBytes).toBe(40 * client.fetches);
+    engine.dispose();
+  });
+
+  it('posts session usage and resets it when the source changes', async () => {
+    const client = fakeClient();
+    const { engine, posted } = setup(client, { transferMeter: new RecordingTransferMeter() });
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    await new Promise((r) => setTimeout(r, 600));
+    const usage = () =>
+      posted.filter((m) => m.type === 'squares').at(-1) as Extract<FromWorker, { type: 'squares' }>;
+    expect(usage().usage).toEqual({
+      requests: client.fetches,
+      bytes: client.used.bytes,
+      transferBytes: null,
+    });
+    expect(usage().usage.bytes).toBeGreaterThan(0);
+    await engine.handle({ type: 'configure', url: `${URL_A.slice(0, -1)}1` });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(usage().usage).toEqual({ requests: 0, bytes: 0, transferBytes: null });
     engine.dispose();
   });
 });

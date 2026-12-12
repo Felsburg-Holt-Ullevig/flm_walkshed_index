@@ -43,12 +43,25 @@ export interface EntryReport {
   timings: EntryTimings;
 }
 
+/** Street-server traffic for the current source since it was set in this page session. */
+export interface SessionUsage {
+  requests: number;
+  /** Response bodies received, uncompressed. */
+  bytes: number;
+  /** Compressed bytes transferred; null when the server does not report sizes. */
+  transferBytes: number | null;
+}
+
 export interface StreetsReport {
   /** True when the loaded streets already covered the build. */
   reused: boolean;
   features: number;
   requests: number;
   pages: number;
+  /** Response bodies received for this run, uncompressed. */
+  bytes: number;
+  /** Compressed bytes transferred for this run; null when the server does not report sizes. */
+  transferBytes: number | null;
   squaresReady: number;
   squaresTotal: number;
   downloadMs: number;
@@ -118,5 +131,5 @@ export type FromWorker =
   | { type: 'streetsReady'; requestId: number; runId: number; streets: LineFeature[] }
   | { type: 'downloadedReady'; requestId: number; runId: number; streets: LineFeature[] }
   | { type: 'inspected'; requestId: number; runId: number; detail: StreetDetail | null }
-  | { type: 'squares'; statusLine: string; stats: StoreStats }
+  | { type: 'squares'; statusLine: string; stats: StoreStats; usage: SessionUsage }
   | { type: 'failed'; requestId: number | null; runId: number | null; error: string };

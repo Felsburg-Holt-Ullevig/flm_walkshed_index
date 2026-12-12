@@ -55,6 +55,10 @@ export interface WalkshedPanelProps {
     timing: DebugRunTiming | null;
     sourceLines: readonly string[];
     squaresLine: string;
+    /** Street-server traffic for the current source this session. */
+    usageLine: string;
+    /** Basemap traffic this session, or why it is not measured. */
+    basemapLine: string;
     locations: readonly DebugLocationRow[];
     canDownload: boolean;
     onDownload: () => void;
@@ -292,6 +296,8 @@ export function DeveloperSettings(
             </ul>
           )}
           {debug.squaresLine && <p className="dev-squares hint">{debug.squaresLine}</p>}
+          {debug.usageLine && <p className="dev-usage hint">{debug.usageLine}</p>}
+          <p className="dev-basemap-usage hint">{debug.basemapLine}</p>
           {debug.locations.length > 0 && (
             <table className="dev-points">
               <caption>Point Results</caption>

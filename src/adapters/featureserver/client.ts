@@ -18,16 +18,34 @@ export const STOPPED = 'Street download stopped: ';
 export type FetchLike = (
   url: string,
   init: RequestInit & { signal: AbortSignal },
-) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+) => Promise<{ ok: boolean; status: number; arrayBuffer(): Promise<ArrayBuffer> }>;
 
 export interface SquarePayload {
   features: unknown[];
   objectIdField: string;
 }
 
+/** `bytes`: response bodies received for this square, uncompressed, including a metadata request it started. */
 export type SquareResult =
-  | { ok: true; payload: SquarePayload; requests: number; pages: number }
-  | { ok: false; error: string; tooBig?: true; requests: number; pages: number };
+  | { ok: true; payload: SquarePayload; requests: number; pages: number; bytes?: number }
+  | {
+      ok: false;
+      error: string;
+      tooBig?: true;
+      requests: number;
+      pages: number;
+      bytes?: number;
+    };
+
+/** Requests sent and response-body bytes received (uncompressed). */
+export interface StreetUsage {
+  requests: number;
+  bytes: number;
+}
+
+interface Tally {
+  bytes: number;
+}
 
 type RequestOutcome = { json: unknown } | { error: string; aborted?: true };
 
@@ -71,11 +89,37 @@ function arcgisAccessError(code: unknown): string | null {
   }
 }
 
+/** Resolves with the promise's value, or null as soon as `signal` aborts. */
+function orAborted<T>(promise: Promise<T>, signal: AbortSignal | null): Promise<T | null> {
+  if (signal === null) return promise;
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise<T | null>((resolve, reject) => {
+    const onAbort = (): void => resolve(null);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 export class FeatureServerClient {
   private readonly fetchImpl: FetchLike;
   private readonly metadata = new Map<string, MetadataCheck>();
+  /** Metadata requests in progress, shared by concurrent square downloads. */
+  private readonly metadataPending = new Map<
+    string,
+    Promise<{ check: MetadataCheck; bytes: number }>
+  >();
 
   private credentials: { url: string; token: string } | null = null;
+  private sessionUsage: StreetUsage = { requests: 0, bytes: 0 };
   private credentialRevision = 0;
 
   setCredentials(url: string | null, token?: string): boolean {
@@ -85,6 +129,7 @@ export class FeatureServerClient {
     this.credentials = next;
     this.credentialRevision++;
     this.metadata.clear();
+    this.metadataPending.clear();
     return true;
   }
 
@@ -92,17 +137,31 @@ export class FeatureServerClient {
     this.fetchImpl = fetchImpl ?? ((url, init) => fetch(url, init));
   }
 
+  /** Totals since construction or the last resetUsage. */
+  usage(): StreetUsage {
+    return { ...this.sessionUsage };
+  }
+
+  resetUsage(): void {
+    this.sessionUsage = { requests: 0, bytes: 0 };
+  }
+
   lastMetadata(url: string): MetadataCheck | null {
     return this.metadata.get(url) ?? null;
   }
 
-  async checkLayer(
+  checkLayer(url: string, signal: AbortSignal | null, timeoutMs: number): Promise<MetadataCheck> {
+    return this.measuredCheck(url, signal, timeoutMs).then((m) => m.check);
+  }
+
+  private async measuredCheck(
     url: string,
     signal: AbortSignal | null,
     timeoutMs: number,
-  ): Promise<MetadataCheck> {
+  ): Promise<{ check: MetadataCheck; bytes: number }> {
     const revision = this.credentialRevision;
-    const outcome = await this.requestJson(`${url}?f=json`, 'metadata', signal, timeoutMs);
+    const tally: Tally = { bytes: 0 };
+    const outcome = await this.requestJson(`${url}?f=json`, 'metadata', signal, timeoutMs, tally);
     let check: MetadataCheck;
     if ('error' in outcome) check = { ok: false, error: outcome.error };
     else {
@@ -110,7 +169,30 @@ export class FeatureServerClient {
       if (!check.ok) check = { ok: false, error: FAILED + check.error };
     }
     if (revision === this.credentialRevision) this.metadata.set(url, check);
-    return check;
+    return { check, bytes: tally.bytes };
+  }
+
+  /**
+   * The cached successful check, the request already in progress for `url`,
+   * or a new request. `started` is true only for a new request. The request
+   * takes no caller signal: one caller cancelling must not fail the others
+   * sharing it. The timeout still applies.
+   */
+  private sharedMetadata(
+    url: string,
+    timeoutMs: number,
+  ): { check: Promise<{ check: MetadataCheck; bytes: number }>; started: boolean } {
+    const cached = this.metadata.get(url);
+    if (cached?.ok) return { check: Promise.resolve({ check: cached, bytes: 0 }), started: false };
+    const pending = this.metadataPending.get(url);
+    if (pending) return { check: pending, started: false };
+    const check = this.measuredCheck(url, null, timeoutMs);
+    this.metadataPending.set(url, check);
+    const forget = (): void => {
+      if (this.metadataPending.get(url) === check) this.metadataPending.delete(url);
+    };
+    check.then(forget, forget);
+    return { check, started: true };
   }
 
   async fetchSquare(
@@ -121,17 +203,22 @@ export class FeatureServerClient {
   ): Promise<SquareResult> {
     let requests = 0;
     let pages = 0;
+    const tally: Tally = { bytes: 0 };
     const fail = (error: string, tooBig?: true): SquareResult =>
       tooBig
-        ? { ok: false, error, tooBig: true, requests, pages }
-        : { ok: false, error, requests, pages };
+        ? { ok: false, error, tooBig: true, requests, pages, bytes: tally.bytes }
+        : { ok: false, error, requests, pages, bytes: tally.bytes };
     try {
-      let meta = this.metadata.get(url);
-      if (meta === undefined || !meta.ok) {
-        requests++;
-        meta = await this.checkLayer(url, signal, opts.timeoutMs);
-        if (!meta.ok) return fail(meta.error);
-      }
+      if (signal?.aborted) return fail(ABORTED);
+      const shared = this.sharedMetadata(url, opts.timeoutMs);
+      if (shared.started) requests++;
+      // The shared request keeps running for other callers; this caller stops waiting on abort.
+      const measured = await orAborted(shared.check, signal);
+      if (measured === null || signal?.aborted) return fail(ABORTED);
+      // The metadata bytes belong to the call that started the request.
+      if (shared.started) tally.bytes += measured.bytes;
+      const meta = measured.check;
+      if (!meta.ok) return fail(meta.error);
       const oidField = meta.objectIdField;
       const seen = new Set<string>();
       const features: unknown[] = [];
@@ -146,6 +233,7 @@ export class FeatureServerClient {
           what,
           signal,
           opts.timeoutMs,
+          tally,
         );
         if ('error' in outcome) return fail(outcome.error);
         const page = outcome.json;
@@ -165,7 +253,13 @@ export class FeatureServerClient {
         }
         offset += pageFeatures.length;
       }
-      return { ok: true, payload: { features, objectIdField: oidField }, requests, pages };
+      return {
+        ok: true,
+        payload: { features, objectIdField: oidField },
+        requests,
+        pages,
+        bytes: tally.bytes,
+      };
     } catch (e) {
       return fail(FAILED + messageOf(e));
     }
@@ -177,6 +271,7 @@ export class FeatureServerClient {
     what: string,
     signal: AbortSignal | null,
     timeoutMs: number,
+    tally?: Tally,
   ): Promise<RequestOutcome> {
     const credentials = this.credentials;
     const token =
@@ -205,6 +300,9 @@ export class FeatureServerClient {
     }, timeoutMs);
     try {
       let resp: Awaited<ReturnType<FetchLike>>;
+      // A request still running after resetUsage counts toward the discarded totals.
+      const usage = this.sessionUsage;
+      usage.requests++;
       try {
         resp = await this.fetchImpl(endpoint, {
           signal: controller.signal,
@@ -235,7 +333,10 @@ export class FeatureServerClient {
       }
       let json: unknown;
       try {
-        json = await resp.json();
+        const body = await resp.arrayBuffer();
+        usage.bytes += body.byteLength;
+        if (tally) tally.bytes += body.byteLength;
+        json = JSON.parse(new TextDecoder().decode(body));
       } catch {
         if (timedOut) return timeoutError;
         if (signal?.aborted) return aborted;
