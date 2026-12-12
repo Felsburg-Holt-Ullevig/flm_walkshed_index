@@ -1,6 +1,6 @@
 # 0015. Basemap styles, labels and caching
 
-Status: Accepted for the prototype; typography and data-source approval pending
+Status: Accepted for the prototype; typography and data-source approval pending; traffic counting by the service worker added by [0028](0028-parallel-street-downloads.md)
 Date: 2026-11-25
 
 ## Context

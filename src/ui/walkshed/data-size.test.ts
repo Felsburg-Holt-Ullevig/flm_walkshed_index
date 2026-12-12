@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataText, formatBytes, sessionUsageLine } from './data-size';
+import { basemapUsageLine, dataText, formatBytes, sessionUsageLine } from './data-size';
 
 describe('data size text', () => {
   it('formats bytes, kilobytes and megabytes', () => {
@@ -24,6 +24,28 @@ describe('data size text', () => {
     );
     expect(sessionUsageLine({ requests: 1234, bytes: 0, transferBytes: null })).toMatch(
       /^Street source this session: 1,234 requests, /,
+    );
+  });
+
+  it('writes the basemap line, or why it is not measured', () => {
+    expect(basemapUsageLine({ state: 'development' })).toBe(
+      'Basemap traffic is measured only in production builds.',
+    );
+    expect(basemapUsageLine({ state: 'unavailable' })).toMatch(/not measured/);
+    expect(
+      basemapUsageLine({
+        state: 'measured',
+        usage: {
+          requests: 1240,
+          fromCache: 342,
+          bytes: 14_800_000,
+          refreshBytes: 3_100_000,
+          transferBytes: null,
+        },
+      }),
+    ).toBe(
+      'Basemap this session: 1,240 requests, 342 from cache; 14.8 MB received (uncompressed), ' +
+        'transfer size not reported by the server, including 3.1 MB of background refreshes.',
     );
   });
 });

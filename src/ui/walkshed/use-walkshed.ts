@@ -1,5 +1,6 @@
 import type { Feature, LineString } from 'geojson';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { basemapMeasurement, onBasemapMeasurement } from '../../adapters/basemaps/usage';
 import { LAYER_ADDRESS_ERROR, parseLayerUrl } from '../../adapters/featureserver/layer';
 import { downloadText } from '../../adapters/project-file';
 import {
@@ -31,7 +32,7 @@ import type {
   SourceFormError,
   WalkshedPanelProps,
 } from './DeveloperSettings';
-import { dataText, sessionUsageLine } from './data-size';
+import { basemapUsageLine, dataText, sessionUsageLine } from './data-size';
 import type { Inspection, InspectionContext } from './StreetInspector';
 
 type OkReply = Extract<BuildReply, { ok: true }>;
@@ -110,6 +111,8 @@ export function useWalkshed(
   const [timing, setTiming] = useState<DebugRunTiming | null>(null);
   const [squaresLine, setSquaresLine] = useState('');
   const [usageLine, setUsageLine] = useState('');
+  const [basemapLine, setBasemapLine] = useState(() => basemapUsageLine(basemapMeasurement()));
+  useEffect(() => onBasemapMeasurement((m) => setBasemapLine(basemapUsageLine(m))), []);
   const [drawn, setDrawn] = useState<{ runId: number; t0: number; reply: OkReply } | null>(null);
 
   const getClient = useCallback(() => {
@@ -566,6 +569,7 @@ export function useWalkshed(
       sourceLines,
       squaresLine,
       usageLine,
+      basemapLine,
       locations: debugRows,
       canDownload: fill.length > 0,
       onDownload: download,
