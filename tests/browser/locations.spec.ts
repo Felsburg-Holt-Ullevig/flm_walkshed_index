@@ -68,7 +68,7 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   const longitude = editor.getByLabel('Longitude');
   await openCoordinates();
   const start = await longitude.inputValue();
-  await page.keyboard.press('Escape');
+  await longitude.focus();
 
   // Drag the marker from where it was placed, the middle of the map.
   const cx = canvas.x + canvas.width / 2;
@@ -83,8 +83,12 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(cx + 60, cy + 40, { steps: 5 });
   await page.mouse.up();
-  await openCoordinates();
+  await expect(latitude).not.toBeFocused();
   await expect(longitude).not.toHaveValue(start);
+  const moved = await longitude.inputValue();
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await openCoordinates();
+  await expect(longitude).toHaveValue(moved);
   await page.keyboard.press('Escape');
   await expect(items(page)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Undo: move Point 1' })).toBeEnabled();
@@ -110,6 +114,8 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await actions.press('ArrowDown');
   await row.getByRole('menuitem', { name: 'Rename' }).press('Enter');
   await name.fill('Union Station');
+  await actions.focus();
+  await expect(name).toHaveValue('Union Station');
   await name.press('Enter');
   await expect(row).toContainText('Union Station');
   await expect(row.getByRole('button', { name: 'Actions for Union Station' })).toBeFocused();
@@ -430,8 +436,13 @@ async function expectPreview(page: Page, extension: string) {
     `upload-points.${extension}: 5 records · 3 ready · 1 possible duplicate · 1 blocked`,
   );
   await expect(dialog.getByRole('row')).toHaveCount(6);
-  await expect(dialog.getByRole('checkbox', { name: 'Include record 4' })).not.toBeChecked();
-  await expect(dialog.getByRole('checkbox', { name: 'Include record 5' })).toBeDisabled();
+  const offset = extension === 'csv' ? 1 : 0;
+  await expect(
+    dialog.getByRole('checkbox', { name: `Include record ${4 + offset}` }),
+  ).not.toBeChecked();
+  await expect(
+    dialog.getByRole('checkbox', { name: `Include record ${5 + offset}` }),
+  ).toBeDisabled();
   await expect(dialog.getByText('Outside the supported map area.')).toBeVisible();
   await expect(dialog.getByText('39.75270').first()).toBeVisible();
   await expect(dialog.getByText('Automatic')).toBeVisible();
@@ -476,6 +487,23 @@ test('uploads a CSV and adds the ready records with one undo', async ({ page }) 
   ).toBeVisible();
   await mapUndo(page).click();
   await expect(items(page)).toHaveCount(0);
+});
+
+test('selects a valid CSV point after a blocked row at the same coordinates', async ({ page }) => {
+  await uploadButton(page).click();
+  const dialog = uploadModal(page);
+  await fileInput(page).setInputFiles({
+    name: 'blocked-first.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`name,lat,lng\n${'x'.repeat(201)},39.75,-105\n\n"Union" ,39.75,-105`),
+  });
+  await expect(dialog.getByRole('status')).toHaveText(
+    'blocked-first.csv: 2 records · 1 ready · 1 blocked',
+  );
+  await expect(dialog.getByRole('checkbox', { name: 'Include record 2' })).toBeDisabled();
+  await expect(dialog.getByRole('checkbox', { name: 'Include record 4' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Add 1 Point' }).click();
+  await expect(items(page).locator('.location-name')).toHaveText(['Union']);
 });
 
 test('replaces current points from a GeoJSON file', async ({ page }) => {
@@ -543,7 +571,7 @@ test('upload dialog works from the keyboard and returns focus', async ({ page })
   await expect(dialog.getByText('File format examples', { exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('region', { name: 'File records' })).toBeFocused();
-  for (const record of [1, 2, 3, 4]) {
+  for (const record of [2, 3, 4, 5]) {
     await page.keyboard.press('Tab');
     await expect(dialog.getByRole('checkbox', { name: `Include record ${record}` })).toBeFocused();
   }
@@ -581,9 +609,9 @@ test('keeps explicit choices across modes and allows replacement at capacity', a
   await expect(items(page)).toHaveCount(100);
   await loadFixture(page, 'csv');
   const dialog = uploadModal(page);
-  const existingDuplicate = dialog.getByRole('checkbox', { name: 'Include record 1' });
+  const existingDuplicate = dialog.getByRole('checkbox', { name: 'Include record 2' });
   await expect(existingDuplicate).not.toBeChecked();
-  const readyPoint = dialog.getByRole('checkbox', { name: 'Include record 2' });
+  const readyPoint = dialog.getByRole('checkbox', { name: 'Include record 3' });
   await readyPoint.uncheck();
   await expect(dialog.getByRole('alert')).toHaveText(
     'Select at most 0 records. The limit is 100 points.',

@@ -76,7 +76,6 @@ export function PointRow({
               enterKeyHint="done"
               required
               onChange={(event) => event.currentTarget.setCustomValidity('')}
-              onBlur={() => setRenaming(false)}
             />
           </form>
         ) : (

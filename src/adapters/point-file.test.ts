@@ -17,8 +17,20 @@ it('reads a BOM, CRLF, embedded newlines, commas, and escaped quotes', () => {
   expect(
     parsePointCsv('\uFEFFname,latitude,longitude\r\n"Denver, ""Union""\r\nStation",39.75,-105\r\n'),
   ).toEqual([
-    { record: 1, name: 'Denver, "Union"\r\nStation', lng: -105, lat: 39.75, issue: null },
+    { record: 2, name: 'Denver, "Union"\r\nStation', lng: -105, lat: 39.75, issue: null },
   ]);
+});
+
+it('reports physical CSV lines and accepts padding after a quoted field', () => {
+  const csv = '\r\nname,lat,lng\r\n\r\n"Union\r\nStation" \t,39.75,-105\n\nCivic Center,39.76,-105';
+  expect(parsePointCsv(csv)).toMatchObject([
+    { record: 4, name: 'Union\r\nStation' },
+    { record: 7, name: 'Civic Center' },
+  ]);
+  expect(() => parsePointCsv(`${csv}\r\n\r\nShort,39.75`)).toThrow('CSV row 9');
+  expect(() => parsePointCsv(`${csv}\r\n"Bad" text,39.75,-105`)).toThrow(
+    'Unexpected text after a CSV quote in row 8',
+  );
 });
 
 it.each([

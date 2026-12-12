@@ -846,4 +846,7 @@ test('enables and runs the sample index by keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(indexTable(page)).toBeVisible();
   await expect(run).toBeFocused();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Sample index values calculated' }),
+  ).toHaveText('Sample index values calculated for 1 point.');
 });

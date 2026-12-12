@@ -19,14 +19,16 @@ export function PointForm({
   onClose: () => void;
 }) {
   const titleId = useId();
-  const [values, setValues] = useState({
-    name: '',
-    lat: point ? coord(point.lat) : '',
-    lng: point ? coord(point.lng) : '',
-  });
+  const [draft, setDraft] = useState<Partial<Record<Field, string>>>({});
+  const values = {
+    name: draft.name ?? '',
+    lat: draft.lat ?? (point ? coord(point.lat) : ''),
+    lng: draft.lng ?? (point ? coord(point.lng) : ''),
+  };
+  const editing = point !== undefined;
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const inputs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
-  useEffect(() => inputs.current[point ? 'lat' : 'name']?.focus(), [point]);
+  useEffect(() => inputs.current[editing ? 'lat' : 'name']?.focus(), [editing]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (disabled) return;
@@ -45,7 +47,7 @@ export function PointForm({
       point && values.lat === coord(point.lat) ? point.lat : result.lat,
     );
     if (!point) {
-      setValues({ name: '', lat: '', lng: '' });
+      setDraft({});
       inputs.current.name?.focus();
     }
   };
@@ -77,7 +79,7 @@ export function PointForm({
           value={values[key]}
           onChange={(event) => {
             const value = event.currentTarget.value;
-            setValues((previous) => ({ ...previous, [key]: value }));
+            setDraft((previous) => ({ ...previous, [key]: value }));
             setErrors((previous) => {
               const next = { ...previous };
               delete next[key];

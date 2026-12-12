@@ -34,7 +34,7 @@ function preview(candidates: readonly PointCandidate[], existing: readonly Impor
     const issue = candidateIssue(candidate);
     const { lng, lat, name } = candidate;
     const point = issue === null && lng !== null && lat !== null ? { lng, lat, name } : null;
-    const key = coordinateKey(candidate);
+    const key = point ? coordinateKey(point) : null;
     const duplicate = point !== null && key !== null && seen.has(key);
     if (key !== null) seen.add(key);
     return {

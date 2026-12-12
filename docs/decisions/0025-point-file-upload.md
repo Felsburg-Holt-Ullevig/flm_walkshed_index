@@ -11,7 +11,7 @@ The Points step supports map clicks and coordinate entry. Users with an existing
 
 Read CSV, GeoJSON FeatureCollection and KML files in the browser. The reader accepts WGS 84 decimal degrees, with a 5 MB file limit and a 2,000 record limit. A project can hold up to 100 points.
 
-The preview lists every record. Records with invalid geometry, invalid coordinates or oversized names require correction in the source file. Coordinates rounded to five decimal places identify possible duplicates. Compare records with earlier records in the same file and, when adding, with current points. Possible duplicates start unselected and can be included explicitly. Source identifiers can supply a display name when the name field is empty. They are not stored as identifiers.
+The preview lists every record. Records with invalid geometry, invalid coordinates or oversized names require correction in the source file. Coordinates rounded to five decimal places identify possible duplicates. Compare records with earlier importable records in the same file and, when adding, with current points. CSV preview record numbers identify the starting line in the file. Possible duplicates start unselected and can be included explicitly. Source identifiers can supply a display name when the name field is empty. They are not stored as identifiers.
 
 Add or replace the chosen points in one undoable action. Append continues the current numbering sequence. Replace starts at 1 and Undo restores the previous points and sequence. File errors leave the current workspace intact.
 

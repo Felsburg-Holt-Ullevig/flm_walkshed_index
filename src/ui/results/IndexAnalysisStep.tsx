@@ -20,13 +20,14 @@ export function IndexAnalysisStep({
   if (!enabled)
     return <StepSection key="inactive" id="step-index" title="Run Index Analysis" inactive />;
 
+  const count = `${pointCount} ${pointCount === 1 ? 'point' : 'points'}`;
   return (
     <StepSection
       key="enabled"
       id="step-index"
       title="Run Index Analysis"
       initiallyOpen
-      summary={hasRows ? `${pointCount} ${pointCount === 1 ? 'point' : 'points'}` : 'Not run'}
+      summary={hasRows ? count : 'Not run'}
       status={
         <>
           <span className="pill pill--neutral">Sample</span>
@@ -50,7 +51,7 @@ export function IndexAnalysisStep({
           </p>
         )}
         <p role="status" className="walkshed-status">
-          {hasRows ? `Sample index values calculated for ${pointCount} points.` : ''}
+          {hasRows ? `Sample index values calculated for ${count}.` : ''}
         </p>
       </div>
     </StepSection>

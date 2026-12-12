@@ -40,8 +40,10 @@ function checkRecordLimit(count: number): void {
 }
 
 /** Quoted CSV including escaped quotes and CRLF; structural damage is not repaired. */
-export function parseCsvRows(csvText: string): string[][] {
-  const rows: string[][] = [];
+function parseCsvRows(csvText: string) {
+  const rows: { line: number; cells: string[] }[] = [];
+  let line = 1;
+  let rowLine = line;
   let row: string[] = [];
   let cell = '';
   let quoted = false;
@@ -49,9 +51,10 @@ export function parseCsvRows(csvText: string): string[][] {
   const input = csvText.replace(/^\uFEFF/, '');
   for (let i = 0; i <= input.length; i++) {
     const char = input[i];
+    if (char === '\r' || (char === '\n' && input[i - 1] !== '\r')) line++;
     if (quoted) {
       if (char === undefined)
-        throw Error('Unclosed CSV quote. Correct the file and upload it again.');
+        throw Error(`Unclosed CSV quote in row ${rowLine}. Correct the file and upload it again.`);
       if (char === '"') {
         if (input[i + 1] === '"') {
           cell += '"';
@@ -67,13 +70,18 @@ export function parseCsvRows(csvText: string): string[][] {
       cell = '';
       closed = false;
       if (char !== ',') {
-        if (row.some((value) => value.trim() !== '')) rows.push(row);
+        if (row.some((value) => value.trim() !== '')) rows.push({ line: rowLine, cells: row });
         row = [];
+        rowLine = line;
         if (char === '\r' && input[i + 1] === '\n') i++;
       }
+    } else if (closed) {
+      if (char !== ' ' && char !== '\t') {
+        throw Error(
+          `Unexpected text after a CSV quote in row ${rowLine}. Correct the file and upload it again.`,
+        );
+      }
     } else {
-      if (closed)
-        throw Error('Unexpected text after a CSV quote. Correct the file and upload it again.');
       cell += char;
     }
     if (rows.length > MAX_IMPORT_RECORDS + 1)
@@ -84,21 +92,21 @@ export function parseCsvRows(csvText: string): string[][] {
 
 export function parsePointCsv(csvText: string): PointCandidate[] {
   const rows = parseCsvRows(csvText);
-  const header = rows.shift()?.map((value) => value.trim().toLowerCase());
+  const header = rows.shift()?.cells.map((value) => value.trim().toLowerCase());
   if (!header) return [];
   if (new Set(header).size !== header.length) throw Error('CSV needs unique column headings.');
   const lng = header.findIndex((value) => ['longitude', 'lng', 'lon', 'x'].includes(value));
   const lat = header.findIndex((value) => ['latitude', 'lat', 'y'].includes(value));
   if (lng < 0 || lat < 0)
     throw Error('CSV needs latitude and longitude columns in WGS 84 decimal degrees.');
-  return rows.map((row, index) => {
+  return rows.map(({ cells: row, line }) => {
     if (row.length !== header.length) {
       throw Error(
-        `CSV row ${index + 2} has the wrong number of columns. Correct the file and upload it again.`,
+        `CSV row ${line} has the wrong number of columns. Correct the file and upload it again.`,
       );
     }
     return {
-      record: index + 1,
+      record: line,
       name: pointName(Object.fromEntries(header.map((key, i) => [key, row[i]]))),
       lng: number(row[lng]),
       lat: number(row[lat]),
