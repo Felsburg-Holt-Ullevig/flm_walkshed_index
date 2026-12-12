@@ -9,6 +9,7 @@ import {
   type SquarePayload,
   type SquareResult,
   STOPPED,
+  type StreetUsage,
 } from '../../adapters/featureserver/client';
 import {
   DEFAULT_PRESET,
@@ -16,6 +17,10 @@ import {
   type StreetFeature,
   toStreetFeatures,
 } from '../../adapters/featureserver/layer';
+import {
+  browserTransferMeter,
+  type TransferMeter,
+} from '../../adapters/featureserver/transfer-meter';
 import { coverRect, reachBox } from '../../domain/prefetch-grid';
 import { computeWalkshed, REASON_TEXT } from '../../domain/walkshed/compute';
 import { crossingPenaltyKm } from '../../domain/walkshed/crossing-cost';
@@ -72,6 +77,9 @@ export interface StreetClient {
     opts: { pageCap: number; timeoutMs: number },
   ): Promise<SquareResult>;
   lastMetadata(url: string): MetadataCheck | null;
+  /** Requests and uncompressed bytes since the last resetUsage. */
+  usage(): StreetUsage;
+  resetUsage(): void;
 }
 
 export interface EngineDeps {
@@ -79,6 +87,8 @@ export interface EngineDeps {
   client?: StreetClient;
   now?: () => number;
   storeLimits?: Partial<StoreLimits>;
+  /** Compressed transfer sizes; defaults to the browser's resource timing. */
+  transferMeter?: TransferMeter;
   /** Squares a build downloads at once; defaults to BUILD_CONCURRENCY. */
   buildConcurrency?: number;
   /** Lets other work (cancel messages) run between locations. */
@@ -151,6 +161,7 @@ export class WalkshedEngine {
   private readonly yieldNow: () => Promise<void>;
   private readonly store: SquareStore;
   private readonly buildConcurrency: number;
+  private readonly meter: TransferMeter;
   private sourceUrl: string | null = null;
   private loaded: LoadedStreets | null = null;
   private lastRun: LastRun | null = null;
@@ -163,6 +174,7 @@ export class WalkshedEngine {
     this.client = deps.client ?? new FeatureServerClient();
     this.now = deps.now ?? (() => performance.now());
     this.buildConcurrency = deps.buildConcurrency ?? BUILD_CONCURRENCY;
+    this.meter = deps.transferMeter ?? browserTransferMeter();
     this.yieldNow = deps.yieldNow ?? (() => new Promise((resolve) => setTimeout(resolve, 0)));
     const client = this.client;
     this.store = new SquareStore({
@@ -181,6 +193,12 @@ export class WalkshedEngine {
           this.current?.abort.abort();
           this.loaded = null;
           this.store.setSource(null);
+        }
+        if (message.url !== this.sourceUrl) {
+          // Session traffic is counted per source.
+          this.client.resetUsage();
+          this.meter.setHost(hostOf(message.url));
+          this.scheduleSquaresPost();
         }
         this.sourceUrl = message.url;
         this.store.setSource(message.url);
@@ -248,6 +266,7 @@ export class WalkshedEngine {
 
   private async checkSource(url: string): Promise<SourceCheck> {
     const check = await this.client.checkLayer(url, null, CHECK_TIMEOUT_MS);
+    this.scheduleSquaresPost();
     return check.ok
       ? {
           ok: true,
@@ -435,7 +454,15 @@ export class WalkshedEngine {
         graph: loaded.graph,
         loaded,
         reused: true,
-        report: { ...loaded.report, requests: 0, pages: 0, downloadMs: 0, buildMs: 0 },
+        report: {
+          ...loaded.report,
+          requests: 0,
+          pages: 0,
+          bytes: 0,
+          transferBytes: loaded.report.transferBytes === null ? null : 0,
+          downloadMs: 0,
+          buildMs: 0,
+        },
       };
     }
 
@@ -449,6 +476,7 @@ export class WalkshedEngine {
     let done = 0;
     let requests = 0;
     let pages = 0;
+    let bytes = 0;
     const postProgress = (): void =>
       this.post({
         type: 'progress',
@@ -491,6 +519,7 @@ export class WalkshedEngine {
             });
             requests += result.requests;
             pages += result.pages;
+            bytes += result.bytes ?? 0;
             if (!result.ok) {
               if (signal.aborted) throw new BuildStopped(CANCELLED, true);
               if (result.tooBig) {
@@ -525,7 +554,8 @@ export class WalkshedEngine {
       signal.removeEventListener('abort', stopDownloads);
       if (missing.length > 0) this.store.holdBackground(false);
     }
-    const downloadMs = this.now() - downloadStarted;
+    const downloadEnded = this.now();
+    const downloadMs = downloadEnded - downloadStarted;
 
     const buildStarted = this.now();
     const payloads = [...plan.ready.map((square) => square.payload), ...fresh];
@@ -570,6 +600,9 @@ export class WalkshedEngine {
       features: features.length,
       requests,
       pages,
+      bytes,
+      // Read after the graph is built, so the browser has recorded every download's timing.
+      transferBytes: this.meter.between(downloadStarted, downloadEnded),
       squaresReady: plan.ready.length,
       squaresTotal: plan.ready.length + plan.missing.length,
       downloadMs,
@@ -677,8 +710,18 @@ export class WalkshedEngine {
         type: 'squares',
         statusLine: this.store.statusLine(),
         stats: this.store.stats(),
+        usage: { ...this.client.usage(), transferBytes: this.meter.total() },
       });
     }, wait);
+  }
+}
+
+function hostOf(url: string | null): string | null {
+  if (url === null) return null;
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
   }
 }
 

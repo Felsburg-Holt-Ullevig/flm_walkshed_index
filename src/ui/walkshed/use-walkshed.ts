@@ -31,6 +31,7 @@ import type {
   SourceFormError,
   WalkshedPanelProps,
 } from './DeveloperSettings';
+import { dataText, sessionUsageLine } from './data-size';
 import type { Inspection, InspectionContext } from './StreetInspector';
 
 type OkReply = Extract<BuildReply, { ok: true }>;
@@ -108,6 +109,7 @@ export function useWalkshed(
   const [state, setState] = useState<WalkshedState>('idle');
   const [timing, setTiming] = useState<DebugRunTiming | null>(null);
   const [squaresLine, setSquaresLine] = useState('');
+  const [usageLine, setUsageLine] = useState('');
   const [drawn, setDrawn] = useState<{ runId: number; t0: number; reply: OkReply } | null>(null);
 
   const getClient = useCallback(() => {
@@ -118,8 +120,11 @@ export function useWalkshed(
   useEffect(() => {
     const client = getClient();
     const off = client.onEvent((event) => {
-      if (event.type === 'squares') setSquaresLine(event.statusLine);
-      else if (event.runId === latestRun.current) setStatus({ kind: 'running', text: event.text });
+      if (event.type === 'squares') {
+        setSquaresLine(event.statusLine);
+        setUsageLine(sessionUsageLine(event.usage));
+      } else if (event.runId === latestRun.current)
+        setStatus({ kind: 'running', text: event.text });
     });
     const onVisibility = () => client.setHidden(document.visibilityState === 'hidden');
     document.addEventListener('visibilitychange', onVisibility);
@@ -478,6 +483,7 @@ export function useWalkshed(
         `${s.features} street features · ${s.requests} requests · ${s.pages} pages` +
           (s.reused ? ' (already loaded)' : ''),
       );
+      if (!s.reused) lines.push(`This run: ${dataText(s.bytes, s.transferBytes)}.`);
       lines.push(
         s.nodeCheck
           ? `Node check: ${s.splits} node ids at more than one position, ${s.merges} positions shared by different node ids.`
@@ -559,6 +565,7 @@ export function useWalkshed(
       timing,
       sourceLines,
       squaresLine,
+      usageLine,
       locations: debugRows,
       canDownload: fill.length > 0,
       onDownload: download,

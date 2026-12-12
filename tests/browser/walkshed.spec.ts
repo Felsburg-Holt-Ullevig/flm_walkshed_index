@@ -311,6 +311,13 @@ test('background prefetch makes the next build use downloaded squares', async ({
   expect(match, timing ?? undefined).not.toBeNull();
   expect(Number(match?.[1])).toBe(Number(match?.[2]));
   expect(Number(match?.[2])).toBeGreaterThan(0);
+  // Every square came from the background, so the session line counts them.
+  await expect(debug(page).locator('.dev-usage')).toContainText(
+    /^Street source this session: \d+ requests?, [\d.]+ (B|KB|MB) received \(uncompressed\), /,
+  );
+  await expect(debug(page).locator('.dev-source-details')).toContainText(
+    'This run: 0 B received (uncompressed)',
+  );
 });
 
 test('rejects invalid inputs without saving them', async ({ page }) => {

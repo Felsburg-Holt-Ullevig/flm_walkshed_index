@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SquareResult } from '../../adapters/featureserver/client';
 import type { MetadataCheck } from '../../adapters/featureserver/layer';
+import { RecordingTransferMeter } from '../../adapters/featureserver/transfer-meter';
 import { SYNTHETIC_ORIGIN, syntheticNetwork } from '../../domain/walkshed/synthetic-network';
 import { type EngineDeps, type StreetClient, WalkshedEngine } from './engine';
 import type { BuildReply, BuildRequest, FromWorker } from './protocol';
@@ -16,7 +17,9 @@ const META: MetadataCheck = {
 
 // Serves the synthetic network: a square returns every line whose bounding box
 // overlaps it, as a FeatureServer GeoJSON page would.
-function fakeClient(opts: { gate?: Promise<void> } = {}): StreetClient & { fetches: number } {
+function fakeClient(
+  opts: { gate?: Promise<void> } = {},
+): StreetClient & { fetches: number; used: { requests: number; bytes: number } } {
   const lines = syntheticNetwork().map((f) => {
     const coords = f.geometry?.type === 'LineString' ? f.geometry.coordinates : [];
     const bbox: [number, number, number, number] = [
@@ -36,6 +39,7 @@ function fakeClient(opts: { gate?: Promise<void> } = {}): StreetClient & { fetch
   });
   const client = {
     fetches: 0,
+    used: { requests: 0, bytes: 0 },
     async checkLayer(): Promise<MetadataCheck> {
       return META;
     },
@@ -45,13 +49,29 @@ function fakeClient(opts: { gate?: Promise<void> } = {}): StreetClient & { fetch
       signal: AbortSignal | null,
     ): Promise<SquareResult> {
       client.fetches++;
+      client.used.requests++;
       if (opts.gate) await opts.gate;
       if (signal?.aborted) return { ok: false, error: 'aborted', requests: 1, pages: 0 };
       const [w = 0, s = 0, e = 0, n = 0] = rect;
       const features = lines
         .filter((l) => l.bbox[0] <= e && l.bbox[2] >= w && l.bbox[1] <= n && l.bbox[3] >= s)
         .map((l) => l.feature);
-      return { ok: true, payload: { features, objectIdField: 'OBJECTID' }, requests: 1, pages: 1 };
+      // Each feature stands for 100 bytes of response body.
+      const bytes = features.length * 100;
+      client.used.bytes += bytes;
+      return {
+        ok: true,
+        payload: { features, objectIdField: 'OBJECTID' },
+        requests: 1,
+        pages: 1,
+        bytes,
+      };
+    },
+    usage() {
+      return { ...client.used };
+    },
+    resetUsage() {
+      client.used = { requests: 0, bytes: 0 };
     },
     setCredentials: () => false,
     lastMetadata(): MetadataCheck {
@@ -446,6 +466,81 @@ describe('WalkshedEngine', () => {
     expect(client.calls.length).toBe(buildCalls);
     await releaseLastFirst(client, running);
     expect(built(1)?.ok).toBe(true);
+    engine.dispose();
+  });
+
+  it('reports the bytes received for a run, and none when streets are reused', async () => {
+    const meter = new RecordingTransferMeter();
+    const { engine, built } = setup(fakeClient(), { transferMeter: meter });
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    const first = built(1);
+    if (!first?.ok) throw new Error('build failed');
+    expect(first.streets.bytes).toBeGreaterThan(first.streets.features * 100 - 1);
+    // No timing entries: the compressed size is not reported, rather than 0.
+    expect(first.streets.transferBytes).toBeNull();
+    await engine.handle({ type: 'build', runId: 2, request: request([A]) });
+    expect(built(2)).toMatchObject({ ok: true, streets: { reused: true, bytes: 0 } });
+    engine.dispose();
+  });
+
+  it('reports compressed bytes for the requests made during the download', async () => {
+    let clock = 0;
+    const meter = new RecordingTransferMeter();
+    const client = fakeClient();
+    const fetchSquare = client.fetchSquare;
+    client.fetchSquare = async (url, rect, signal, o) => {
+      clock += 10;
+      meter.record({
+        name: `${URL_A}/query`,
+        initiatorType: 'fetch',
+        startTime: clock,
+        transferSize: 40,
+        encodedBodySize: 30,
+      });
+      return fetchSquare(url, rect, signal, o);
+    };
+    const posted: FromWorker[] = [];
+    const engine = new WalkshedEngine({
+      post: (m) => posted.push(m),
+      client,
+      now: () => clock,
+      yieldNow: () => Promise.resolve(),
+      transferMeter: meter,
+    });
+    await engine.handle({ type: 'configure', url: URL_A });
+    // Traffic to another host is not counted.
+    meter.record({
+      name: 'https://tiles.example.com/1.pbf',
+      initiatorType: 'fetch',
+      startTime: 1,
+      transferSize: 999,
+      encodedBodySize: 999,
+    });
+    await engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    const reply = posted.find((m): m is BuildReply => m.type === 'built');
+    if (!reply?.ok) throw new Error('build failed');
+    expect(reply.streets.transferBytes).toBe(40 * client.fetches);
+    engine.dispose();
+  });
+
+  it('posts session usage and resets it when the source changes', async () => {
+    const client = fakeClient();
+    const { engine, posted } = setup(client, { transferMeter: new RecordingTransferMeter() });
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({ type: 'build', runId: 1, request: request([A]) });
+    await new Promise((r) => setTimeout(r, 600));
+    const usage = () =>
+      posted.filter((m) => m.type === 'squares').at(-1) as Extract<FromWorker, { type: 'squares' }>;
+    expect(usage().usage).toEqual({
+      requests: client.fetches,
+      bytes: client.used.bytes,
+      transferBytes: null,
+    });
+    expect(usage().usage.bytes).toBeGreaterThan(0);
+    await engine.handle({ type: 'configure', url: `${URL_A.slice(0, -1)}1` });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(usage().usage).toEqual({ requests: 0, bytes: 0, transferBytes: null });
     engine.dispose();
   });
 });

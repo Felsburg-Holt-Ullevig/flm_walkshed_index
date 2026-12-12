@@ -48,13 +48,15 @@ function fakeFetch(metadata: unknown, pages: Reply[]): { fetchImpl: FetchLike; c
     return {
       ok: reply.ok ?? true,
       status: reply.status ?? 200,
-      json: async () => {
-        if (reply.notJson) throw new SyntaxError('Unexpected token');
-        return reply.body;
-      },
+      arrayBuffer: async () =>
+        new TextEncoder().encode(reply.notJson ? '<html>' : JSON.stringify(reply.body)).buffer,
     };
   };
   return { fetchImpl, calls };
+}
+
+function bodyOf(value: unknown): ArrayBuffer {
+  return new TextEncoder().encode(JSON.stringify(value)).buffer;
 }
 
 const OPTS = { pageCap: 5, timeoutMs: 30000 };
@@ -185,7 +187,7 @@ describe('FeatureServerClient.fetchSquare', () => {
     vi.useFakeTimers();
     const fetchImpl: FetchLike = (url, init) =>
       url.endsWith('?f=json')
-        ? Promise.resolve({ ok: true, status: 200, json: async () => METADATA })
+        ? Promise.resolve({ ok: true, status: 200, arrayBuffer: async () => bodyOf(METADATA) })
         : new Promise((_resolve, reject) => {
             init.signal.addEventListener('abort', () =>
               reject(new Error('The operation was aborted')),
@@ -280,6 +282,39 @@ describe('FeatureServerClient shared metadata', () => {
     expect(client.setCredentials(layer, 'token-a')).toBe(true);
     await client.fetchSquare(layer, RECT, null, OPTS);
     expect(calls.filter((c) => c.endsWith('?f=json'))).toHaveLength(2);
+  });
+});
+
+describe('FeatureServerClient usage', () => {
+  it('counts body bytes per square, including a metadata request it started', async () => {
+    const pages = [{ body: page([1, 2], true) }, { body: page([3]) }, { body: page([4]) }];
+    const { fetchImpl } = fakeFetch(METADATA, pages);
+    const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).byteLength;
+    const client = new FeatureServerClient(fetchImpl);
+    const first = await client.fetchSquare(LAYER, RECT, null, OPTS);
+    expect(first.bytes).toBe(size(METADATA) + size(page([1, 2], true)) + size(page([3])));
+    const second = await client.fetchSquare(LAYER, RECT, null, OPTS);
+    expect(second.bytes).toBe(size(page([4])));
+    expect(client.usage()).toEqual({
+      requests: 4,
+      bytes: (first.bytes ?? 0) + (second.bytes ?? 0),
+    });
+    client.resetUsage();
+    expect(client.usage()).toEqual({ requests: 0, bytes: 0 });
+  });
+
+  it('counts a shared metadata request once', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [{ body: page([1]) }, { body: page([2]) }]);
+    const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).byteLength;
+    const client = new FeatureServerClient(fetchImpl);
+    const [a, b] = await Promise.all([
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+    ]);
+    expect((a.bytes ?? 0) + (b.bytes ?? 0)).toBe(
+      size(METADATA) + size(page([1])) + size(page([2])),
+    );
+    expect(client.usage().requests).toBe(3);
   });
 });
 
