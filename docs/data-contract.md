@@ -28,6 +28,10 @@ Define compatibility and migration behavior before introducing stored files. Run
 
 The first implementation should use a small reproducible fixture with provenance. Preparation tests and app-loader tests must exercise the same sample product. Refer to [methodology](methodology.md) and [validation](validation.md) before defining a schema.
 
+## Local project inputs
+
+The browser-only `flm-walkshed-project` version 1 file records name, numbered WGS 84 points, walk time in minutes, and walking speed in mph. The runtime validator shares point rules with browser storage and ignores unrecognized fields in version 1. The format carries a save timestamp and application commit label. Street sources, access tokens, derived results, and view state are excluded. The file is separate from the cross-language network and analysis contracts. [Decision 0027](decisions/0027-local-project-files-for-inputs.md)
+
 ## Offline source-network prototype
 
 The [source-network-1 contract](../pipeline/source-network-contract.md) is the authority for the prototype raw regional subset and derived GeoPackage inspection layers. It preserves string source IDs, full raw tags and ordered way references; source connectivity is never inferred from geometric crossings. Its node-in-bbox selection retains complete selected highway ways but does not establish complete routes or intersection-complete coverage. Relations are retained with explicit unresolved-member diagnostics and no interpretation.

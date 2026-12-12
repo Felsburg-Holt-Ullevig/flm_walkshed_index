@@ -20,6 +20,13 @@ const mapArea = (page: Page) => page.locator('.map-area');
 const status = (page: Page) => page.locator('.walkshed-status');
 const build = (page: Page) => page.getByRole('button', { name: /^(Generate|Update) Walksheds$/ });
 const debug = (page: Page) => page.locator('.dev-settings');
+const drawer = (page: Page) => page.locator('.drawer');
+const resultsToggle = (page: Page) =>
+  drawer(page).getByRole('button', { name: 'Results', exact: true });
+const resultsRegion = (page: Page) => drawer(page).getByRole('region', { name: 'Results table' });
+const resultsTable = (page: Page) =>
+  resultsRegion(page).getByRole('table', { name: 'Walkshed results by point' });
+const pointRows = (page: Page) => resultsTable(page).locator('tbody tr');
 
 let server: FeatureServer | null = null;
 
@@ -50,7 +57,7 @@ async function open(
     [LOCATIONS_KEY, SOURCE_KEY, seeds, source] as const,
   );
   await page.reload();
-  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready', { timeout: 15_000 });
   await expect(page.locator('.location-list li')).toHaveCount(seeds.length);
 }
 
@@ -169,7 +176,7 @@ test('shows snap connections only for current off-network points with reachable 
   await page.screenshot({ path: 'data/staging/prototype/snap-connections-desktop.png' });
 
   await page.getByRole('button', { name: 'Actions for Point A' }).click();
-  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await page.getByRole('menuitem', { name: 'Edit Coordinates' }).click();
   await page.getByLabel('Latitude').fill(String(A.lat + 0.00005));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute(count, '0');
@@ -196,43 +203,76 @@ test('editing, deleting and undoing a location updates the results', async ({ pa
     .getByRole('button', { name: /^Actions for/ })
     .first()
     .click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit Coordinates', exact: true }).click();
   const lat = page.getByLabel('Latitude');
   await lat.fill(String(A.lat + 0.0001));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Walksheds are out of date.')).toBeVisible();
-  const step = page.getByRole('button', { name: /Walkshed Settings/ });
+  const notice = mapArea(page).getByText('Walksheds need updating.');
+  await expect(notice).toBeVisible();
+  const step = page.getByRole('button', { name: /Create Walksheds/ });
   await step.click();
   await expect(step).toContainText('15 min · 2.8 mph');
-  await expect(step).toContainText('Out of Date');
-  await mapArea(page).getByRole('button', { name: 'Update Walksheds', exact: true }).click();
   await expect(step).not.toContainText('Out of Date');
+  const layers = page.getByRole('button', { name: 'Map Layers' });
+  await layers.click();
+  const walksheds = page.getByRole('checkbox', { name: 'Walksheds', exact: true });
+  await walksheds.uncheck();
+  await expect(notice).toHaveCount(0);
+  await walksheds.check();
+  await expect(notice).toBeVisible();
+  await layers.click();
+  const update = mapArea(page).getByRole('button', { name: 'Update Walksheds', exact: true });
+  const desktop = page.viewportSize();
+  if (!desktop) throw new Error('Expected a desktop viewport');
+  await page.setViewportSize({ width: 390, height: desktop.height });
+  await expect(update).toBeInViewport();
+  await page.setViewportSize(desktop);
+  await update.press('Enter');
+  await expect(notice).toHaveCount(0);
 
   await page
     .getByRole('button', { name: /^Actions for/ })
     .first()
     .click();
-  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete Point', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
   await mapArea(page).getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
 });
 
-test('clear removes the walksheds', async ({ page }) => {
+test('restoring walk time and speed makes the last walksheds current again', async ({ page }) => {
   await builtOne(page);
-  await page
-    .locator('.walkshed')
-    .getByRole('button', { name: 'Clear Walksheds', exact: true })
-    .click();
-  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
-  await expect(status(page)).toHaveText('Walksheds cleared.');
+  await resultsToggle(page).click();
+  const notice = mapArea(page).getByText('Walksheds need updating.');
+  const advanced = page.getByRole('button', { name: 'Show Advanced Settings' });
+  await advanced.press('Enter');
+  const hideAdvanced = page.getByRole('button', { name: 'Hide Advanced Settings' });
+  await expect(hideAdvanced).toBeFocused();
+  await expect(hideAdvanced).toHaveAttribute('aria-expanded', 'true');
+
+  for (const [field, changed, restored] of [
+    [page.getByRole('textbox', { name: 'Walk Time' }), '20', '15'],
+    [page.getByRole('textbox', { name: 'Walking Speed (mph)' }), '3.1', '2.80'],
+  ] as const) {
+    await field.fill(changed);
+    await expect(notice).toBeVisible();
+    await expect(pointRows(page).first()).toContainText('Out of date');
+    await field.fill(restored);
+    await expect(notice).toHaveCount(0);
+    await expect(pointRows(page).first()).toContainText('Generated');
+  }
+  await hideAdvanced.press('Space');
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('textbox', { name: 'Walking Speed (mph)' })).toBeHidden();
 });
 
 test('reports an unreachable street server', async ({ page }) => {
   server = await startFeatureServer();
-  await open(page, [A], server.layerUrl);
+  const unreachableUrl = server.layerUrl;
+  // Stop before opening the app so background prefetch cannot cache the fixture.
   await server.stop();
   server = null;
+  await open(page, [A], unreachableUrl);
   await build(page).click();
   await expect(status(page)).toContainText('could not reach');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'error');
@@ -276,7 +316,11 @@ test('background prefetch makes the next build use downloaded squares', async ({
 test('rejects invalid inputs without saving them', async ({ page }) => {
   server = await startFeatureServer();
   await open(page, [A], server.layerUrl);
-  await page.getByRole('textbox', { name: 'Walk Time' }).fill('0');
+  const walkTime = page.getByRole('textbox', { name: 'Walk Time' });
+  await walkTime.fill('');
+  await walkTime.pressSequentially('159');
+  await expect(walkTime).toHaveValue('15');
+  await walkTime.fill('0');
   await expect(page.locator('.walkshed .field-error')).toBeVisible();
   await expect(build(page)).toBeDisabled();
 
@@ -295,8 +339,8 @@ test('rejects invalid inputs without saving them', async ({ page }) => {
 test('fits a 390 px wide screen', async ({ page }) => {
   server = await startFeatureServer();
   await open(page, [A], server.layerUrl, { width: 390, height: 800 });
-  await page.getByRole('button', { name: /Walkshed Settings/ }).click();
-  await expect(page.getByRole('button', { name: /Walkshed Settings/ })).toHaveAttribute(
+  await page.getByRole('button', { name: /Create Walksheds/ }).click();
+  await expect(page.getByRole('button', { name: /Create Walksheds/ })).toHaveAttribute(
     'aria-expanded',
     'true',
   );
@@ -418,13 +462,391 @@ test('captures the laptop workspace with stale walksheds and open controls', asy
   await build(page).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
   await page.getByRole('textbox', { name: 'Walk Time' }).fill('16');
-  await expect(page.getByText('Out of Date', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await expect(mapArea(page).getByText('Walksheds need updating.')).toBeVisible();
+  await page.getByRole('button', { name: 'Coordinates', exact: true }).click();
   const form = page.locator('#add-by-coordinates');
   await form.getByLabel('Latitude').fill('39.75');
   await form.getByLabel('Longitude').fill('105.012');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await form.getByRole('button', { name: 'Add Point', exact: true }).click();
   await expect(form.getByLabel('Longitude')).toHaveAttribute('aria-invalid', 'true');
   await page.getByRole('button', { name: 'Map Layers' }).click();
   await page.screenshot({ path: 'data/staging/prototype/workspace-1280.png' });
+});
+
+test("results drawer lists each point's walkshed status", async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [A, R], server.layerUrl);
+  await expect(drawer(page).getByRole('heading', { name: 'Results' })).toBeVisible();
+  await expect(drawer(page)).toContainText('Appear here after you generate walksheds.');
+  await expect(resultsToggle(page)).toHaveCount(0);
+
+  await build(page).click();
+  await expect(status(page)).toContainText('1 point rejected; see Results.');
+  await expect(resultsToggle(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(resultsTable(page)).toBeHidden();
+  await resultsToggle(page).click();
+  await expect(pointRows(page)).toHaveCount(2);
+  await expect(pointRows(page).filter({ hasText: A.name })).toContainText('Generated');
+  await expect(pointRows(page).filter({ hasText: R.name })).toContainText(
+    'Rejected: No walkable street within 500 ft',
+  );
+});
+
+test('results table selection follows the map and list', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [A, R], server.layerUrl);
+  await build(page).click();
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
+  await resultsToggle(page).click();
+  const tableA = resultsTable(page).getByRole('button', { name: A.name });
+  const tableR = resultsTable(page).getByRole('button', { name: R.name });
+  const list = page.locator('.location-list');
+  await tableA.click();
+  await expect(list.getByRole('button', { name: A.name, exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(tableA).toHaveAttribute('aria-pressed', 'true');
+  await list.getByRole('button', { name: R.name, exact: true }).click();
+  await expect(tableR).toHaveAttribute('aria-pressed', 'true');
+  await expect(tableA).toHaveAttribute('aria-pressed', 'false');
+  await tableR.click();
+  await expect(tableR).toHaveAttribute('aria-pressed', 'false');
+  await expect(list.getByRole('button', { name: R.name, exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+});
+
+test('results table sorts from the keyboard', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [R, A], server.layerUrl);
+  await build(page).click();
+  const toggle = resultsToggle(page);
+  await toggle.press('Enter');
+  const table = resultsTable(page);
+  const point = table.getByRole('columnheader', { name: 'Point' });
+  const number = table.getByRole('columnheader', { name: 'No.' });
+  await expect(number).toHaveAttribute('aria-sort', 'ascending');
+  await expect(pointRows(page).getByRole('button')).toHaveText([R.name, A.name]);
+  await page.keyboard.press('Tab');
+  await expect(resultsRegion(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(number.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(point.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(point).toHaveAttribute('aria-sort', 'ascending');
+  await expect(number).toHaveAttribute('aria-sort', 'none');
+  await expect(pointRows(page).getByRole('button')).toHaveText([A.name, R.name]);
+  await page.keyboard.press('Enter');
+  await expect(point).toHaveAttribute('aria-sort', 'descending');
+  await expect(pointRows(page).getByRole('button')).toHaveText([R.name, A.name]);
+  const walkshed = table.getByRole('columnheader', { name: 'Walkshed' });
+  await walkshed.getByRole('button').click();
+  await expect(walkshed).toHaveAttribute('aria-sort', 'ascending');
+  await expect(pointRows(page).getByRole('button')).toHaveText([A.name, R.name]);
+});
+
+test('moving a point marks its row out of date', async ({ page }) => {
+  await builtOne(page);
+  await resultsToggle(page).click();
+  await expect(pointRows(page)).toContainText('Generated');
+  await page.getByRole('button', { name: 'Actions for Point A' }).click();
+  await page.getByRole('menuitem', { name: 'Edit Coordinates', exact: true }).click();
+  await page.getByLabel('Latitude').fill(String(A.lat + 0.0001));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(pointRows(page)).toContainText('Out of date');
+  await page.getByRole('button', { name: 'Coordinates', exact: true }).click();
+  await page.getByLabel('Latitude').fill('40.1');
+  await page.getByLabel('Longitude').fill('-105.1');
+  await page.getByRole('button', { name: 'Add Point', exact: true }).click();
+  await expect(pointRows(page)).toHaveCount(2);
+  await expect(pointRows(page).last()).toContainText('Not generated');
+});
+
+test('drags the desktop Results drawer from closed and resets to six rows', async ({ page }) => {
+  server = await startFeatureServer();
+  const locations = Array.from({ length: 8 }, (_, index) => ({
+    ...A,
+    id: `point-${index}`,
+    name: `Point ${index + 1}`,
+    lng: A.lng + index * 0.00001,
+  }));
+  await open(page, locations, server.layerUrl, { width: 1440, height: 900 });
+  await build(page).click();
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
+
+  const toggle = resultsToggle(page);
+  const bar = page.getByRole('separator', { name: 'Resize Results drawer' });
+  const panel = page.locator('#drawer-panel');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(bar).toHaveAttribute('aria-valuenow', '0');
+  const bounds = await bar.boundingBox();
+  if (!bounds) throw new Error('Results resize bar is missing');
+  expect(bounds.width).toBe((await drawer(page).boundingBox())?.width);
+  const x = bounds.x + 24;
+  const y = bounds.y + bounds.height - 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 30);
+  await expect(panel).toHaveCSS('height', '30px');
+  await page.mouse.move(x, y - 180);
+  await expect(panel).toHaveCSS('height', '180px');
+  await page.mouse.move(x, y);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.mouse.move(x, y - 180);
+  await page.mouse.up();
+  await expect(panel).toHaveCSS('height', '180px');
+  await expect(bar).toBeFocused();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(panel).toHaveCSS('height', '170px');
+  await page.keyboard.press('Home');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowUp');
+  await expect(panel).toHaveCSS('height', '10px');
+  await page.keyboard.press('End');
+  const max = await bar.getAttribute('aria-valuemax');
+  await expect(panel).toHaveCSS('height', `${max}px`);
+
+  await bar.dblclick();
+  await expect(drawer(page)).not.toHaveAttribute('data-resized');
+  const preview = resultsRegion(page);
+  const sixRowHeight = await resultsTable(page).evaluate((table: HTMLTableElement) => {
+    const header = table.tHead?.getBoundingClientRect().height ?? 0;
+    return Array.from(table.tBodies[0]?.rows ?? [])
+      .slice(0, 6)
+      .reduce((height, row) => height + row.getBoundingClientRect().height, header);
+  });
+  await expect(preview).toHaveCSS('height', `${Math.ceil(sixRowHeight)}px`);
+  await expect(pointRows(page)).toHaveCount(8);
+  await preview.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await toggle.click();
+  await expect(bar).toBeVisible();
+  await toggle.click();
+  await expect(preview).toHaveCSS('height', `${Math.ceil(sixRowHeight)}px`);
+  await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBe(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(bar).toBeHidden();
+  await expect(preview).toBeVisible();
+});
+
+test('results drawer follows the sidebar and contains narrow table overflow', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [A, R], server.layerUrl, { width: 390, height: 844 });
+  await page.getByRole('button', { name: /^Create Walksheds/ }).click();
+  await build(page).click();
+  await resultsToggle(page).click();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const drawerBounds = await drawer(page).boundingBox();
+    const sidebarBounds = await page.locator('.panel').boundingBox();
+    expect(drawerBounds?.y ?? 0).toBeGreaterThanOrEqual(
+      (sidebarBounds?.y ?? 0) + (sidebarBounds?.height ?? 0) - 1,
+    );
+    const region = resultsRegion(page);
+    await region.focus();
+    expect(await region.evaluate((element) => element.scrollWidth)).toBeGreaterThan(
+      await region.evaluate((element) => element.clientWidth),
+    );
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+const indexStep = (page: Page) => page.locator('.step[aria-labelledby="step-index-heading"]');
+const sampleCheckbox = (page: Page) =>
+  page.getByRole('checkbox', { name: 'Use Sample Index Values' });
+const runIndex = (page: Page) =>
+  indexStep(page).getByRole('button', { name: /^(Run|Update) Index$/ });
+const indexTable = (page: Page) =>
+  resultsRegion(page).getByRole('table', { name: /^Walkshed and sample index results by point/ });
+
+async function enableSampleIndex(page: Page) {
+  await openDebug(page);
+  await sampleCheckbox(page).check();
+}
+
+test('index step is inactive until sample values are enabled', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [R], server.layerUrl);
+  await expect(indexStep(page).getByRole('heading')).toHaveText(
+    'Run Index Analysis (not yet available)',
+  );
+  await expect(runIndex(page)).toHaveCount(0);
+  await enableSampleIndex(page);
+  await expect(runIndex(page)).toBeDisabled();
+  await expect(runIndex(page)).toHaveAccessibleDescription('Generate walksheds first.');
+  await build(page).click();
+  await expect(runIndex(page)).toHaveAccessibleDescription('No point has a walkshed.');
+  await expect(runIndex(page)).toBeDisabled();
+  await resultsToggle(page).click();
+  await expect(resultsTable(page).getByRole('columnheader')).toHaveCount(3);
+});
+
+test('runs the sample index after walksheds and fills the table', async ({ page }) => {
+  server = await startFeatureServer();
+  const onNode = { id: 'loc-node', name: 'On node', lng: -105, lat: 40 };
+  await open(page, [A, onNode, R], server.layerUrl);
+  await enableSampleIndex(page);
+  await build(page).click();
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2');
+  await expect(resultsToggle(page)).toHaveAttribute('aria-expanded', 'false');
+  await runIndex(page).click();
+  await expect(resultsToggle(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(indexStep(page).getByRole('status')).toHaveText(
+    'Sample index values calculated for 2 points.',
+  );
+  const table = indexTable(page);
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'No. ▲',
+    'Point',
+    'Walkshed',
+    'Rank',
+    'Overall (Sample)',
+    'Sub-index 1 (Sample)',
+    'Sub-index 2 (Sample)',
+    'Sub-index 3 (Sample)',
+  ]);
+  const rows = table.locator('tbody tr');
+  const values = await rows.allTextContents();
+  expect(values).toHaveLength(3);
+  for (const row of await rows.all()) {
+    for (const cell of (await row.getByRole('cell').all()).slice(4)) {
+      await expect(cell).toHaveText(/^(?:100|[1-9]?[0-9]|—)$/);
+    }
+  }
+  const overall = table.getByRole('columnheader', { name: 'Overall (Sample)' });
+  await overall.getByRole('button').click();
+  await expect(overall).toHaveAttribute('aria-sort', 'descending');
+  await expect(rows.first().getByRole('cell').nth(3)).toHaveText('1');
+  await expect(rows.first().getByRole('cell').nth(4)).toHaveText('100');
+  await expect(rows.last().getByRole('cell').nth(4)).toHaveText('—');
+  await overall.getByRole('button').click();
+  await expect(rows.first().getByRole('cell').nth(4)).toHaveText('0');
+  await expect(rows.last().getByRole('cell').nth(4)).toHaveText('—');
+  await expect(drawer(page)).toContainText('Sample index values shown; not a scoring method.');
+
+  await page.reload();
+  await openDebug(page);
+  await expect(sampleCheckbox(page)).not.toBeChecked();
+  await expect(runIndex(page)).toHaveCount(0);
+  await sampleCheckbox(page).check();
+  await build(page).click();
+  await runIndex(page).click();
+  expect(await rows.allTextContents()).toEqual(values);
+});
+
+test('moving a point makes the index out of date until the index is updated', async ({ page }) => {
+  await builtOne(page);
+  await enableSampleIndex(page);
+  await runIndex(page).click();
+  await page.getByRole('button', { name: 'Actions for Point A' }).click();
+  await page.getByRole('menuitem', { name: 'Edit Coordinates', exact: true }).click();
+  await page.getByLabel('Latitude').fill(String(A.lat + 0.0001));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(indexStep(page).getByText('Out of Date', { exact: true })).toBeVisible();
+  await expect(runIndex(page)).toHaveText('Update Index');
+  await expect(runIndex(page)).toBeDisabled();
+  await expect(runIndex(page)).toHaveAccessibleDescription('Update walksheds first.');
+  await expect(indexTable(page).locator('caption')).toContainText('(out of date)');
+  const cell = indexTable(page).getByRole('cell').nth(4);
+  const muted = await cell.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-text-muted)';
+    element.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(cell).toHaveCSS('color', muted);
+  await expect(drawer(page)).toContainText('Sample index values are out of date.');
+  await page
+    .getByRole('complementary', { name: 'Analysis Steps' })
+    .getByRole('button', { name: 'Update Walksheds' })
+    .click();
+  await expect(runIndex(page)).toBeEnabled();
+  await expect(runIndex(page)).toHaveText('Update Index');
+  await runIndex(page).click();
+  await expect(indexTable(page).locator('caption')).not.toContainText('(out of date)');
+  await expect(drawer(page)).toContainText('Sample index values shown; not a scoring method.');
+});
+
+test('Clear All removes points and both sets of results and Undo restores points only', async ({
+  page,
+}) => {
+  await builtOne(page);
+  await enableSampleIndex(page);
+  await runIndex(page).click();
+  await expect(indexTable(page)).toBeVisible();
+  const clear = page.getByRole('button', { name: 'Clear All', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Clear All?' });
+  await clear.click();
+  await expect(dialog).toContainText('all points, walksheds, and index results');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(indexTable(page)).toBeVisible();
+
+  await clear.click();
+  await dialog.getByRole('button', { name: 'Clear All', exact: true }).click();
+  await expect(page.locator('.point-row')).toHaveCount(0);
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
+  await expect(indexTable(page)).toHaveCount(0);
+  await expect(resultsToggle(page)).toHaveCount(0);
+  await expect(drawer(page)).toContainText('Appear here after you generate walksheds.');
+
+  await mapArea(page).getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.point-row')).toHaveCount(1);
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
+  await expect(indexTable(page)).toHaveCount(0);
+  await build(page).click();
+  await expect(resultsToggle(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(runIndex(page)).toBeEnabled();
+  await expect(drawer(page)).not.toContainText('Sample index');
+});
+
+test('turning sample values off restores the inactive step', async ({ page }) => {
+  await builtOne(page);
+  await enableSampleIndex(page);
+  await runIndex(page).click();
+  await sampleCheckbox(page).uncheck();
+  await expect(indexStep(page).getByRole('heading')).toHaveText(
+    'Run Index Analysis (not yet available)',
+  );
+  await expect(resultsTable(page).getByRole('columnheader')).toHaveCount(3);
+  await expect(drawer(page)).not.toContainText('Sample index');
+  await sampleCheckbox(page).check();
+  await expect(runIndex(page)).toBeEnabled();
+  await expect(indexTable(page)).toHaveCount(0);
+});
+
+test('enables and runs the sample index by keyboard', async ({ page }) => {
+  await builtOne(page);
+  await debug(page).locator('summary').focus();
+  await page.keyboard.press('Enter');
+  const checkbox = sampleCheckbox(page);
+  for (let step = 0; step < 12; step++) {
+    await page.keyboard.press('Tab');
+    if (await checkbox.evaluate((element) => element === document.activeElement)) break;
+  }
+  await expect(checkbox).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(checkbox).toBeChecked();
+  const run = runIndex(page);
+  for (let step = 0; step < 12; step++) {
+    await page.keyboard.press('Shift+Tab');
+    if (await run.evaluate((element) => element === document.activeElement)) break;
+  }
+  await expect(run).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(indexTable(page)).toBeVisible();
+  await expect(run).toBeFocused();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Sample index values calculated' }),
+  ).toHaveText('Sample index values calculated for 1 point.');
 });

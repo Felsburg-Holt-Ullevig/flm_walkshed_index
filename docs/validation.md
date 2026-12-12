@@ -8,19 +8,22 @@ This is the verification policy for all agents. Tool-specific instruction files 
 ## Checks available now
 
 - `pnpm lint` runs Biome formatting and lint checks, including recommended accessibility rules and a rule preventing `src/domain/` from importing React, UI, adapters, application, or worker modules.
-- `pnpm typecheck` runs TypeScript under three configurations (browser app, build tooling, and domain modules) without emitting files.
+- `pnpm typecheck` runs TypeScript under four configurations (browser app, build tooling, domain modules, and tests) without emitting files.
 - `pnpm build` performs the same typecheck and creates the static build.
-- CI's `Verify foundation` job installs the frozen dependency graph and runs `pnpm lint` and `pnpm build`.
+- pnpm schema:check verifies that the generated package contract types match the schema.
+- pnpm test runs the Vitest suite.
+- pnpm test:browser runs the Playwright Chromium suite against the built application. Run pnpm build first and install Chromium with pnpm exec playwright install chromium if needed.
+- GitHub Actions runs lint, schema checks, unit tests, and the build in **Verify foundation**. **Verify offline pipeline** runs the locked Python suites and tests the built application in Chromium with synthetic fixtures.
 
-There is no unit, golden, or browser test suite yet. The static scaffold has no calculation, loader, or persistence behavior. Do not label an empty suite as passing or claim scaffold checks validate GIS results. Manual desktop/narrow and keyboard review is required for UI changes until and alongside useful browser coverage.
+For UI changes, inspect the running application at desktop and narrow widths and exercise keyboard interactions alongside the automated checks.
 
 ## Test tooling
 
 The isolated offline Python package uses pytest for configuration, source validation, GIS I/O, source-network GeoPackage round-trips, and worker/report failure tests. Run `.venv/Scripts/python.exe -m pytest pipeline/tests` locally on the supported Windows environment. Keep statewide files out of CI; use synthetic fixtures. This scoped addition does not replace the frontend policy below. The current GitHub workflow runs the locked Python suites and synthetic package checks.
 
-Vitest for unit and integration tests and Playwright for browser tests are added in the first PR that introduces behavior to test (see [decision 0006](decisions/0006-test-tooling-introduced-with-the-first-testable-behavior.md)). Pure analytical tests and pinned deterministic integration fixtures run in ordinary CI. Live external-service checks run separately from the required CI checks and report service availability separately from application regressions.
+The project uses Vitest for unit and integration tests and Playwright for browser tests (see [decision 0006](decisions/0006-test-tooling-introduced-with-the-first-testable-behavior.md)). Pure analytical tests and pinned deterministic integration fixtures run in ordinary CI. Live external-service checks run separately from the required CI checks and report service availability separately from application regressions.
 
-Map shell checks: Vitest covers the OIT vector style adapter (URL resolution, ID prefixing, label offsets, local font substitution, early style requests, rejected inputs, fetch failures and cancellation), style composition (overlay order and persistence across basemaps), the style variants and colour conversion, the walkshed label preset, and the place-label file (points inside Colorado, a style for every place type, city labels near their centres, OpenStreetMap-sourced neighbourhoods without historic districts or repeats). `tests/browser/shell.spec.ts` replaces the state services with local stand-ins and checks basemap loading, switching styles and labels and restoring them from the address, unavailable and partly failed basemaps, switching to the alternates, loading from a subdirectory, keyboard use of the analysis steps, Help and Map Layers, reflow at 390 and 320 CSS pixels, the desktop breakpoint at 768 CSS pixels, saved-point framing, map zoom, layer visibility, and forced-colors control boundaries. The location browser suite covers coordinate entry, field errors and the point actions menu. The coordinate, point bounds and map message unit suites cover their pure validation and selection rules. Browser tests block the basemap service worker so the stand-ins are not bypassed; the service worker itself has no automated test. `tests/browser/live-basemap.spec.ts` contacts the real services only when `FLM_LIVE_SERVICES=1`. These checks do not establish WCAG conformance, other browser engines or performance on the CDOT host.
+Map shell checks: Vitest covers the OIT vector style adapter (URL resolution, ID prefixing, label offsets, local font substitution, early style requests, rejected inputs, fetch failures and cancellation), style composition (overlay order and persistence across basemaps), the style variants and colour conversion, the walkshed label preset, and the place-label file (points inside Colorado, a style for every place type, city labels near their centres, OpenStreetMap-sourced neighbourhoods without historic districts or repeats). `tests/browser/shell.spec.ts` replaces the state services with local stand-ins and checks basemap loading, switching styles and labels and restoring them from the address, unavailable and partly failed basemaps, switching to the alternates, loading from a subdirectory, keyboard use of the analysis steps, Help and Map Layers, reflow at 390 and 320 CSS pixels, the desktop breakpoint at 768 CSS pixels, saved-point framing, map zoom, layer visibility, and forced-colors control boundaries. The workspace browser suites cover coordinate entry and editing, in-row renaming, the six-row Points list, point file uploads and the CSV template, project save and open, sidebar and Results drawer resizing, walkshed freshness, and Clear All with undo. The coordinate, point bounds and map message unit suites cover their pure validation and selection rules. Browser tests block the basemap service worker so the stand-ins are not bypassed; the service worker itself has no automated test. `tests/browser/live-basemap.spec.ts` contacts the real services only when `FLM_LIVE_SERVICES=1`. These checks do not establish WCAG conformance, other browser engines or performance on the CDOT host.
 
 ## Verification by change
 
@@ -214,3 +217,27 @@ Task 5.7 recorded 473 Python, 16 TypeScript and eight Chromium tests passing,
 alongside schema/lint/build and package validation. The readiness review independently
 checked artifact hashes and exact GIS/allocation parity; it did not rerun all suites.
 No authoritative scores, production readiness or distribution approval follows.
+
+## Point file upload checks
+
+Vitest checks CSV quoting and structure, GeoJSON geometry and CRS validation, field fallbacks, file and record limits, candidate issues, and duplicate coordinates at five decimals. The reducer suite checks batch numbering, capacity and invalid batch rejection, and undo and redo across replacement boundaries.
+
+The Chromium location suite loads synthetic CSV, GeoJSON and KML fixtures through the file picker input. It checks preview counts and statuses, duplicate and invalid selections, explicit choices across modes, replacement at capacity, default names, append and replace undo, file error preservation, keyboard traversal and focus return, and the three equal point actions at 320 CSS pixels.
+
+## Per-point results drawer checks
+
+Vitest covers generated, rejected, not generated and out-of-date statuses for current points, including missing reasons, deleted points, and coordinate or settings changes. The summary test checks that mixed rejection reasons direct users to Results.
+
+Chromium builds walksheds from the synthetic local FeatureServer, checks the empty and collapsed drawer states, and verifies row status, rejection text, changes to current points, list selection sync, pointer and keyboard sorting, and drawer reset after clearing. At 390 and 320 CSS pixels the drawer follows the sidebar, and the results region handles horizontal scrolling.
+
+## Sample index checks
+
+Vitest checks that placeholder values are deterministic integer scores from 0 to 100, independent of input point order, with null results for ineligible points and 100 in each column for a single eligible point. The drawer summary suite checks both current and stale sample notices.
+
+Chromium generates walksheds against the synthetic FeatureServer and checks disabled reasons, ranking and sort order, missing values, drawer expansion, stale styles and messaging after a point edit, updating after a new walkshed run, clearing, and keyboard operation. It reloads the app and confirms that enabling and rerunning the workflow gives the same values for the same eligible point IDs.
+
+## Local project file checks
+
+Vitest covers version 1 serialization, validation of required fields and bounds, UTF-8 byte limits, ignored extra fields, portable filenames, stable point numbering, and the reducer's history reset. Existing browser-storage validation and migration checks apply to the shared point validator.
+
+Chromium checks the downloaded JSON and reopens it with the browser file chooser. It verifies restored names, points, numbering and walking settings, cleared walksheds and sample values, and retention of the configured synthetic street source. Additional cases cover Cancel, Discard Changes, Save First followed by the pending Open, and rejection of damaged inputs without changing the workspace. The narrow map test verifies that opening a file fits points outside the previous viewport. Keyboard checks cover the nested Project menu and save dialog on desktop and at 390 CSS pixels.

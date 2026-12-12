@@ -43,3 +43,33 @@ export function resultView(
 
   return { shownIds, stale };
 }
+
+export type PointResult =
+  | { kind: 'generated' }
+  | { kind: 'rejected'; reason: string }
+  | { kind: 'not-generated' }
+  | { kind: 'out-of-date' };
+
+/** Status of every current point against the entries and inputs of the last build. */
+export function pointResults(
+  run: RunRecord | null,
+  locations: readonly { id: string; lng: number; lat: number }[],
+  input: SignatureInput,
+  reasons: ReadonlyMap<string, string>,
+): Map<string, PointResult> {
+  const entries = new Map(run?.entries.map((entry) => [entry.locationId, entry]));
+  const results = new Map<string, PointResult>();
+
+  for (const location of locations) {
+    const entry = entries.get(location.id);
+    let result: PointResult;
+    if (!entry) result = { kind: 'not-generated' };
+    else if (entry.signature !== locationSignature(location, input))
+      result = { kind: 'out-of-date' };
+    else if (entry.status === 'ok') result = { kind: 'generated' };
+    else result = { kind: 'rejected', reason: reasons.get(location.id) ?? 'No reason reported.' };
+    results.set(location.id, result);
+  }
+
+  return results;
+}

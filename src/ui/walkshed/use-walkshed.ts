@@ -1,6 +1,7 @@
 import type { Feature, LineString } from 'geojson';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LAYER_ADDRESS_ERROR, parseLayerUrl } from '../../adapters/featureserver/layer';
+import { downloadText } from '../../adapters/project-file';
 import {
   loadWalkshedSource,
   saveWalkshedSource,
@@ -13,7 +14,7 @@ import type {
   LineFeature,
 } from '../../application/walkshed/protocol';
 import type { Location } from '../../domain/locations';
-import { type RunRecord, resultView } from '../../domain/walkshed/results';
+import { pointResults, type RunRecord, resultView } from '../../domain/walkshed/results';
 import {
   activeBudgets,
   locationSignature,
@@ -62,15 +63,6 @@ function runTiming(totalMs: number, reply: OkReply): DebugRunTiming {
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
-}
-
-function downloadFile(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/geo+json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /**
@@ -169,15 +161,22 @@ export function useWalkshed(
   );
 
   // Invalid inputs give NaN, so every location reads as out of date until they are fixed.
-  const view = useMemo(
-    () =>
-      resultView(
-        run?.record ?? null,
-        locations,
-        signatureInput(sourceUrl ?? '', visibleMinutes ?? Number.NaN, speedMph ?? Number.NaN),
-      ),
-    [run, locations, signatureInput, sourceUrl, visibleMinutes, speedMph],
+
+  const currentInput = useMemo(
+    () => signatureInput(sourceUrl ?? '', visibleMinutes ?? Number.NaN, speedMph ?? Number.NaN),
+    [signatureInput, sourceUrl, visibleMinutes, speedMph],
   );
+  const view = useMemo(
+    () => resultView(run?.record ?? null, locations, currentInput),
+    [run, locations, currentInput],
+  );
+  const currentPointResults = useMemo(() => {
+    const reasons = new Map<string, string>();
+    for (const entry of run?.reply.entries ?? []) {
+      if (entry.reason !== null) reasons.set(entry.locationId, entry.reason);
+    }
+    return pointResults(run?.record ?? null, locations, currentInput, reasons);
+  }, [run, locations, currentInput]);
 
   useEffect(() => {
     if (!run || sameIds(view.shownIds, fillIds)) return;
@@ -366,14 +365,14 @@ export function useWalkshed(
     if (built === 0) {
       setStatus({
         kind: 'error',
-        text: `No walksheds generated. ${plural(rejected, 'point')} rejected; see Developer Settings.`,
+        text: `No walksheds generated. ${plural(rejected, 'point')} rejected; see Results.`,
       });
     } else {
       setStatus({
         kind: 'done',
         text:
           `Generated ${plural(built, 'walkshed')}.` +
-          (rejected > 0 ? ` ${plural(rejected, 'point')} rejected; see Developer Settings.` : ''),
+          (rejected > 0 ? ` ${plural(rejected, 'point')} rejected; see Results.` : ''),
       });
     }
     console.table(
@@ -400,7 +399,7 @@ export function useWalkshed(
     setTiming(null);
     setDrawn(null);
     setState('idle');
-    setStatus({ kind: 'idle', text: 'Walksheds cleared.' });
+    setStatus({ kind: 'idle', text: '' });
   }, [getClient, running, closeInspection]);
 
   const saveSource = useCallback(
@@ -516,9 +515,10 @@ export function useWalkshed(
         geometry: f.geometry,
       })),
     };
-    downloadFile(
+    downloadText(
       `walksheds-${new Date().toISOString().slice(0, 10)}.geojson`,
       JSON.stringify(collection),
+      'application/geo+json',
     );
   }, [run, fill, locations]);
 
@@ -567,6 +567,8 @@ export function useWalkshed(
 
   return {
     panel,
+    pointResults: currentPointResults,
+    runId: run?.record.runId ?? null,
     fill,
     streets: showStreets ? streets : null,
     state,

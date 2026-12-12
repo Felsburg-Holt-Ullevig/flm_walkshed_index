@@ -15,7 +15,7 @@ it('orders messages and hides the notice in add mode', () => {
     addMode: true,
     basemap: { kind: 'unavailable', text: 'Unavailable' },
   });
-  expect(messages.map(({ kind }) => kind)).toEqual(['mode', 'error', 'warning']);
+  expect(messages.map(({ kind }) => kind)).toEqual(['mode', 'error', 'update']);
   expect(messages.at(-1)).not.toHaveProperty('action');
 });
 

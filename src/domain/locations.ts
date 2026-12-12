@@ -25,6 +25,7 @@ interface HistoryEntry {
   set: LocationSet;
   /** The change between this entry and the next state, e.g. "delete Point 2". */
   change: string;
+  resetsNumbering?: true;
 }
 
 export interface LocationsState {
@@ -35,10 +36,17 @@ export interface LocationsState {
 
 export type LocationsAction =
   | { type: 'add'; id: string; lng: number; lat: number; name?: string }
+  | {
+      type: 'addMany';
+      points: readonly { id: string; lng: number; lat: number; name?: string }[];
+      replace: boolean;
+      change: string;
+    }
   | { type: 'move'; id: string; lng: number; lat: number }
   | { type: 'edit'; id: string; name: string; lng: number; lat: number }
   | { type: 'remove'; id: string }
   | { type: 'clear' }
+  | { type: 'load'; set: LocationSet }
   | { type: 'undo' }
   | { type: 'redo' };
 
@@ -60,14 +68,21 @@ export function inBounds(lng: number, lat: number): boolean {
   );
 }
 
-function commit(state: LocationsState, set: LocationSet, change: string): LocationsState {
-  const past = [...state.past, { set: state.present, change }].slice(-MAX_HISTORY);
+function commit(
+  state: LocationsState,
+  set: LocationSet,
+  change: string,
+  resetsNumbering = false,
+): LocationsState {
+  const entry: HistoryEntry = { set: state.present, change };
+  if (resetsNumbering) entry.resetsNumbering = true;
+  const past = [...state.past, entry].slice(-MAX_HISTORY);
   return { present: set, past, future: [] };
 }
 
 function restoreSet(entry: HistoryEntry, present: LocationSet): LocationSet {
-  // Clear All separates numbering sequences in the undo history.
-  if (entry.change === CLEAR_CHANGE) return entry.set;
+  // Clearing or replacing points starts a new numbering sequence.
+  if (entry.resetsNumbering) return entry.set;
   return { ...entry.set, nextNumber: Math.max(present.nextNumber, entry.set.nextNumber) };
 }
 
@@ -87,6 +102,8 @@ function nameOf(set: LocationSet, id: string): string | undefined {
 export function locationsReducer(state: LocationsState, action: LocationsAction): LocationsState {
   const { present } = state;
   switch (action.type) {
+    case 'load':
+      return initialState(action.set);
     case 'add': {
       if (
         present.locations.length >= MAX_LOCATIONS ||
@@ -110,6 +127,32 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
           nextNumber: number + 1,
         },
         `add ${pointReference(point)}`,
+      );
+    }
+    case 'addMany': {
+      const base = action.replace ? EMPTY_SET : present;
+      if (
+        action.points.length === 0 ||
+        base.locations.length + action.points.length > MAX_LOCATIONS ||
+        base.nextNumber + action.points.length > Number.MAX_SAFE_INTEGER
+      )
+        return state;
+      const ids = new Set(base.locations.map((point) => point.id));
+      const imported: Location[] = [];
+      for (const { id, lng, lat, name } of action.points) {
+        if (!inBounds(lng, lat) || ids.has(id)) return state;
+        ids.add(id);
+        const number = base.nextNumber + imported.length;
+        imported.push({ id, lng, lat, number, name: name?.trim() || defaultPointName(number) });
+      }
+      return commit(
+        state,
+        {
+          locations: [...base.locations, ...imported],
+          nextNumber: base.nextNumber + imported.length,
+        },
+        action.change,
+        action.replace,
       );
     }
     case 'move': {
@@ -159,14 +202,14 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
     }
     case 'clear':
       if (present.locations.length === 0) return state;
-      return commit(state, EMPTY_SET, CLEAR_CHANGE);
+      return commit(state, EMPTY_SET, CLEAR_CHANGE, true);
     case 'undo': {
       const entry = state.past.at(-1);
       if (!entry) return state;
       return {
         present: restoreSet(entry, present),
         past: state.past.slice(0, -1),
-        future: [{ set: present, change: entry.change }, ...state.future],
+        future: [{ ...entry, set: present }, ...state.future],
       };
     }
     case 'redo': {
@@ -174,7 +217,7 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       if (!entry) return state;
       return {
         present: restoreSet(entry, present),
-        past: [...state.past, { set: present, change: entry.change }],
+        past: [...state.past, { ...entry, set: present }],
         future: state.future.slice(1),
       };
     }

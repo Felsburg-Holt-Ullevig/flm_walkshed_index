@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { IconMore } from '../icons';
 
 interface MenuItem {
@@ -9,14 +9,16 @@ interface MenuItem {
 export function MenuButton({
   id,
   label,
-  name,
-  coordinates,
+  anchored = false,
   items,
+  trigger: triggerContent = <IconMore />,
+  triggerClassName = 'button button--icon button--ghost',
 }: {
   id: string;
   label: string;
-  name: string;
-  coordinates: string;
+  anchored?: boolean;
+  trigger?: ReactNode;
+  triggerClassName?: string;
   items: readonly MenuItem[];
 }) {
   const [open, setOpen] = useState(false);
@@ -28,23 +30,55 @@ export function MenuButton({
   useEffect(() => {
     if (!open) return;
     const list = menu.current;
-    const bounds = wrapper.current?.closest('.panel')?.getBoundingClientRect();
-    if (list && bounds)
-      list.dataset.above = String(list.getBoundingClientRect().bottom > bounds.bottom);
-    menu.current?.querySelectorAll('button')[firstIndex.current]?.focus();
+    const anchor = trigger.current;
+    if (!list || !anchor) return;
+    const position = () => {
+      const bounds = anchor.getBoundingClientRect();
+      const rowList = anchor.closest('.point-list')?.getBoundingClientRect();
+      if (
+        bounds.bottom <= 0 ||
+        bounds.top >= window.innerHeight ||
+        (rowList && (bounds.bottom <= rowList.top || bounds.top >= rowList.bottom))
+      ) {
+        setOpen(false);
+        return;
+      }
+      const gap = 4;
+      const below = window.innerHeight - bounds.bottom - gap;
+      const above = bounds.top - gap;
+      list.style.maxHeight = `${Math.max(above, below) - gap}px`;
+      const { width, height } = list.getBoundingClientRect();
+      const top = below >= above ? bounds.bottom + gap : above - height;
+      list.style.top = `${top}px`;
+      list.style.left = `${Math.max(gap, Math.min(bounds.right - width, window.innerWidth - width - gap))}px`;
+    };
+    if (anchored) {
+      list.showPopover();
+      position();
+      window.addEventListener('scroll', position, true);
+      window.addEventListener('resize', position);
+    }
+    list.querySelectorAll('button')[firstIndex.current]?.focus({ preventScroll: anchored });
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !wrapper.current?.contains(event.target)) setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [open]);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      if (anchored) {
+        window.removeEventListener('scroll', position, true);
+        window.removeEventListener('resize', position);
+        list.hidePopover();
+      }
+    };
+  }, [anchored, open]);
   return (
     <div className="point-menu" ref={wrapper}>
       <button
         ref={trigger}
         id={`${id}-trigger`}
         type="button"
-        className="button button--icon button--ghost"
+        className={triggerClassName}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -60,19 +94,18 @@ export function MenuButton({
           setOpen(true);
         }}
       >
-        <IconMore />
+        {triggerContent}
       </button>
       {open && (
-        <div id={id} className="point-menu__items" ref={menu}>
-          <div className="point-menu__details" id={`${id}-details`}>
-            <strong>{name}</strong>
-            <div>Coordinates</div>
-            <div className="point-menu__coordinates">{coordinates}</div>
-          </div>
+        <div
+          id={id}
+          className="point-menu__items"
+          ref={menu}
+          popover={anchored ? 'manual' : undefined}
+        >
           <div
             role="menu"
             aria-label={label}
-            aria-describedby={`${id}-details`}
             onKeyDown={(event) => {
               const options = buttons();
               const focused = document.activeElement;

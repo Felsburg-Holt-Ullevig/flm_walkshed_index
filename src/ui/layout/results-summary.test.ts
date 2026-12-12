@@ -32,3 +32,40 @@ it('explains how to address a shared rejection reason when all points fail', () 
     'Walksheds could not be generated. No walkable street was found within 500 ft of any point. Move the points closer to walkable streets and try again.',
   );
 });
+
+it('directs users to Results for mixed rejection reasons', () => {
+  expect(
+    resultsSummary({
+      status: 'error',
+      hasResults: true,
+      rows: [
+        { status: 'Rejected', detail: REASON_TEXT['no-street-within-500-ft'] },
+        { status: 'Rejected', detail: REASON_TEXT['no-reachable-area'] },
+      ],
+    }),
+  ).toBe('Walksheds could not be generated. Open Results to see why each point was rejected.');
+});
+
+it('labels current sample values as placeholders in the drawer summary', () => {
+  expect(
+    resultsSummary({
+      status: 'done',
+      hasResults: true,
+      rows: [{ status: 'Built', detail: '' }],
+      index: 'current',
+    }),
+  ).toBe('1 walkshed generated. Sample index values shown; not a scoring method.');
+});
+
+it('keeps the stale sample notice even if walkshed regeneration fails', () => {
+  expect(
+    resultsSummary({
+      status: 'error',
+      hasResults: true,
+      rows: [{ status: 'Rejected', detail: REASON_TEXT['no-reachable-area'] }],
+      index: 'stale',
+    }),
+  ).toBe(
+    'Walksheds could not be generated. Nearby streets are too sparse or disconnected. Try moving the points near connected walkable streets. Sample index values are out of date.',
+  );
+});

@@ -61,12 +61,12 @@ Both servers bind to the local computer and use fixed ports. If a port is occupi
 
 ### Walkshed polygons (experimental)
 
-Walkshed Settings in the analysis sidebar builds experimental polygons around the locations from a street layer served as an ArcGIS FeatureServer ([decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md)). The section is collapsible: open on desktop widths, closed on narrow screens. To try it with a local file:
+Create Walksheds in the analysis sidebar builds experimental polygons around the locations from a street layer served as an ArcGIS FeatureServer ([decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md)). The section is collapsible: open on desktop widths, closed on narrow screens. To try it with a local file:
 
 1. Start the local server for a street GeoPackage by following [`tools/featureserver/README.md`](tools/featureserver/README.md). Keep it running.
 2. Run `pnpm dev` and open `http://127.0.0.1:5173/`.
 3. Add points, then open **Developer Settings** at the foot of the side panel, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
-4. In **Walkshed Settings**, set the walk time (and speed under **Advanced Settings**) and select **Generate Walksheds**. Changed inputs mark results out of date until the next run.
+4. In **Create Walksheds**, set the walk time (and speed under **Advanced Settings**) and select **Generate Walksheds**. Changed inputs mark results out of date until the next run.
 
 `pnpm test:featureserver` runs the 20 checks of the local server (Node and Python 3.9 or newer). The browser walkshed suite, `tests/browser/walkshed.spec.ts`, starts the real Python local server on a synthetic fixture, so `pnpm test:browser` needs Python 3.9 or newer with SQLite built with the R-tree module; run `pnpm build` first as for the other browser tests. Results are experimental and not authoritative.
 

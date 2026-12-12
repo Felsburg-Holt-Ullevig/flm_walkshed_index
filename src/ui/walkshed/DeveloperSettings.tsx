@@ -64,7 +64,9 @@ export interface WalkshedPanelProps {
 const EXAMPLE_SOURCE =
   'http://127.0.0.1:8086/arcgis/rest/services/CO_pedestrian_network_compact/FeatureServer/0';
 
-export function DeveloperSettings(props: WalkshedPanelProps) {
+export function DeveloperSettings(
+  props: WalkshedPanelProps & { sampleIndex?: boolean; onSampleIndex?: (on: boolean) => void },
+) {
   const { sourceUrl, sourceCheck, debug } = props;
   const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -243,6 +245,20 @@ export function DeveloperSettings(props: WalkshedPanelProps) {
             Show Downloaded Streets
           </label>
         </section>
+
+        {props.onSampleIndex && (
+          <section className="dev-group" aria-labelledby={`${ids}-index`}>
+            <h3 id={`${ids}-index`}>Index Analysis</h3>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={props.sampleIndex ?? false}
+                onChange={(event) => props.onSampleIndex?.(event.currentTarget.checked)}
+              />
+              Use Sample Index Values
+            </label>
+          </section>
+        )}
 
         <section className="dev-group" aria-labelledby={`${ids}-run`}>
           <h3 id={`${ids}-run`}>Run Information</h3>

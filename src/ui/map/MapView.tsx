@@ -67,7 +67,7 @@ export interface MapController {
   getZoom: () => number;
   zoomIn: () => void;
   zoomOut: () => void;
-  fitPoints: (points: readonly { lng: number; lat: number }[]) => void;
+  fitPoints: (points: readonly { lng: number; lat: number }[], animate?: boolean) => void;
   /** Without a zoom, zooms in to at least street level. */
   flyTo: (lng: number, lat: number, zoom?: number) => void;
   /**
@@ -204,12 +204,12 @@ export function MapView({
       zoomOut: () => {
         mapRef.current?.zoomOut(motion());
       },
-      fitPoints: (points) => {
+      fitPoints: (points, animate = true) => {
         if (points.length)
           mapRef.current?.fitBounds(pointsBounds(points), {
             padding: 72,
             maxZoom: 16,
-            ...motion(),
+            ...(animate ? motion() : { duration: 0 }),
           });
       },
       flyTo: (lng, lat, zoom) =>

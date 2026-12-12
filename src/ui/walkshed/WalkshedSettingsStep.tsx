@@ -14,6 +14,9 @@ export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: n
     if (validMinutes !== null) setLastMinutes(validMinutes);
   }, [validMinutes]);
   const stale = props.hasResults && props.stale;
+  const hasRejectedPoints = props.debug.locations.some(
+    ({ result }) => result.status === 'Rejected',
+  );
   const disabledReason =
     props.pointCount === 0
       ? 'Add at least one point.'
@@ -24,14 +27,13 @@ export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: n
   return (
     <StepSection
       id="step-walkshed"
-      title="Walkshed Settings"
+      title="Create Walksheds"
       initiallyOpen={props.defaultOpen ?? true}
       summary={
         props.minutesError || props.speedError
           ? 'Check settings'
           : `${props.minutesText} min · ${props.speedText} mph`
       }
-      status={stale ? <span className="pill pill--warning">Out of Date</span> : undefined}
     >
       <div className="walkshed">
         <label className="field-label" id="walk-time-label" htmlFor="walk-time-number">
@@ -64,7 +66,9 @@ export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: n
           <input
             id="walk-time-number"
             className="field-input walk-time__number"
+            type="text"
             inputMode="numeric"
+            maxLength={2}
             value={props.minutesText}
             aria-invalid={props.minutesError ? true : undefined}
             aria-describedby={
@@ -83,8 +87,9 @@ export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: n
           id="advanced-settings"
           className="advanced-settings"
           label={
-            <>Advanced Settings · {props.speedError ? 'check speed' : `${props.speedText} mph`}</>
+            props.speedError ? 'Show Advanced Settings · Check speed' : 'Show Advanced Settings'
           }
+          expandedLabel="Hide Advanced Settings"
         >
           <label className="walkshed-field">
             Walking Speed (mph)
@@ -124,12 +129,15 @@ export function WalkshedSettingsStep(props: WalkshedPanelProps & { pointCount: n
         {!props.running && !props.canBuild && disabledReason && (
           <p className="field-hint">{disabledReason}</p>
         )}
-        {props.hasResults && !props.running && (
-          <button type="button" className="link-button" onClick={props.onClear}>
-            Clear Walksheds
-          </button>
-        )}
-        <p role="status" className="walkshed-status" data-kind={props.status.kind}>
+        <p
+          role="status"
+          className={
+            props.status.kind === 'done' && !hasRejectedPoints
+              ? 'walkshed-status visually-hidden'
+              : 'walkshed-status'
+          }
+          data-kind={props.status.kind}
+        >
           {props.status.text}
         </p>
       </div>
