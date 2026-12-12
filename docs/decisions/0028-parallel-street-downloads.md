@@ -1,4 +1,4 @@
-# 0024. Parallel street downloads
+# 0028. Parallel street downloads
 
 Status: Accepted for experimental development; ArcGIS Online quota confirmation pending
 Date: 2026-12-11

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type RunRecord, resultView } from './results';
+import { pointResults, type RunRecord, resultView } from './results';
 import { locationSignature, type SignatureInput, WALKSHED_DEFAULTS } from './settings';
 
 const input: SignatureInput = {
@@ -53,5 +53,54 @@ describe('resultView', () => {
       shownIds: ['A'],
       stale: true,
     });
+  });
+});
+
+describe('pointResults', () => {
+  it('lists all current points before generation', () => {
+    expect([...pointResults(null, [A, B], input, new Map())]).toEqual([
+      ['A', { kind: 'not-generated' }],
+      ['B', { kind: 'not-generated' }],
+    ]);
+  });
+
+  it('distinguishes generated, rejected and new points in current order', () => {
+    expect([
+      ...pointResults(run, [B, A, C], input, new Map([['B', 'No walkable street']])),
+    ]).toEqual([
+      ['B', { kind: 'rejected', reason: 'No walkable street' }],
+      ['A', { kind: 'generated' }],
+      ['C', { kind: 'not-generated' }],
+    ]);
+  });
+
+  it('ignores deleted entries and uses a fallback for missing reasons', () => {
+    expect([...pointResults(run, [B], input, new Map())]).toEqual([
+      ['B', { kind: 'rejected', reason: 'No reason reported.' }],
+    ]);
+  });
+
+  it('marks only the moved point out of date', () => {
+    const moved = { ...A, lat: A.lat + 0.001 };
+    expect([
+      ...pointResults(run, [moved, B], input, new Map([['B', 'No reachable area']])),
+    ]).toEqual([
+      ['A', { kind: 'out-of-date' }],
+      ['B', { kind: 'rejected', reason: 'No reachable area' }],
+    ]);
+  });
+
+  it('checks settings changes before displaying success or rejection', () => {
+    const results = pointResults(
+      run,
+      [A, B, C],
+      { ...input, walkSpeedMph: 3.5 },
+      new Map([['B', 'No reachable area']]),
+    );
+    expect([...results.values()]).toEqual([
+      { kind: 'out-of-date' },
+      { kind: 'out-of-date' },
+      { kind: 'not-generated' },
+    ]);
   });
 });

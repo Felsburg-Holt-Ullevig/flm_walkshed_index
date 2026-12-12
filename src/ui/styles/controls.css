@@ -5,7 +5,7 @@ input[type="checkbox"] {
   height: 1.25rem;
   margin: 0.1rem 0 0;
   flex: none;
-  accent-color: var(--color-navy);
+  accent-color: var(--color-accent);
 }
 .check {
   display: flex;
@@ -45,8 +45,11 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 .button--primary {
-  background: var(--color-navy);
+  background: var(--color-accent);
   color: var(--color-surface);
+}
+.button--primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
 }
 .button--large {
   min-height: var(--control-height-primary);
@@ -57,6 +60,9 @@ input[type="checkbox"] {
 .button--icon {
   padding: 0;
   width: var(--control-height);
+}
+.button--danger {
+  color: var(--color-red);
 }
 .button--ghost {
   border-color: transparent;
@@ -81,6 +87,12 @@ input[type="checkbox"] {
   border-radius: var(--radius-pill);
   font-size: var(--text-xs);
 }
+.pill--neutral {
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border-button);
+  color: var(--color-text-secondary);
+}
+
 .pill--warning {
   background: var(--color-warning-pill-bg);
   border: 1px solid var(--color-warning-pill-border);

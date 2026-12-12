@@ -50,7 +50,16 @@ export function parseStoredLocations(text: string | null): LocationSet | null {
   }
   if (!isRecord(doc) || (doc.version !== 1 && doc.version !== LOCATIONS_FORMAT_VERSION))
     return null;
-  const { locations, nextNumber } = doc;
+  return doc.version === 1 ? readLocationSet(doc, true) : validateLocationSet(doc);
+}
+
+/** Validates numbered points and copies only the fields supported by the current format. */
+export function validateLocationSet(value: unknown): LocationSet | null {
+  return isRecord(value) ? readLocationSet(value, false) : null;
+}
+
+function readLocationSet(value: Record<string, unknown>, legacy: boolean): LocationSet | null {
+  const { locations, nextNumber } = value;
   if (!Array.isArray(locations) || locations.length > MAX_LOCATIONS) return null;
   if (!isPointNumber(nextNumber)) return null;
   const ids = new Set<string>();
@@ -64,7 +73,7 @@ export function parseStoredLocations(text: string | null): LocationSet | null {
       return null;
     if (typeof lng !== 'number' || typeof lat !== 'number' || !inBounds(lng, lat)) return null;
     let number = 0;
-    if (doc.version === LOCATIONS_FORMAT_VERSION) {
+    if (!legacy) {
       const stored = item.number;
       if (!isPointNumber(stored) || stored >= nextNumber || numbers.has(stored)) return null;
       number = stored;
@@ -73,9 +82,7 @@ export function parseStoredLocations(text: string | null): LocationSet | null {
     ids.add(id);
     points.push({ id, number, name, lng, lat });
   }
-  return doc.version === 1
-    ? migrateLocations(points, nextNumber)
-    : { locations: points, nextNumber };
+  return legacy ? migrateLocations(points, nextNumber) : { locations: points, nextNumber };
 }
 
 export function serializeLocations(set: LocationSet): string {

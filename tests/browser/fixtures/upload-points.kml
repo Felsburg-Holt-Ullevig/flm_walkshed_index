@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <Placemark><name>Union Station</name><Point><coordinates>-105.0002,39.7527,0</coordinates></Point></Placemark>
+    <Placemark><name>Civic Center</name><Point><coordinates>-104.9849,39.7392,0</coordinates></Point></Placemark>
+    <Placemark><name></name><Point><coordinates>-104.965,39.754,0</coordinates></Point></Placemark>
+    <Placemark><name>Union duplicate</name><Point><coordinates>-105.000201,39.752701,0</coordinates></Point></Placemark>
+    <Placemark><name>Outside area</name><Point><coordinates>-122.42,37.77,0</coordinates></Point></Placemark>
+  </Document>
+</kml>

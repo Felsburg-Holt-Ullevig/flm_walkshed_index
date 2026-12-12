@@ -3,7 +3,7 @@ import { IconMenu } from '../icons';
 import { METHODOLOGY_URL, USER_GUIDE_URL } from '../links';
 import { HelpDialog } from './HelpDialog';
 
-export function AppHeader({ children }: { children: ReactNode }) {
+export function AppHeader({ children, project }: { children: ReactNode; project: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const header = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -13,6 +13,7 @@ export function AppHeader({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!menu) return;
     const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
       if (event.target instanceof Node && !header.current?.contains(event.target)) {
         setMenu(false);
         menuTrigger.current?.focus();
@@ -35,9 +36,17 @@ export function AppHeader({ children }: { children: ReactNode }) {
           }
         }}
       >
-        <h1>First/Last Mile Walkshed Index</h1>
+        <div className="app-brand">
+          <img
+            className="app-brand__logo"
+            src={`${import.meta.env.BASE_URL}cdot-logo.png`}
+            alt="Colorado Department of Transportation"
+            width={3044}
+            height={667}
+          />
+          <h1>First/Last Mile Walkshed Index</h1>
+        </div>
         {children}
-        <span className="environment-pill">Development Preview</span>
         <button
           ref={menuTrigger}
           type="button"
@@ -52,10 +61,11 @@ export function AppHeader({ children }: { children: ReactNode }) {
         <nav
           className="header-nav"
           id="header-menu"
-          aria-label="Help and Documentation"
+          aria-label="Project, Help and Documentation"
           data-open={menu}
         >
           <ul>
+            <li>{project}</li>
             <li>
               <button
                 ref={help}

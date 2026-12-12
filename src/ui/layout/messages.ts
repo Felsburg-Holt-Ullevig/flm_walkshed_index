@@ -1,4 +1,4 @@
-export type MessageKind = 'mode' | 'error' | 'warning' | 'notice' | 'status';
+export type MessageKind = 'mode' | 'error' | 'warning' | 'update' | 'notice' | 'status';
 
 interface MessageAction {
   label: string;
@@ -9,7 +9,6 @@ export interface MapMessage {
   id: string;
   kind: MessageKind;
   text: string;
-  strong?: string;
   action?: MessageAction;
   hidden?: boolean;
 }
@@ -29,7 +28,7 @@ export function selectMapMessages(input: MessageInput): MapMessage[] {
     messages.push({
       id: 'add-mode',
       kind: 'mode',
-      text: 'Click the map to add a point. Press Esc to stop.',
+      text: 'Click the map to add a point. Esc to cancel.',
     });
   }
   if (basemap.kind === 'unavailable') {
@@ -38,9 +37,8 @@ export function selectMapMessages(input: MessageInput): MapMessage[] {
   if (walkshedsStale) {
     messages.push({
       id: 'stale',
-      kind: 'warning',
-      strong: 'Walksheds are out of date.',
-      text: 'Inputs changed since the last run.',
+      kind: 'update',
+      text: 'Walksheds need updating.',
       ...(onUpdateWalksheds && { action: { label: 'Update Walksheds', run: onUpdateWalksheds } }),
     });
   }

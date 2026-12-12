@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { stubServices } from './stubs';
 
@@ -7,7 +8,7 @@ const ready = (page: Page) =>
 
 /** Adds a location by clicking the map in add mode, then leaves add mode. */
 async function addOnMap(page: Page, x: number, y: number) {
-  await page.getByRole('button', { name: 'Add Point', exact: true }).click();
+  await page.getByRole('button', { name: 'Add on Map', exact: true }).click();
   await page.locator('.maplibregl-canvas').click({ position: { x, y } });
   await page.keyboard.press('Escape');
 }
@@ -22,9 +23,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('adds locations on the map and keeps them after reload', async ({ page }) => {
-  const add = page.getByRole('button', { name: 'Add Point', exact: true });
+  const canvas = page.locator('.maplibregl-canvas');
+  await expect(canvas).toHaveCSS('cursor', 'default');
+  const add = page.getByRole('button', { name: 'Add on Map', exact: true });
   await add.click();
   await expect(add).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvas).toHaveCSS('cursor', 'crosshair');
   await expect(page.locator('.map-area').getByRole('status')).toContainText(
     'Click the map to add a point',
   );
@@ -38,7 +42,7 @@ test('adds locations on the map and keeps them after reload', async ({ page }) =
 
   await addOnMap(page, 600, 250);
   await expect(items(page)).toHaveCount(3);
-  await expect(page.getByRole('heading', { name: 'Points' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Add Points/ })).toBeVisible();
   await page.screenshot({ path: 'data/staging/prototype/locations-desktop.png' });
 
   await page.reload();
@@ -53,12 +57,18 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await addOnMap(page, canvas.width / 2, canvas.height / 2);
   const row = items(page).first();
   await expect(row).toHaveAttribute('data-selected', 'true');
-  const coords = row.locator('.point-menu__coordinates');
+  await expect(row.locator('.location-number')).not.toHaveCSS('box-shadow', /rgb\(229, 114, 0\)/);
   const actions = row.getByRole('button', { name: /^Actions for/ });
-  await actions.press('ArrowDown');
-  await expect(coords).toBeVisible();
-  const start = await coords.textContent();
-  await page.keyboard.press('Escape');
+  const openCoordinates = async () => {
+    await actions.press('ArrowDown');
+    await row.getByRole('menuitem', { name: 'Edit Coordinates' }).click();
+  };
+  const editor = page.getByRole('form', { name: /^Edit / });
+  const latitude = editor.getByLabel('Latitude');
+  const longitude = editor.getByLabel('Longitude');
+  await openCoordinates();
+  const start = await longitude.inputValue();
+  await longitude.focus();
 
   // Drag the marker from where it was placed, the middle of the map.
   const cx = canvas.x + canvas.width / 2;
@@ -73,46 +83,63 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(cx + 60, cy + 40, { steps: 5 });
   await page.mouse.up();
-  await actions.press('ArrowDown');
-  await expect(coords).toBeVisible();
-  await expect(coords).not.toHaveText(start ?? '');
+  await expect(latitude).not.toBeFocused();
+  await expect(longitude).not.toHaveValue(start);
+  const moved = await longitude.inputValue();
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await openCoordinates();
+  await expect(longitude).toHaveValue(moved);
   await page.keyboard.press('Escape');
   await expect(items(page)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Undo: move Point 1' })).toBeEnabled();
   await page.locator('.points-panel').getByRole('button', { name: /^Undo/ }).click();
-  await actions.press('ArrowDown');
-  await expect(coords).toBeVisible();
-  await expect(coords).toHaveText(start ?? '');
+  await openCoordinates();
+  await expect(longitude).toHaveValue(start);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Redo/ }).click();
-  await actions.press('ArrowDown');
-  await expect(coords).toBeVisible();
-  await expect(coords).not.toHaveText(start ?? '');
+  await openCoordinates();
+  await expect(longitude).not.toHaveValue(start);
   await page.keyboard.press('Escape');
 
-  await page
-    .getByRole('button', { name: /^Actions for/ })
-    .first()
-    .click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-  await expect(page.getByLabel('Name')).toBeFocused();
-  await page.getByLabel('Name').fill('Union Station');
-  await page.getByLabel('Latitude').fill('39.7530');
-  await page.getByLabel('Longitude').fill('-105.0002');
-  await page.keyboard.press('Enter');
+  await actions.press('ArrowDown');
+  await row.getByRole('menuitem', { name: 'Rename' }).press('Enter');
+  await expect(row.getByRole('menu')).toHaveCount(0);
+  const name = row.locator('.point-row__main').getByRole('textbox', { name: 'Point name' });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue('Point 1');
+  await name.fill('Discard this');
+  await name.press('Escape');
+  await expect(actions).toBeFocused();
+  await expect(row).toContainText('Point 1');
+  await actions.press('ArrowDown');
+  await row.getByRole('menuitem', { name: 'Rename' }).press('Enter');
+  await name.fill('Union Station');
+  await actions.focus();
+  await expect(name).toHaveValue('Union Station');
+  await name.press('Enter');
   await expect(row).toContainText('Union Station');
-  await actions.press('ArrowDown');
-  await expect(coords).toHaveText('39.75300, -105.00020');
+  await expect(row.getByRole('button', { name: 'Actions for Union Station' })).toBeFocused();
+
+  await openCoordinates();
+  const beforeEdit = await longitude.inputValue();
+  expect(beforeEdit).not.toBe(start);
+  await expect(latitude).toBeFocused();
+  await latitude.fill('39.7530');
+  await longitude.fill('-105.0002');
+  await page.keyboard.press('Enter');
+  await openCoordinates();
+  await expect(latitude).toHaveValue('39.75300');
+  await expect(longitude).toHaveValue('-105.00020');
   await page.keyboard.press('Escape');
 
   await page
     .getByRole('button', { name: /^Actions for/ })
     .first()
     .click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit Coordinates', exact: true }).click();
   await page.getByLabel('Latitude').fill('51.5');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.location-edit .field-error')).toContainText('in or near Colorado');
+  await expect(editor.locator('.field-error')).toContainText('in or near Colorado');
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page
@@ -130,7 +157,20 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
 test('clears all locations with an undo offer', async ({ page }) => {
   await addOnMap(page, 400, 300);
   await addOnMap(page, 700, 300);
-  await page.locator('.points-panel').getByRole('button', { name: 'Clear All' }).click();
+  const clear = page.getByRole('button', { name: 'Clear All', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Clear All?' });
+  await clear.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(clear).toBeFocused();
+  await expect(items(page)).toHaveCount(2);
+  await clear.press('Enter');
+  await dialog.getByRole('button', { name: 'Cancel' }).press('Enter');
+  await expect(items(page)).toHaveCount(2);
+  await clear.press('Enter');
+  await dialog.getByRole('button', { name: 'Clear All', exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Add on Map' })).toBeFocused();
   await expect(items(page)).toHaveCount(0);
   const status = page.locator('.map-area').getByRole('status');
   await expect(status).toContainText('Cleared 2 points.');
@@ -147,7 +187,7 @@ test('clears all locations with an undo offer', async ({ page }) => {
 });
 
 test('dismisses map notices without ending add mode', async ({ page }) => {
-  const add = page.getByRole('button', { name: 'Add Point', exact: true });
+  const add = page.getByRole('button', { name: 'Add on Map', exact: true });
   const map = page.locator('.map-area');
   const status = map.getByRole('status');
   await add.click();
@@ -163,11 +203,12 @@ test('dismisses map notices without ending add mode', async ({ page }) => {
   await expect(add).toHaveAttribute('aria-pressed', 'false');
   await add.click();
   await expect(status).toContainText('Click the map to add a point');
-  await add.click();
+  await add.press('Enter');
   await expect(add).toHaveAttribute('aria-pressed', 'false');
   const panel = page.locator('.points-panel');
   const clear = panel.getByRole('button', { name: 'Clear All', exact: true });
   await clear.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear All', exact: true }).click();
   const dismiss = status.getByRole('button', { name: 'Dismiss message: Cleared 1 point.' });
   await dismiss.press('Enter');
   await expect(dismiss).toHaveCount(0);
@@ -175,6 +216,7 @@ test('dismisses map notices without ending add mode', async ({ page }) => {
   await panel.getByRole('button', { name: 'Undo: clear all points', exact: true }).click();
   await expect(items(page)).toHaveCount(1);
   await clear.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear All', exact: true }).click();
   await expect(dismiss).toBeVisible();
 });
 
@@ -235,39 +277,52 @@ test('searches shipped place names and user locations', async ({ page }) => {
 test('adds a named point by typed coordinates and returns focus on Escape', async ({ page }) => {
   await stubServices(page);
   await page.goto('/');
-  const trigger = page.getByRole('button', { name: 'Add by Coordinates' });
+  const trigger = page.getByRole('button', { name: 'Coordinates', exact: true });
   await trigger.click();
   const form = page.locator('#add-by-coordinates');
   await form.getByLabel('Name').fill('Transit Center');
   await form.getByLabel('Latitude').fill('39.75330');
   await form.getByLabel('Longitude').fill('104.99000');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await form.getByRole('button', { name: 'Add Point', exact: true }).click();
   await expect(form.getByLabel('Longitude')).toBeFocused();
   await expect(form.getByLabel('Longitude')).toHaveAttribute('aria-invalid', 'true');
   await expect(form).toContainText(
     'Longitude must be negative in Colorado. Did you mean -104.99000?',
   );
   await form.getByLabel('Longitude').fill('-104.99000');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await form.getByRole('button', { name: 'Add Point', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Points' })).toContainText('Transit Center');
   await expect(form.getByLabel('Name')).toHaveValue('');
+  await expect(form.getByRole('heading', { name: 'New Point' })).toBeVisible();
+  const filter = page.getByRole('searchbox', { name: 'Filter Points' });
+  await filter.fill('Transit Center');
+  await form.getByLabel('Name').fill('Park Entrance');
+  await form.getByLabel('Latitude').fill('39.75330');
+  await form.getByLabel('Longitude').fill('-104.98000');
+  await form.getByRole('button', { name: 'Add Point', exact: true }).click();
+  await expect(filter).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Park Entrance', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
 });
 
 test('uses the point actions by keyboard and restores the deleted point', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByRole('button', { name: 'Coordinates', exact: true }).click();
   const form = page.locator('#add-by-coordinates');
   for (const lng of ['-105', '-104.99']) {
     await form.getByLabel('Latitude').fill('39.75');
     await form.getByLabel('Longitude').fill(lng);
-    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    await form.getByRole('button', { name: 'Add Point', exact: true }).click();
   }
   await page.keyboard.press('Escape');
   const actions = page.getByRole('button', { name: 'Actions for Point 1' });
   await actions.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: 'Zoom To' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -285,7 +340,7 @@ test('uses the point actions by keyboard and restores the deleted point', async 
 test('focuses each invalid coordinate and associates the exact validation message', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByRole('button', { name: 'Coordinates', exact: true }).click();
   const form = page.locator('#add-by-coordinates');
   const cases = [
     ['', '-105', 'Latitude', 'Enter a latitude.'],
@@ -315,7 +370,7 @@ test('focuses each invalid coordinate and associates the exact validation messag
   for (const [lat, lng, field, message] of cases) {
     await form.getByLabel('Latitude').fill(lat);
     await form.getByLabel('Longitude').fill(lng);
-    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    await form.getByRole('button', { name: 'Add Point', exact: true }).click();
     const input = form.getByLabel(field);
     await expect(input).toBeFocused();
     await expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -355,11 +410,232 @@ test('retains badge numbers across legacy migration, deletion, undo and reload',
   await page.reload();
   await ready(page);
   await expect(badges).toHaveText(['2', '6', '5']);
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByRole('button', { name: 'Coordinates', exact: true }).click();
   const form = page.locator('#add-by-coordinates');
   await form.getByLabel('Latitude').fill('39.78');
   await form.getByLabel('Longitude').fill('-105');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await form.getByRole('button', { name: 'Add Point', exact: true }).click();
   await expect(badges).toHaveText(['2', '6', '5', '7']);
   await expect(notice).toContainText('Added Point 7.');
+});
+
+const uploadButton = (page: Page) => page.getByRole('button', { name: 'Upload File' });
+const uploadModal = (page: Page) => page.getByRole('dialog', { name: 'Upload File' });
+const fileInput = (page: Page) => uploadModal(page).getByLabel('Point File');
+const mapUndo = (page: Page) =>
+  page.locator('.map-area').getByRole('button', { name: 'Undo', exact: true });
+
+async function loadFixture(page: Page, extension: string) {
+  await uploadButton(page).click();
+  await fileInput(page).setInputFiles(`tests/browser/fixtures/upload-points.${extension}`);
+}
+
+async function expectPreview(page: Page, extension: string) {
+  const dialog = uploadModal(page);
+  await expect(dialog.getByRole('status')).toHaveText(
+    `upload-points.${extension}: 5 records · 3 ready · 1 possible duplicate · 1 blocked`,
+  );
+  await expect(dialog.getByRole('row')).toHaveCount(6);
+  const offset = extension === 'csv' ? 1 : 0;
+  await expect(
+    dialog.getByRole('checkbox', { name: `Include record ${4 + offset}` }),
+  ).not.toBeChecked();
+  await expect(
+    dialog.getByRole('checkbox', { name: `Include record ${5 + offset}` }),
+  ).toBeDisabled();
+  await expect(dialog.getByText('Outside the supported map area.')).toBeVisible();
+  await expect(dialog.getByText('39.75270').first()).toBeVisible();
+  await expect(dialog.getByText('Automatic')).toBeVisible();
+  await expect(dialog.getByText('Possible duplicate · check Include to import')).toBeVisible();
+}
+
+test('shows format examples and imports the downloaded CSV template', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await uploadButton(page).click();
+  const dialog = uploadModal(page);
+  await expect(fileInput(page)).toHaveAccessibleDescription(/WGS 84.*100 points/);
+  const examples = dialog.getByText('File format examples', { exact: true });
+  const downloadLink = dialog.getByRole('link', { name: 'Download CSV template' });
+  await expect(downloadLink).toBeHidden();
+  await examples.press('Enter');
+  await expect(dialog.getByRole('heading', { name: 'GeoJSON', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'KML', exact: true })).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadLink.click()]);
+  expect(download.suggestedFilename()).toBe('point-upload-template.csv');
+  await fileInput(page).setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: 'text/csv',
+    buffer: await readFile(await download.path()),
+  });
+  await expect(dialog.getByRole('row').nth(1)).toContainText('Transit Center');
+  await dialog.getByRole('button', { name: 'Add 1 Point', exact: true }).click();
+  await expect(items(page).first()).toContainText('Transit Center');
+});
+
+test('uploads a CSV and adds the ready records with one undo', async ({ page }) => {
+  await loadFixture(page, 'csv');
+  await expectPreview(page, 'csv');
+  await uploadModal(page).getByRole('button', { name: 'Add 3 Points' }).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '2', '3']);
+  await expect(items(page).locator('.location-name')).toHaveText([
+    'Union Station',
+    'Civic Center',
+    'Point 3',
+  ]);
+  await expect(
+    page.getByText('Added 3 points from upload-points.csv.', { exact: true }),
+  ).toBeVisible();
+  await mapUndo(page).click();
+  await expect(items(page)).toHaveCount(0);
+});
+
+test('selects a valid CSV point after a blocked row at the same coordinates', async ({ page }) => {
+  await uploadButton(page).click();
+  const dialog = uploadModal(page);
+  await fileInput(page).setInputFiles({
+    name: 'blocked-first.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`name,lat,lng\n${'x'.repeat(201)},39.75,-105\n\n"Union" ,39.75,-105`),
+  });
+  await expect(dialog.getByRole('status')).toHaveText(
+    'blocked-first.csv: 2 records · 1 ready · 1 blocked',
+  );
+  await expect(dialog.getByRole('checkbox', { name: 'Include record 2' })).toBeDisabled();
+  await expect(dialog.getByRole('checkbox', { name: 'Include record 4' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Add 1 Point' }).click();
+  await expect(items(page).locator('.location-name')).toHaveText(['Union']);
+});
+
+test('replaces current points from a GeoJSON file', async ({ page }) => {
+  const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+  if (!canvas) throw Error('no map');
+  await addOnMap(page, canvas.width / 2, canvas.height / 2);
+  await addOnMap(page, canvas.width / 2 + 25, canvas.height / 2);
+  await items(page)
+    .first()
+    .getByRole('button', { name: /^Actions for/ })
+    .press('ArrowDown');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['2']);
+  await loadFixture(page, 'geojson');
+  const dialog = uploadModal(page);
+  await expect(dialog.getByRole('radio', { name: 'Add to Current Points (1)' })).toBeChecked();
+  await dialog.getByRole('radio', { name: 'Replace Current Points' }).check();
+  await expectPreview(page, 'geojson');
+  await dialog.getByRole('button', { name: 'Replace with 3 Points' }).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '2', '3']);
+  await mapUndo(page).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['2']);
+  await expect(items(page).locator('.location-name')).toHaveText(['Point 2']);
+});
+
+test('reads a KML file', async ({ page }) => {
+  await loadFixture(page, 'kml');
+  await expectPreview(page, 'kml');
+  await uploadModal(page).getByRole('button', { name: 'Add 3 Points' }).click();
+  await expect(items(page).locator('.location-name')).toHaveText([
+    'Union Station',
+    'Civic Center',
+    'Point 3',
+  ]);
+});
+
+test('reports an unreadable file without changing points', async ({ page }) => {
+  await addOnMap(page, 300, 250);
+  await uploadButton(page).click();
+  const dialog = uploadModal(page);
+  await fileInput(page).setInputFiles({
+    name: 'damaged.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('name,lat\nUnion Station,39.7'),
+  });
+  const error = 'CSV needs latitude and longitude columns in WGS 84 decimal degrees.';
+  await expect(dialog.getByRole('alert')).toHaveText(error);
+  await expect(fileInput(page)).toHaveAccessibleDescription(new RegExp(error.replace('.', '\\.')));
+  await expect(fileInput(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByRole('button', { name: 'Add 0 Points' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(items(page).locator('.location-name')).toHaveText(['Point 1']);
+});
+
+test('upload dialog works from the keyboard and returns focus', async ({ page }) => {
+  await page.getByRole('button', { name: 'Coordinates', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(uploadButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(fileInput(page)).toBeFocused();
+  await fileInput(page).setInputFiles('tests/browser/fixtures/upload-points.csv');
+  const dialog = uploadModal(page);
+  await expect(dialog.getByRole('status')).toContainText('3 ready');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByText('File format examples', { exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('region', { name: 'File records' })).toBeFocused();
+  for (const record of [2, 3, 4, 5]) {
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('checkbox', { name: `Include record ${record}` })).toBeFocused();
+  }
+  await page.keyboard.press('Space');
+  await expect(dialog.getByRole('button', { name: 'Add 4 Points' })).toBeEnabled();
+  await expect(dialog.getByText('Possible duplicate · included')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Add 4 Points' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(uploadButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('table')).toHaveCount(0);
+  await fileInput(page).setInputFiles('tests/browser/fixtures/upload-points.csv');
+  await expect(dialog.getByRole('button', { name: 'Add 3 Points' })).toBeEnabled();
+});
+
+test('keeps explicit choices across modes and allows replacement at capacity', async ({ page }) => {
+  await page.evaluate(() => {
+    const locations = Array.from({ length: 100 }, (_, i) => ({
+      id: String(i),
+      number: i + 1,
+      name: `Existing ${i + 1}`,
+      lng: -105.0002,
+      lat: 39.7527,
+    }));
+    localStorage.setItem(
+      'flm-walkshed-index:locations',
+      JSON.stringify({ version: 2, nextNumber: 101, locations }),
+    );
+  });
+  await page.reload();
+  await expect(items(page)).toHaveCount(100);
+  await loadFixture(page, 'csv');
+  const dialog = uploadModal(page);
+  const existingDuplicate = dialog.getByRole('checkbox', { name: 'Include record 2' });
+  await expect(existingDuplicate).not.toBeChecked();
+  const readyPoint = dialog.getByRole('checkbox', { name: 'Include record 3' });
+  await readyPoint.uncheck();
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Select at most 0 records. The limit is 100 points.',
+  );
+  await expect(dialog.getByRole('button', { name: 'Add 1 Point' })).toBeDisabled();
+  await dialog.getByRole('radio', { name: 'Replace Current Points' }).check();
+  await expect(existingDuplicate).toBeChecked();
+  await expect(readyPoint).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Replace with 2 Points' }).click();
+  await expect(items(page)).toHaveCount(2);
+});
+
+test('wraps point actions without shrinking touch targets at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const layout = await page.locator('.point-actions button').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { y, height } = button.getBoundingClientRect();
+      return { y, height, fits: button.scrollWidth <= button.clientWidth };
+    }),
+  );
+  expect(layout).toHaveLength(3);
+  expect(new Set(layout.map(({ y }) => y)).size).toBeGreaterThan(1);
+  for (const button of layout) {
+    expect(button.height).toBeGreaterThanOrEqual(40);
+    expect(button.fits).toBe(true);
+  }
 });

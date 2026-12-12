@@ -1,8 +1,10 @@
 import {
+  type CSSProperties,
   lazy,
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useReducer,
   useRef,
@@ -21,6 +23,7 @@ import { loadPlaceIndex } from '../../adapters/places-index';
 import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
 import {
   defaultPointName,
+  EMPTY_SET,
   initialState,
   type Location,
   locationsReducer,
@@ -36,9 +39,9 @@ import { MapOverlay } from '../layout/MapOverlay';
 import { MessageStack } from '../layout/MessageStack';
 import { selectMapMessages } from '../layout/messages';
 import { NarrowNotice } from '../layout/NarrowNotice';
+import { ResizeBar } from '../layout/ResizeBar';
 import { resultsSummary } from '../layout/results-summary';
 import { Sidebar } from '../layout/Sidebar';
-import { StepSection } from '../layout/StepSection';
 import { locationsOverlay } from '../locations/overlay';
 import { PointsStep } from '../locations/PointsStep';
 import { mergeOverlays } from '../map/compose-style';
@@ -50,6 +53,12 @@ import type {
   LocationInteraction,
   MapController,
 } from '../map/MapView';
+import { ProjectDialogs } from '../project/ProjectDialogs';
+import { ProjectMenu } from '../project/ProjectMenu';
+import { useProject } from '../project/use-project';
+import { IndexAnalysisStep } from '../results/IndexAnalysisStep';
+import { ResultsTable } from '../results/ResultsTable';
+import { useSampleIndex } from '../results/use-sample-index';
 import { PlaceSearch } from '../search/PlaceSearch';
 import { DeveloperSettings } from '../walkshed/DeveloperSettings';
 import { WALKSHED_INSPECT_LAYER_IDS, walkshedOverlay } from '../walkshed/overlay';
@@ -108,6 +117,7 @@ interface Notice {
 
 export function AppShell() {
   const [startOpen] = useState(() => !isNarrow());
+  const [sidebarWidth, setSidebarWidth] = useState<number>();
   // The basemap style comes from the address (e.g. ?basemap=dark) and otherwise the default. The
   // page offers no control to change it.
   const [basemapId] = useState(() => basemapFromAddress(window.location.search));
@@ -130,8 +140,10 @@ export function AppShell() {
     initialState(loadLocations() ?? undefined),
   );
   const locations = history.present.locations;
-  const [initialPoints] = useState(locations);
+  const [initialPoints, setInitialPoints] = useState(locations);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const [sampleIndexEnabled, setSampleIndexEnabled] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
   const mapArea = useRef<HTMLDivElement>(null);
@@ -201,6 +213,64 @@ export function AppShell() {
   }, [addMode, undo, redo]);
 
   const walkshed = useWalkshed(locations, controller);
+  const resultRows = useMemo(
+    () =>
+      locations.map(({ id, number, name }) => ({
+        id,
+        number,
+        name,
+        walkshed: walkshed.pointResults.get(id) ?? { kind: 'not-generated' as const },
+      })),
+    [locations, walkshed.pointResults],
+  );
+  const sampleIndex = useSampleIndex({
+    enabled: sampleIndexEnabled,
+    locations,
+    walkshedRunId: walkshed.runId,
+    walkshedsCurrent: walkshed.panel.hasResults && !walkshed.panel.stale,
+    generatedIds: resultRows
+      .filter(({ walkshed }) => walkshed.kind === 'generated')
+      .map(({ id }) => id),
+  });
+  const project = useProject({
+    points: history.present,
+    minutesText: walkshed.panel.minutesText,
+    speedText: walkshed.panel.speedText,
+    onReplace: (opened) => {
+      const points = opened?.points ?? EMPTY_SET;
+      dispatch({ type: 'load', set: points });
+      if (opened) {
+        walkshed.panel.onMinutesText(String(opened.walkshed.visibleMinutes));
+        walkshed.panel.onSpeedText(String(opened.walkshed.walkSpeedMph));
+      }
+      walkshed.panel.onClear();
+      sampleIndex.clear();
+      setResultsOpen(false);
+      setSelectedId(null);
+      setAddMode(false);
+      if (!controller.current) setInitialPoints(points.locations);
+      const count = points.locations.length;
+      setNotice(
+        opened
+          ? {
+              text: `Opened ${opened.name}: ${count} ${count === 1 ? 'point' : 'points'}. Generate walksheds to see results.`,
+            }
+          : null,
+      );
+    },
+  });
+  const fitProjectPoints = useEffectEvent(() => {
+    controller.current?.fitPoints(locations, false);
+  });
+  useEffect(() => {
+    // Apply the camera change after MapView updates the project overlays.
+    if (project.revision > 0) fitProjectPoints();
+  }, [project.revision]);
+
+  const indexPointCount =
+    sampleIndex.rows?.filter(
+      ({ pointId, overall }) => overall !== null && walkshed.pointResults.has(pointId),
+    ).length ?? 0;
   const glyphs = useMemo(() => localGlyphsUrl(), []);
   const walkshedLayers = useMemo(
     () =>
@@ -292,7 +362,7 @@ export function AppShell() {
       <a className="skip-link" href="#panel">
         Skip to Analysis Steps
       </a>
-      <AppHeader>
+      <AppHeader project={<ProjectMenu onAction={project.request} />}>
         <PlaceSearch
           places={searchable}
           error={placesError}
@@ -300,8 +370,16 @@ export function AppShell() {
           onChoose={choosePlace}
         />
       </AppHeader>
+      <ProjectDialogs project={project} />
       <NarrowNotice />
-      <main className="app-body">
+      <main
+        className="app-body"
+        style={
+          sidebarWidth === undefined
+            ? undefined
+            : ({ '--sidebar-user-width': `${sidebarWidth}px` } as CSSProperties)
+        }
+      >
         {/* MapLibre labels its canvas as the "Map" region, so this wrapper adds no landmark. */}
         <div
           ref={mapArea}
@@ -388,14 +466,23 @@ export function AppShell() {
             messages={selectMapMessages({
               addMode,
               notice,
-              walkshedsStale: walkshed.panel.hasResults && walkshed.panel.stale,
+              walkshedsStale: walkshedsVisible && walkshed.fillCount > 0 && walkshed.panel.stale,
               ...(walkshed.panel.canBuild && { onUpdateWalksheds: walkshed.panel.onBuild }),
               basemap: { kind: basemapState.kind, text: statusMessage(basemapId, basemapState) },
             })}
           />
         </div>
-        <Sidebar footer={<DeveloperSettings {...walkshed.panel} />}>
+        <Sidebar
+          footer={
+            <DeveloperSettings
+              {...walkshed.panel}
+              sampleIndex={sampleIndexEnabled}
+              onSampleIndex={setSampleIndexEnabled}
+            />
+          }
+        >
           <PointsStep
+            key={project.revision}
             nextNumber={history.present.nextNumber}
             onAddCoordinates={(lng, lat, name) => {
               const id = crypto.randomUUID();
@@ -404,6 +491,24 @@ export function AppShell() {
               controller.current?.flyTo(lng, lat);
               setNotice({
                 text: `Added ${pointReference({ number: history.present.nextNumber, name: name.trim() || defaultPointName(history.present.nextNumber) })}.`,
+                action: { label: 'Undo', run: undo },
+              });
+            }}
+            onImport={(points, replace, fileName) => {
+              const withIds = points.map((point) => ({ ...point, id: crypto.randomUUID() }));
+              const count = withIds.length;
+              const label = count === 1 ? 'point' : 'points';
+              dispatch({
+                type: 'addMany',
+                points: withIds,
+                replace,
+                change: `import ${count} ${label} from ${fileName}`,
+              });
+              setSelectedId(null);
+              setAddMode(false);
+              controller.current?.fitPoints(withIds);
+              setNotice({
+                text: `${replace ? 'Replaced points with' : 'Added'} ${count} ${label} from ${fileName}.`,
                 action: { label: 'Undo', run: undo },
               });
             }}
@@ -427,13 +532,20 @@ export function AppShell() {
             }}
             onUndo={undo}
             onRedo={redo}
+            canClear={locations.length > 0 || walkshed.panel.hasResults || walkshed.panel.running}
             onClear={() => {
               const count = locations.length;
-              dispatch({ type: 'clear' });
+              const clearsResults = walkshed.panel.hasResults || walkshed.panel.running;
+              if (count > 0) dispatch({ type: 'clear' });
+              walkshed.panel.onClear();
+              sampleIndex.clear();
+              setResultsOpen(false);
               setAddMode(false);
               setNotice({
-                text: `Cleared ${count} ${count === 1 ? 'point' : 'points'}.`,
-                action: { label: 'Undo', run: undo },
+                text: clearsResults
+                  ? 'Cleared points, walksheds, and index results.'
+                  : `Cleared ${count} ${count === 1 ? 'point' : 'points'}.`,
+                ...(count > 0 && { action: { label: 'Undo', run: undo } }),
               });
             }}
           />
@@ -447,19 +559,45 @@ export function AppShell() {
             defaultOpen={startOpen}
             pointCount={locations.length}
           />
-          <StepSection id="step-index" title="Index Analysis" inactive />
+          <IndexAnalysisStep
+            enabled={sampleIndexEnabled}
+            hasRows={sampleIndex.rows !== null}
+            pointCount={indexPointCount}
+            stale={sampleIndex.stale}
+            canRun={sampleIndex.canRun}
+            disabledReason={sampleIndex.disabledReason}
+            onRun={() => {
+              sampleIndex.run();
+              setResultsOpen(true);
+            }}
+          />
         </Sidebar>
+        <ResizeBar axis="sidebar" onResize={setSidebarWidth} />
         <BottomDrawer
           title="Results"
+          expanded={resultsOpen}
+          onExpandedChange={setResultsOpen}
           summary={resultsSummary({
             status: walkshed.panel.status.kind,
             hasResults: walkshed.panel.hasResults,
+            ...(sampleIndex.rows && { index: sampleIndex.stale ? 'stale' : 'current' }),
             rows: walkshed.panel.debug.locations.map(({ result }) => ({
               status: result.status,
               detail: result.status === 'Rejected' ? result.reason : '',
             })),
           })}
-        />
+        >
+          {walkshed.panel.hasResults ? (
+            <ResultsTable
+              rows={resultRows}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              {...(sampleIndex.rows && {
+                index: { rows: sampleIndex.rows, stale: sampleIndex.stale },
+              })}
+            />
+          ) : null}
+        </BottomDrawer>
       </main>
     </div>
   );

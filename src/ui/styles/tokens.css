@@ -1,11 +1,14 @@
 :root {
   /* Brand (CDOT brand quick guide; provisional until CDOT confirms branding for this application) */
-  --color-navy: #001970; /* primary actions, selection, step numbers; white text 15.3:1 */
-  --color-navy-hover: #00125a; /* primary hover */
-  --color-navy-tint: #eef0f8; /* selected rows, pressed toggles, open forms */
-  --color-navy-tint-border: #9aa3cf;
-  --color-navy-tint-subtle: #f6f7fc; /* Add by Coordinates form background */
-  --color-orange: #e57200; /* decorative only: header rule, selection ring and bar. Never text, never the only cue */
+  --color-navy: #001970; /* header text and title, point markers and badges, focus ring; 12.70:1 on --color-header-bg */
+  --color-accent: #3b5a8f; /* primary buttons and pressed toggles; white text 6.90:1 */
+  --color-accent-hover: #2f4b7c; /* primary hover; white text 8.68:1 */
+  --color-accent-tint: #eef2f8; /* selected rows, pressed toggles, open forms; accent text 6.14:1, body text 15.89:1 */
+  --color-accent-tint-border: #7f93b8; /* 3.10:1 on white */
+  --color-accent-tint-subtle: #f6f8fb; /* New Point form background */
+  --color-header-bg: #e4ebf0; /* header background; navy text 12.70:1 */
+  --color-header-border: #aabcc9; /* header bottom border; decorative */
+  --color-orange: #e57200; /* decorative only: map selection ring, selected-row bar. Never text, never the only cue */
   --color-red: #c3002f; /* errors and destructive text; 6.25:1 on white */
 
   /* Neutrals (slate) */
@@ -16,6 +19,7 @@
   --color-surface: #ffffff;
   --color-surface-subtle: #f8fafc; /* page background behind cards, Developer Settings panel */
   --color-surface-hover: #f1f5f9; /* ghost and menu item hover */
+  --color-scrollbar: #a0acbd;
   --color-divider: #e2e8f0; /* section rules, list rows, card borders */
   --color-border-button: #cbd5e1; /* secondary button border (the label carries the meaning) */
   --color-border-input: #64748b; /* text input border; 4.76:1 meets WCAG 1.4.11 */
@@ -40,7 +44,6 @@
 
   /* Focus */
   --color-focus: #001970;
-  --color-focus-on-dark: #ffffff;
 }
 
 :root {
@@ -70,15 +73,13 @@
   --space-5: 1.25rem; /* 20 */
   --space-6: 1.5rem; /* 24 */
 
-  --header-height: 3.5rem; /* 56px content; plus the 4px orange rule */
-  --header-rule: 4px;
+  --header-height: 3.5rem; /* 56px content; plus the 1px border */
   --sidebar-width: clamp(20rem, 26.5vw, 22.5rem); /* 320px to 360px; 340px at 1280 */
   --control-height: 2.25rem; /* 36px: buttons, inputs, map controls */
-  --control-height-primary: 2.5rem; /* 40px: Add Point, Add by Coordinates, Generate Walksheds */
+  --control-height-primary: 2.5rem; /* 40px: primary actions */
   --control-height-touch: 2.75rem; /* 44px: every control in the stacked layout */
-  --step-header-height: 3.5rem; /* 56px */
+  --step-header-height: var(--control-height-touch);
   --drawer-height: 2.75rem; /* 44px collapsed */
-  --drawer-expanded-height: min(40vh, 22rem); /* reserved for later content */
   --map-inset: 1rem; /* map overlay distance from the map edge; 0.75rem when stacked */
   --icon-size: 1rem; /* 16px */
 

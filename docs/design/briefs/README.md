@@ -21,3 +21,4 @@ A brief stays in place afterwards as the record of what was specified. Later cha
 | No. | Brief | Status |
 |---|---|---|
 | 0001 | [Workspace layout, point inputs and interface foundations](0001-workspace-layout/README.md) | Implemented |
+| 0002 | [Workspace refresh: header, point upload, results drawer, sample index and project files](0002-workspace-refresh/README.md) | Implemented |
