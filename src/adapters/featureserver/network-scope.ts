@@ -127,3 +127,41 @@ export function scopeView(bounds: NetworkBounds, scope: NetworkScope): NetworkBo
     ? intersection
     : null;
 }
+
+/** Group overlapping envelopes while avoiding downloads across gaps between distant stations. */
+export function scopeViews(bounds: NetworkBounds, scope: NetworkScope): NetworkBounds[] {
+  const views: NetworkBounds[] = [];
+  for (const polygon of scope.polygons) {
+    const points = polygon[0] ?? [];
+    if (!points.length) continue;
+    const xs = points.map((point) => point[0] ?? Infinity);
+    const ys = points.map((point) => point[1] ?? Infinity);
+    let intersection = scopeView(bounds, {
+      polygons: [polygon],
+      bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    });
+    if (!intersection) continue;
+    // Restart after merging: a larger local envelope may connect another nearby area.
+    for (let i = 0; i < views.length; ) {
+      const other = views[i];
+      if (
+        other &&
+        intersection[0] <= other[2] &&
+        intersection[2] >= other[0] &&
+        intersection[1] <= other[3] &&
+        intersection[3] >= other[1]
+      ) {
+        intersection = [
+          Math.min(intersection[0], other[0]),
+          Math.min(intersection[1], other[1]),
+          Math.max(intersection[2], other[2]),
+          Math.max(intersection[3], other[3]),
+        ];
+        views.splice(i, 1);
+        i = 0;
+      } else i++;
+    }
+    views.push(intersection);
+  }
+  return views;
+}

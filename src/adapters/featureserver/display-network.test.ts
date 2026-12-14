@@ -25,6 +25,69 @@ const page = (...ids: number[]) => ({ type: 'FeatureCollection', features: ids.m
 const response = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 
 describe('independent viewport network loading', () => {
+  it('reports actual page counts and loads separate areas atomically without querying their gap', async () => {
+    const queries: URL[] = [];
+    let fail = true;
+    const loader = new DisplayNetworkLoader(async (url) => {
+      if (url.endsWith('?f=json')) return response(METADATA);
+      const query = new URL(url);
+      queries.push(query);
+      const west = Number(query.searchParams.get('geometry')?.split(',')[0]);
+      if (west < -106) {
+        if (fail) return { ...response({}), ok: false, status: 503 };
+        return response(page(3));
+      }
+      return response(
+        query.searchParams.get('resultOffset') === '0'
+          ? { ...page(1), exceededTransferLimit: true }
+          : page(2),
+      );
+    });
+    const other = [-108.01, 38.99, -107.99, 39.01] as const;
+    const updates: { pages: number; features: number }[] = [];
+    const signal = new AbortController().signal;
+    await expect(
+      loader.loadViews(SOURCE, [BOUNDS, other], signal, (p) => updates.push(p)),
+    ).rejects.toThrow('HTTP 503');
+    expect(updates).toEqual([
+      { pages: 0, features: 0 },
+      { pages: 1, features: 1 },
+      { pages: 2, features: 2 },
+    ]);
+    fail = false;
+    updates.length = 0;
+    queries.length = 0;
+    const result = await loader.loadViews(SOURCE, [BOUNDS, other], signal, (p) => updates.push(p));
+    expect(result.features.map((f) => f.properties.fsId)).toEqual([1, 2, 3]);
+    // The failed batch cached neither area: both pages of the first area are fetched again.
+    expect(queries).toHaveLength(3);
+    expect(queries.map((q) => q.searchParams.get('geometry'))).toEqual([
+      '-105.013000,39.987000,-104.987000,40.013000',
+      '-105.013000,39.987000,-104.987000,40.013000',
+      '-108.013000,38.987000,-107.987000,39.013000',
+    ]);
+    expect(updates.at(-1)).toEqual({ pages: 3, features: 3 });
+    expect(await loader.loadViews(SOURCE, [BOUNDS, other], signal)).toBe(result);
+    expect(queries).toHaveLength(3);
+  });
+
+  it('deduplicates overlapping area requests and shares the page budget across areas', async () => {
+    let count = 0;
+    const loader = new DisplayNetworkLoader(async (url) => {
+      if (url.endsWith('?f=json')) return response(METADATA);
+      count++;
+      return response(page(count));
+    });
+    const signal = new AbortController().signal;
+    await loader.loadViews(SOURCE, [BOUNDS, BOUNDS], signal);
+    expect(count).toBe(1);
+    const many = Array.from(
+      { length: 17 },
+      (_, i) => [-109 + i * 0.1, 38, -108.99 + i * 0.1, 38.01] as const,
+    );
+    await expect(loader.loadViews(SOURCE, many, signal)).rejects.toThrow('Too many streets');
+    expect(count).toBe(17); // one initial cached query plus the 16-page batch limit
+  });
   it('rejects empty line geometry rather than counting it as visible network', async () => {
     const loader = new DisplayNetworkLoader(async (url) =>
       response(

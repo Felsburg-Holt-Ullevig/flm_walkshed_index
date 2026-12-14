@@ -90,7 +90,13 @@ export class FeatureServerClient {
     url: string,
     rect: readonly number[],
     signal: AbortSignal | null,
-    opts: { pageCap: number; timeoutMs: number; maxPageSize?: number; maxFeatures?: number },
+    opts: {
+      pageCap: number;
+      timeoutMs: number;
+      maxPageSize?: number;
+      maxFeatures?: number;
+      onPage?: (progress: { pages: number; features: number }) => void;
+    },
   ): Promise<SquareResult> {
     let requests = 0;
     let pages = 0;
@@ -144,6 +150,8 @@ export class FeatureServerClient {
           seen.add(id);
           features.push(feature);
         }
+        if (signal?.aborted) return fail(`${STOPPED}cancelled`);
+        opts.onPage?.({ pages, features: features.length });
         if (!hasMore(page)) break;
         if (pageFeatures.length === 0) {
           return fail(`${FAILED}${what}: server reported more features but sent none`);

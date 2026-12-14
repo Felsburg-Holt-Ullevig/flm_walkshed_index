@@ -157,6 +157,10 @@ test('keeps streets visible while panning and while a wider display request is p
     await expect.poll(() => heldRequests).toBeGreaterThan(0);
     await expect(area(page)).toHaveAttribute('data-network-count', String(count));
     await expect(page.getByText('Loading pedestrian network…')).toHaveCount(0);
+    await expect(page.locator('.network-load-status')).toContainText('Updating pedestrian network');
+    await expect(
+      page.getByRole('progressbar', { name: 'Pedestrian network loading' }),
+    ).toBeVisible();
   } finally {
     release?.();
   }
@@ -231,6 +235,105 @@ test('a delayed response cannot restore a layer that was turned off', async ({ p
   await done;
   await expect(area(page)).toHaveAttribute('data-network-state', 'off');
   await expect(area(page)).toHaveAttribute('data-network-count', '0');
+  await expect(page.locator('.network-load-status')).toHaveCount(0);
+});
+
+test('shows loading and downloaded counts below generation until the network is complete', async ({
+  page,
+}) => {
+  let releaseFirst: (() => void) | undefined;
+  let releaseSecond: (() => void) | undefined;
+  const first = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const second = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
+  await page.route(
+    (url) => url.pathname.endsWith('/FeatureServer/0/query'),
+    async (route) => {
+      if (!isDisplayQuery(route.request())) return route.continue();
+      const offset = new URL(route.request().url()).searchParams.get('resultOffset');
+      if (offset === '0') {
+        await first;
+        const response = await route.fetch();
+        const body = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...body, features: body.features.slice(0, 1), exceededTransferLimit: true },
+        });
+      } else {
+        await second;
+        await route.continue().catch(() => {});
+      }
+    },
+  );
+  try {
+    await page.goto('/');
+    await addAtFixture(page);
+    await generate(page);
+    const status = page.locator('.network-load-status');
+    const progress = page.getByRole('progressbar', { name: 'Pedestrian network loading' });
+    await expect(progress).toBeVisible();
+    await expect(progress).not.toHaveAttribute('value');
+    await expect(status).toContainText('Loading pedestrian network');
+    const button = await page
+      .getByRole('button', { name: 'Generate Walksheds', exact: true })
+      .boundingBox();
+    const box = await status.boundingBox();
+    expect(box?.y).toBeGreaterThan((button?.y ?? 0) + (button?.height ?? 0));
+    releaseFirst?.();
+    await expect(status).toContainText('Street records downloaded: 1 · Pages: 1');
+    await page.screenshot({ path: 'output/network-loading-desktop.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await progress.scrollIntoViewIfNeeded();
+    await expect(progress).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: 'output/network-loading-narrow.png', fullPage: true });
+    releaseSecond?.();
+    await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+    await expect(status).toContainText('Pedestrian network ready.');
+    await expect(
+      page.getByRole('progressbar', { name: 'Pedestrian network loaded' }),
+    ).toHaveAttribute('value', '1');
+    await expect(progress).toHaveCount(0);
+  } finally {
+    releaseFirst?.();
+    releaseSecond?.();
+  }
+});
+
+test('shows both station areas at the fitted station extent below zoom 13 without querying their gap', async ({
+  page,
+}) => {
+  const queries: number[][] = [];
+  page.on('request', (request) => {
+    if (isDisplayQuery(request))
+      queries.push(
+        new URL(request.url()).searchParams.get('geometry')?.split(',').map(Number) ?? [],
+      );
+  });
+  await page.goto('/');
+  await addAtFixture(page);
+  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
+  await page.getByLabel('Latitude', { exact: true }).fill('39.0605');
+  await page.getByLabel('Longitude', { exact: true }).fill('-108.4995');
+  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  await page.getByRole('button', { name: 'Fit map to stations', exact: true }).click();
+  const zoom = Number(await page.getByTestId('map').getAttribute('data-zoom'));
+  expect(zoom).toBeLessThan(13);
+  await generate(page);
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '2');
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  await expect
+    .poll(async () => Number(await area(page).getAttribute('data-network-count')))
+    .toBeGreaterThan(1);
+  expect(queries.length).toBeGreaterThanOrEqual(2);
+  expect(queries.every((box) => (box[2] ?? Infinity) - (box[0] ?? 0) < 0.1)).toBe(true);
+  await expect(page.locator('.network-load-status')).toContainText('Pedestrian network ready.');
+  await page.screenshot({ path: 'output/network-fitted-extent.png' });
 });
 
 test('retains streets for both walksheds and returns to loaded areas without display requests', async ({

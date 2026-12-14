@@ -34,6 +34,7 @@ import { locationsOverlay } from '../locations/overlay';
 import { StationInputs } from '../locations/StationInputs';
 import { mergeOverlays } from '../map/compose-style';
 import type { BasemapState, LocationInteraction, MapController, MapViewport } from '../map/MapView';
+import { NetworkDisplayStatus } from '../map/NetworkDisplayStatus';
 import { NETWORK_COLOR, networkOverlay } from '../map/network-overlay';
 import { useNetworkLayer } from '../map/use-network-layer';
 import { ExportResults } from '../results/ExportResults';
@@ -716,6 +717,7 @@ export function AppShell() {
             >
               <WalkshedPanel
                 {...panelProps}
+                networkStatus={<NetworkDisplayStatus network={network} />}
                 exportAction={{
                   enabled: eligibleExportIds.length > 0,
                   open: () => setExportOpen('walksheds'),
@@ -940,6 +942,7 @@ export function AppShell() {
               {layers.network &&
                 walkshed.panel.hasResults &&
                 walkshed.panel.sourceUrl &&
+                network.kind !== 'loading' &&
                 network.message && (
                   <p className="network-display-status" role="status">
                     {network.message}

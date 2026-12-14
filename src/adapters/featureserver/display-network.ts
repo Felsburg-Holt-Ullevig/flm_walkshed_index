@@ -3,7 +3,10 @@ import { DEFAULT_PRESET, parseLayerUrl, type StreetCollection, toStreetFeatures 
 
 export type NetworkBounds = readonly [west: number, south: number, east: number, north: number];
 // Display safeguards only; these do not limit walkshed retrieval or define network coverage.
-export const NETWORK_MIN_ZOOM = 13;
+export interface NetworkLoadProgress {
+  pages: number;
+  features: number;
+}
 export const NETWORK_DISPLAY_OPTIONS = {
   pageCap: 16,
   maxPageSize: 2000,
@@ -22,7 +25,10 @@ function overlaps(a: NetworkBounds, b: NetworkBounds): boolean {
   return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 }
 /** Subtract complete cached rectangles; never treat a bounding-box union as coverage. */
-function uncovered(bounds: NetworkBounds, views: readonly CachedView[]): NetworkBounds[] {
+function uncovered(
+  bounds: NetworkBounds,
+  views: readonly { bounds: NetworkBounds }[],
+): NetworkBounds[] {
   let remaining = [bounds];
   for (const { bounds: cover } of views) {
     remaining = remaining.flatMap((box): NetworkBounds[] => {
@@ -67,32 +73,52 @@ export class DisplayNetworkLoader {
     bounds: NetworkBounds,
     signal: AbortSignal,
   ): Promise<StreetCollection> {
+    return this.loadViews(address, [bounds], signal);
+  }
+
+  async loadViews(
+    address: string,
+    views: readonly NetworkBounds[],
+    signal: AbortSignal,
+    onProgress?: (progress: NetworkLoadProgress) => void,
+  ): Promise<StreetCollection> {
     const parsed = parseLayerUrl(address);
     if (!parsed.ok) throw new Error(parsed.error);
     if (
-      !bounds.every(Number.isFinite) ||
-      bounds[0] >= bounds[2] ||
-      bounds[1] >= bounds[3] ||
-      bounds[0] < -180 ||
-      bounds[2] > 180 ||
-      bounds[1] < -90 ||
-      bounds[3] > 90
+      !views.length ||
+      views.some(
+        (bounds) =>
+          !bounds.every(Number.isFinite) ||
+          bounds[0] >= bounds[2] ||
+          bounds[1] >= bounds[3] ||
+          bounds[0] < -180 ||
+          bounds[2] > 180 ||
+          bounds[1] < -90 ||
+          bounds[3] > 90,
+      )
     )
       throw new Error('Invalid map extent.');
     if (signal.aborted) throw new Error('Network display request cancelled.');
     const available = this.cache.filter((entry) => entry.source === parsed.base);
-    if (!uncovered(bounds, available).length) {
-      const touched = available.filter((entry) => overlaps(entry.bounds, bounds));
+    if (views.every((bounds) => !uncovered(bounds, available).length)) {
+      const touched = available.filter((entry) =>
+        views.some((bounds) => overlaps(entry.bounds, bounds)),
+      );
       this.cache = [...this.cache.filter((entry) => !touched.includes(entry)), ...touched];
       return this.collection(parsed.base);
     }
-    const queryBounds = padded(bounds);
-    const missing = uncovered(queryBounds, available);
-    // Bound fragmented requests while retaining the existing per-load page/feature limits.
-    const queries = missing.length > 8 ? [queryBounds] : missing;
+    const queries: NetworkBounds[] = [];
+    for (const bounds of views) {
+      const queryBounds = padded(bounds);
+      const covered = [...available, ...queries.map((bounds) => ({ bounds }))];
+      const missing = uncovered(queryBounds, covered);
+      // Limit fragmentation within each station area without joining distant areas.
+      queries.push(...(missing.length > 8 ? [queryBounds] : missing));
+    }
     const additions: CachedView[] = [];
     let pages = 0;
     let features = 0;
+    onProgress?.({ pages, features });
     for (const query of queries) {
       if (pages >= NETWORK_DISPLAY_OPTIONS.pageCap)
         throw new Error('Too many streets to display at this scale. Zoom in and try again.');
@@ -100,6 +126,10 @@ export class DisplayNetworkLoader {
         ...NETWORK_DISPLAY_OPTIONS,
         pageCap: NETWORK_DISPLAY_OPTIONS.pageCap - pages,
         maxFeatures: NETWORK_DISPLAY_OPTIONS.maxFeatures - features,
+        onPage: (progress) => {
+          if (!signal.aborted)
+            onProgress?.({ pages: pages + progress.pages, features: features + progress.features });
+        },
       });
       if (signal.aborted) throw new Error('Network display request cancelled.');
       if (!reply.ok)
@@ -131,7 +161,9 @@ export class DisplayNetworkLoader {
       additions.push({ source: parsed.base, bounds: query, collection });
     }
     if (signal.aborted) throw new Error('Network display request cancelled.');
-    const touched = available.filter((entry) => overlaps(entry.bounds, bounds));
+    const touched = available.filter((entry) =>
+      views.some((bounds) => overlaps(entry.bounds, bounds)),
+    );
     const next = [
       ...this.cache.filter((entry) => !touched.includes(entry)),
       ...touched,
@@ -143,10 +175,13 @@ export class DisplayNetworkLoader {
     )
       next.shift();
     if (
-      uncovered(
-        bounds,
-        next.filter((entry) => entry.source === parsed.base),
-      ).length
+      views.some(
+        (bounds) =>
+          uncovered(
+            bounds,
+            next.filter((entry) => entry.source === parsed.base),
+          ).length,
+      )
     )
       throw new Error('Too many streets to display at this scale. Zoom in and try again.');
     this.cache = next;

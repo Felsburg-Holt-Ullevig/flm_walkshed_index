@@ -106,3 +106,24 @@ First visits to uncovered areas still load data. Revisits to retained areas use
 the existing geometry without network requests. Source changes, clearing results,
 layer visibility and zoom gating retain their established behavior. This is a
 display-cache change, with no data release or analytical baseline change.
+
+## Fitted-extent visibility and loading feedback (December 14, 2026)
+
+Remove the zoom-13 display gate so generated network context is visible at the
+automatic station-fit extent and at wider scales. The walkshed-plus-1,000-foot
+scope remains unchanged. Group overlapping visible polygon envelopes locally and
+query separated groups independently, sharing
+the existing 16-page/30,000-record budget across the complete display load, so
+distant station areas do not cause an intervening regional download. Deduplicate
+overlapping envelopes against complete cached and planned rectangles. Commit the
+batch only after every part succeeds; cancellation, failure and cache limits
+retain the prior complete snapshot. Rendering remains clipped to actual polygons.
+
+Show network display status directly below Generate Walksheds. Use a native
+indeterminate progress bar while waiting, plus actual validated downloaded record
+and page counts as responses arrive. The source does not report a total, so no
+percentage is estimated. A completed bar identifies readiness, while empty views,
+errors and off-scope views remain distinct. Refresh progress remains visible even
+when prior streets are retained. Obsolete callbacks cannot change a newer load.
+The analysis worker, walking rules, data release and request defaults are unchanged;
+its FeatureServer client has an optional page-observation callback only.

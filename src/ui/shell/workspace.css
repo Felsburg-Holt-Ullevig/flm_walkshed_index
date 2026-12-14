@@ -578,6 +578,25 @@
   padding-top: 1rem;
   border-top: 1px solid var(--workspace-line);
 }
+.network-load-status {
+  margin: 0.6rem 0;
+  padding: 0.6rem;
+  border: 1px solid var(--workspace-line);
+  border-radius: 4px;
+  background: var(--workspace-soft);
+}
+.network-load-status p {
+  margin: 0 0 0.35rem;
+}
+.network-load-status progress {
+  display: block;
+  width: 100%;
+  height: 0.6rem;
+  accent-color: var(--workspace-blue);
+}
+.network-load-status .hint {
+  margin: 0.35rem 0 0;
+}
 .workspace .test-stations-heading {
   display: flex;
   align-items: center;

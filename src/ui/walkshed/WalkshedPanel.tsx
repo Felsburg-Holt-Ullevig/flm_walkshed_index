@@ -1,4 +1,12 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { MAX_DISTANCE_MILES, MIN_DISTANCE_MILES } from '../../domain/walkshed/settings';
 
 export interface DebugLocationRow {
@@ -45,6 +53,7 @@ export interface WalkshedPanelProps {
   onCancel: () => void;
   onClear: () => void;
   exportAction?: { enabled: boolean; open: () => void };
+  networkStatus?: ReactNode;
   bufferAction?: { ids: readonly string[]; open: (id: string) => void };
   status: { kind: 'idle' | 'running' | 'done' | 'error'; text: string };
   debug: {
@@ -458,6 +467,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             Clear walksheds
           </button>
         </div>
+        {props.networkStatus}
         {props.hasResults && props.exportAction && (
           <button
             type="button"

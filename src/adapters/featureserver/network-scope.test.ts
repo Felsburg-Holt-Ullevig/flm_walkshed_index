@@ -1,7 +1,13 @@
 import type { Feature, Polygon } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import type { StreetCollection } from './layer';
-import { clipNetwork, type NetworkScope, networkScope, scopeView } from './network-scope';
+import {
+  clipNetwork,
+  type NetworkScope,
+  networkScope,
+  scopeView,
+  scopeViews,
+} from './network-scope';
 
 const ring = (x: number, y: number, size: number) => [
   [x, y],
@@ -23,6 +29,32 @@ const streets = (coordinates: [number, number][]): StreetCollection => ({
 });
 
 describe('walkshed network display boundary', () => {
+  it('combines connected local envelopes without changing the clipped display boundary', () => {
+    const local: NetworkScope = {
+      bounds: [0, 0, 20, 2],
+      polygons: [[ring(0, 0, 2)], [ring(3, 0, 2)], [ring(1.5, 0, 2)], [ring(18, 0, 2)]],
+    };
+    expect(scopeViews([-1, -1, 21, 3], local)).toEqual([
+      [0, 0, 5, 2],
+      [18, 0, 20, 2],
+    ]);
+    expect(local.polygons).toHaveLength(4);
+  });
+  it('queries separate visible station areas without including the gap between them', () => {
+    const separate: NetworkScope = {
+      bounds: [0, 0, 10, 2],
+      polygons: [[ring(0, 0, 2)], [ring(8, 0, 2)]],
+    };
+    expect(scopeViews([-1, -1, 11, 3], separate)).toEqual([
+      [0, 0, 2, 2],
+      [8, 0, 10, 2],
+    ]);
+    expect(scopeViews([1, 0, 9, 1], separate)).toEqual([
+      [1, 0, 2, 1],
+      [8, 0, 9, 1],
+    ]);
+    expect(scopeViews([3, 0, 7, 1], separate)).toEqual([]);
+  });
   it('clips crossing segments at the actual boundary and preserves holes and attributes', () => {
     const result = clipNetwork(
       streets([

@@ -14,6 +14,14 @@ resizable panels, independent network display and keyboard alternatives remain.
 The Denver, Steamboat Springs and Granby test-station controls are available in
 both development and production builds; switching examples preserves custom stations.
 
+The pedestrian display has no minimum zoom after walkshed generation. Visible
+polygon envelopes are grouped where they overlap and queried separately to avoid downloading gaps between
+distant stations, with the existing shared page/feature/cache limits. Validated
+page counts flow from the FeatureServer adapter through the display loader and
+map hook to a status bar below Generate Walksheds. The indeterminate bar reports
+downloaded records/pages and distinguishes readiness, errors and retained-street
+refreshes; it does not estimate a percentage or affect analysis-worker progress.
+
 Time/Distance, crossing delay and automatic/manual updates feed the existing
 experimental geometry worker through validated settings. Without a configured
 street source, clearly labeled illustrative shapes support concept review.
