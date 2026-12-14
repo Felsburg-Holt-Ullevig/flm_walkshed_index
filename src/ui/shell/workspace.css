@@ -1217,6 +1217,14 @@
 .results-selection-count {
   padding-inline-start: calc(var(--check-column-width) + 0.5rem);
 }
+.workspace .results-selection-count button.compare-selected {
+  border: 0;
+  padding: 0;
+  min-height: 24px;
+  background: transparent;
+  color: var(--workspace-blue);
+  text-decoration: underline;
+}
 .results-kind {
   font-size: 0.75rem;
   font-weight: bold;

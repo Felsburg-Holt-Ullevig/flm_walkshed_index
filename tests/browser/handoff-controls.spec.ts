@@ -267,7 +267,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
       );
   const desktopWidths = await scoreWidths();
   expect(Math.max(...desktopWidths) - Math.min(...desktopWidths)).toBeLessThan(1);
-  const selectAll = comparison.getByRole('checkbox', { name: 'Select all stations for export' });
+  const selectAll = comparison.getByRole('checkbox', { name: 'Select all visible stations' });
   await selectAll.press('Space');
   const expectCountAboveStation = async (count: number) => {
     const status = results.getByText(`${count} selected`, { exact: true });
@@ -286,6 +286,13 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
     expect(countBox.y + countBox.height).toBeLessThan(stationBox.y);
   };
   await expectCountAboveStation(3);
+  await comparison.getByLabel('Select Station A', { exact: true }).uncheck();
+  await results.getByRole('button', { name: 'Compare selected' }).click();
+  await expect(comparison.locator('tbody tr')).toHaveCount(2);
+  await expect(comparison.getByText('Station A', { exact: true })).toHaveCount(0);
+  await results.getByRole('button', { name: 'Show all' }).click();
+  await expect(comparison.locator('tbody tr')).toHaveCount(3);
+  await comparison.getByLabel('Select Station A', { exact: true }).check();
   await selectAll.press('Space');
   await expect(results.getByText(/\d selected/)).toHaveCount(0);
   const resultsSeparator = page.getByRole('separator', { name: 'Resize results panel' });
@@ -343,7 +350,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(comparison).toBeVisible();
   await expectCenteredToggle();
   await resultsSeparator.press('End');
-  await page.getByLabel('Export Station A', { exact: true }).check();
+  await page.getByLabel('Select Station A', { exact: true }).check();
   const scoreSelector = results.locator('header').getByLabel('Color Walksheds By');
   await expect(scoreSelector).toBeVisible();
   await scoreSelector.selectOption('component-1');
@@ -414,7 +421,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   };
   await expectHeightAfterBack();
   await expect(comparison).toBeVisible();
-  await expect(page.getByLabel('Export Station A', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Select Station A', { exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Export Results', exact: true }).click();
   await page.getByRole('radio', { name: /Selected Stations Only/ }).check();
   await page.getByRole('checkbox', { name: 'CSV (.csv)', exact: true }).check();
@@ -457,7 +464,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(
     comparison.getByRole('button', { name: 'Sub-index 3: Traffic Safety', exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel('Export Station A', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Select Station A', { exact: true })).toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
   await expectCenteredToggle();
   await expectCountAboveStation(1);
@@ -726,5 +733,5 @@ test('VAR05 overlapping polygons offer a chooser without changing export checkbo
     'Station A',
   );
   await page.getByRole('button', { name: 'Back to comparison', exact: true }).click();
-  await expect(page.getByLabel('Export Station A', { exact: true })).not.toBeChecked();
+  await expect(page.getByLabel('Select Station A', { exact: true })).not.toBeChecked();
 });

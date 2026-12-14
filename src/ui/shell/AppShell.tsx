@@ -348,11 +348,14 @@ export function AppShell() {
       for (const layer of markers.onTop)
         if ('filter' in layer || layer.type === 'circle' || layer.type === 'symbol')
           layer.filter = ['==', ['get', 'id'], selectedId ?? ''];
+    const highlightedIds = new Set(concept.index ? concept.selected : []);
+    if (selectedId) highlightedIds.add(selectedId);
+    const selectedStationIds = [...highlightedIds];
     const polygons = walkshedOverlay(walkshed.fill, walkshed.streets, {
       downloaded: walkshed.downloaded,
       selectedFsId: walkshed.inspection?.fsId ?? null,
-      visible: layers.walksheds || selectedId !== null,
-      selectedStationId: selectedId,
+      visible: layers.walksheds || highlightedIds.size > 0,
+      selectedStationIds,
       scoreColors: concept.index?.rows.flatMap((row) => {
         const score =
           concept.mappedIndex === 'overall'
@@ -362,13 +365,13 @@ export function AppShell() {
         return color ? [{ id: row.stationId, color }] : [];
       }),
     });
-    if (!layers.walksheds && selectedId)
+    if (!layers.walksheds && highlightedIds.size > 0)
       for (const layer of polygons.belowLabels)
         if (layer.type === 'fill' || layer.type === 'line')
           layer.filter = [
             'all',
             layer.filter ?? true,
-            ['==', ['get', 'locationId'], selectedId],
+            ['in', ['get', 'locationId'], ['literal', selectedStationIds]],
           ] as NonNullable<typeof layer.filter>;
     const boundaries = polygons.belowLabels.filter((layer) => layer.type === 'line');
     polygons.belowLabels = polygons.belowLabels.filter((layer) => layer.type !== 'line');
@@ -389,6 +392,7 @@ export function AppShell() {
     walkshed.inspection,
     showNetwork,
     concept.index,
+    concept.selected,
     concept.mappedIndex,
   ]);
   const interaction = useMemo<LocationInteraction>(
@@ -1104,8 +1108,25 @@ export function AppShell() {
                 </h2>
                 <div className="results-meta" hidden={!selectedCount && !resultsStatus}>
                   {selectedCount > 0 && (
-                    <span className="results-selection-count" role="status">
-                      {selectedCount} selected
+                    <span className="results-selection-count">
+                      <span role="status">{selectedCount} selected</span>
+                      {(selectedCount >= 2 || concept.comparing) && !concept.detailId && (
+                        <>
+                          {' '}
+                          (
+                          <button
+                            type="button"
+                            className="compare-selected"
+                            onClick={() => {
+                              setSelectedId(null);
+                              concept.setComparing(!concept.comparing);
+                            }}
+                          >
+                            {concept.comparing ? 'Show all' : 'Compare selected'}
+                          </button>
+                          )
+                        </>
+                      )}
                     </span>
                   )}
                   {resultsStatus && <span role="status">{resultsStatus}</span>}
@@ -1148,6 +1169,11 @@ export function AppShell() {
                     running={walkshed.panel.running}
                     statuses={walkshed.panel.debug.locations}
                     onInspect={selectStation}
+                    onSelectionChange={(ids) => {
+                      setSelectedId(null);
+                      if (!ids.length) concept.setComparing(false);
+                      concept.setSelected(ids);
+                    }}
                     onHighlight={(station) => {
                       setSelectedId(station.id);
                       controller.current?.revealLocation(station.lng, station.lat);

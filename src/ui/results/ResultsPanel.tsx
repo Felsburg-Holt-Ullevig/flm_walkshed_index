@@ -23,6 +23,7 @@ export function ResultsPanel({
 
   onInspect,
   onHighlight,
+  onSelectionChange,
   onBackToComparison,
 
   selectedId,
@@ -42,6 +43,7 @@ export function ResultsPanel({
 
   onInspect: (id: string) => void;
   onHighlight: (station: Location) => void;
+  onSelectionChange: (ids: string[]) => void;
   onBackToComparison: () => void;
 
   selectedId: string | null;
@@ -54,7 +56,10 @@ export function ResultsPanel({
   const focusDetail = useRef(false);
   const returnToStation = useRef<string | null>(null);
 
-  const all = locations.length > 0 && state.selected.length === locations.length;
+  const visibleStations = state.comparing
+    ? locations.filter((row) => state.selected.includes(row.id))
+    : locations;
+  const all = visibleStations.length > 0 && state.selected.length === visibleStations.length;
 
   const indexRows = state.index?.rows ?? [];
 
@@ -84,7 +89,7 @@ export function ResultsPanel({
           : (row?.components[Number(key.split('-')[1])] ?? null);
   };
 
-  const sorted = [...locations].sort((a, b) => {
+  const sorted = [...visibleStations].sort((a, b) => {
     const av = value(a.id, state.sortKey),
       bv = value(b.id, state.sortKey);
 
@@ -227,11 +232,12 @@ export function ResultsPanel({
                   if (input) input.indeterminate = state.selected.length > 0 && !all;
                 }}
                 type="checkbox"
-                aria-label="Select all stations for export"
+                aria-label="Select all visible stations"
+                title="Select all visible stations for map highlighting, comparison and export"
                 checked={all}
                 onChange={(event) =>
-                  state.setSelected(
-                    event.currentTarget.checked ? locations.map((row) => row.id) : [],
+                  onSelectionChange(
+                    event.currentTarget.checked ? visibleStations.map((row) => row.id) : [],
                   )
                 }
               />
@@ -291,10 +297,11 @@ export function ResultsPanel({
               <td className="frozen-check">
                 <input
                   type="checkbox"
-                  aria-label={`Export ${station.name}`}
+                  aria-label={`Select ${station.name}`}
+                  title="Highlight on the map and select for comparison and export"
                   checked={state.selected.includes(station.id)}
                   onChange={(event) =>
-                    state.setSelected(
+                    onSelectionChange(
                       event.currentTarget.checked
                         ? [...state.selected, station.id]
                         : state.selected.filter((id) => id !== station.id),

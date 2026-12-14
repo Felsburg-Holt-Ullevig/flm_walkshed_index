@@ -18,6 +18,7 @@ export function useConceptResults(
   });
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
   const [mappedIndex, setMappedIndex] = useState('overall');
   const [sortKey, setSortKey] = useState('overall');
   const [sortDirection, setSortDirection] = useState<'ascending' | 'descending'>('descending');
@@ -86,6 +87,7 @@ export function useConceptResults(
     setIndex(null);
     setTransit({ existing: null, forecast: null });
     setSelected([]);
+    setComparing(false);
     setMappedIndex('overall');
     setSortKey('overall');
     setSortDirection('descending');
@@ -106,6 +108,8 @@ export function useConceptResults(
       setIndex(previous.current);
     },
     selected,
+    comparing: comparing && selected.length > 0,
+    setComparing,
     setSelected,
     mappedIndex,
     setMappedIndex,
@@ -122,6 +126,7 @@ export function useConceptResults(
       setIndex(document.index);
       setTransit(document.transit);
       setSelected(document.view.exportIds);
+      setComparing(false);
       setMappedIndex(document.view.mappedIndex);
       setSortKey(document.view.sortKey);
       setSortDirection(document.view.sortDirection);

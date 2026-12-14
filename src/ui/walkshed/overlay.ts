@@ -29,7 +29,7 @@ const SELECTED_COLOR = '#c2410c';
 
 export interface StreetOverlayOptions {
   scoreColors?: readonly { id: string; color: string }[] | undefined;
-  selectedStationId?: string | null;
+  selectedStationIds?: readonly string[];
   visible?: boolean;
   /** Every loaded street, drawn faintly beneath the reachable ones. */
   downloaded?: readonly LineFeature[] | null;
@@ -59,6 +59,11 @@ export function walkshedOverlay(
 ): OverlayStyle {
   const downloaded = options.downloaded ?? null;
   const selected = options.selectedFsId ?? null;
+  const highlighted = [
+    'in',
+    ['get', 'locationId'],
+    ['literal', options.selectedStationIds ?? []],
+  ] as const;
   const scored = options.scoreColors ?? [];
   const colors = scored.length
     ? [
@@ -102,20 +107,10 @@ export function walkshedOverlay(
         layout: {
           visibility: options.visible === false ? 'none' : 'visible',
           'line-join': 'round',
-          'line-sort-key': [
-            'case',
-            ['==', ['get', 'locationId'], options.selectedStationId ?? ''],
-            1,
-            0,
-          ],
+          'line-sort-key': ['case', highlighted, 1, 0] as unknown as number,
         },
         paint: {
-          'line-color': [
-            'case',
-            ['==', ['get', 'locationId'], options.selectedStationId ?? ''],
-            '#e57200',
-            '#416984',
-          ] as unknown as string,
+          'line-color': ['case', highlighted, '#e57200', '#416984'] as unknown as string,
           'line-width': 2.5,
         },
       },
