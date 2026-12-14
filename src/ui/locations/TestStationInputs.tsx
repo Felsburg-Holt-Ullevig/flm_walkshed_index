@@ -59,10 +59,10 @@ export function TestStationInputs({
     stations.every(({ id }) => loaded.some((station) => station.id === id));
   return (
     <div className="test-stations">
-      <h2 className="test-stations-heading">Test examples</h2>
-      <div className="button-row">
+      <h2 className="test-stations-heading">Testing: Use Example Stations</h2>
+      <div className="station-entry-actions">
         <label>
-          <strong>App testing:</strong> use these placeholder station locations for testing
+          <strong>App Beta Testing:</strong> Use these example station locations for testing
           <select value={example} onChange={(event) => setExample(event.currentTarget.value)}>
             {examples.map(({ id, label }) => (
               <option key={id} value={id}>
