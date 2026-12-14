@@ -1,5 +1,10 @@
 # Walk tile build
 
+Purpose: Describes the offline walk-tile build and its outputs.
+Status: Current
+Read when: Building or changing walk-tile releases.
+Skip when: Reading tiles only; see the contracts/walk-tiles/v0 reader guide.
+
 The [version 0 reader guide](../contracts/walk-tiles/v0/README.md) describes the
 folder layout, every field, boundary rules, graph reconstruction and a worked
 example without requiring access to the builder code.

@@ -1,5 +1,9 @@
 # Developer and reviewer guide
 
+Purpose: Describes repository setup, commands, roles, review, commit identity and automated checks for developers and reviewers.
+Status: Current
+Read when: Setting up the toolchain, preparing or reviewing a branch or pull request, or checking where files belong.
+
 ## What exists today
 
 The repository has a React/TypeScript/Vite prototype, shared contribution guidance, lint, typecheck, and build checks, and a CI workflow that deploys a development preview. It now includes an experimental validated network-package loader and source-node reachability harness. See [local browser review](pipeline/browser-network-review.md) for setup, literal results and limitations. The [architecture overview](architecture_overview.md) describes the boundary between implemented structure and planned capabilities, and [requirements](docs/requirements.md) lists what the finished application must do.
@@ -38,6 +42,7 @@ Run these from the repository root.
 | `pnpm install --frozen-lockfile` | Installs the exact dependency graph from the lockfile |
 | `pnpm dev` | Serves the development page at `http://127.0.0.1:5173/` until stopped |
 | `pnpm lint` | Reports formatting and lint problems, if any |
+| `pnpm docs:check` | Reports Markdown convention problems (headers, links, indexes, decision records), if any; see [`docs/README.md`](docs/README.md) |
 | `pnpm format` | Applies automatic formatting and safe lint fixes |
 | `pnpm typecheck` | Reports TypeScript errors, if any, without emitting files |
 | `pnpm build` | Runs typechecking and creates `dist/` static assets |

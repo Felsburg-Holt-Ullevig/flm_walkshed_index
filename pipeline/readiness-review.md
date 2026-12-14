@@ -1,5 +1,10 @@
 # Environment and source readiness review
 
+Purpose: Records the Task 1.4 readiness findings and the Gate 1 and Gate 2 dispositions.
+Status: Current
+Read when: Checking accepted gate dispositions and source limitations before regional work.
+Skip when: Working on code that does not depend on gate status.
+
 Date: November 2, 2026. Task 1.4. Disposition: review complete; Gate 1 accepted by the developer on November 2, 2026 for contract development with the documented limitations. This review does not approve source hashes, methodology, or redistribution.
 
 ## Evidence and results

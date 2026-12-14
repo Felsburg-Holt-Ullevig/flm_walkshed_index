@@ -1,6 +1,8 @@
 # Methodology
 
-Status: no approved method. The application implements no FLM formulas or GIS calculations yet.
+Purpose: Holds the written method for the index and the rules that govern which definitions may be implemented.
+Status: Current. No approved method. The application implements no FLM formulas or GIS calculations yet.
+Read when: Implementing or changing a calculation, scoring rule, snapping rule or experimental policy.
 
 No reference implementation exists: the original ArcGIS model is not available. The method will be written in this document, approved by the designated methodology approver and CDOT reviewers, and verified against independent reference calculations (see [validation](validation.md)).
 

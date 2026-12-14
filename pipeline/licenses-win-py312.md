@@ -1,5 +1,10 @@
 # Python wheel license inventory
 
+Purpose: Inventories the license metadata of the locked Python wheels.
+Status: Current
+Read when: Reviewing or updating Python dependency licenses.
+Skip when: Working on code that does not change dependencies.
+
 Target: Windows x86-64, CPython 3.12.14. License values come from each downloaded wheel's METADATA; listed license files are included in that wheel.
 This inventory records Python distributions and bundled license files. Native runtime versions are reported separately by `doctor`; review any new wheel or bundled native component before adopting a later lock.
 

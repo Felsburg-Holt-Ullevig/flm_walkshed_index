@@ -1,6 +1,9 @@
 # Regional extractor implementation brief
 
-Status: task 2.2 implementation is complete for synthetic PBF inputs. The `extract` CLI implements [source-network-1](source-network-contract.md), uses an inventory-linked pinned source, and promotes only validated outputs. No real regional extraction has run because source hashes remain unpinned and source acceptance is pending. GeoPackage export follows in task 2.3.
+Purpose: Implementation brief for the regional OSM extractor (Task 2.2) and its preconditions.
+Status: Implemented. Task 2.2 implementation is complete for synthetic PBF inputs. The `extract` CLI implements [source-network-1](source-network-contract.md), uses an inventory-linked pinned source, and promotes only validated outputs. No real regional extraction has run because source hashes remain unpinned and source acceptance is pending. GeoPackage export follows in task 2.3.
+Read when: Changing or auditing the `extract` command, or checking how extraction was specified.
+Skip when: Working on routing, Census data or the browser UI.
 
 The existing `prototype-config-1` format remains unchanged. The `extract` command takes the accepted `source-inventory.json` and its `run-report.json` as required CLI paths, and verifies their file hash, config hash, source record, full OSM counts, and current code identity before processing.
 

@@ -1,6 +1,10 @@
 # Brief 0001: Workspace layout, point inputs and interface foundations
 
-Status: Ready for implementation
+Purpose: Specifies the original workspace layout, point inputs and interface foundations.
+Status: Implemented
+Read when: Tracing why an interface element is specified as it is.
+Skip when: Making a new interface change; use [design guidelines](../../guidelines.md).
+
 Date: 2026-12-07
 Design direction: approved by the project lead (color option A, layout as drawn in `mockups/`)
 

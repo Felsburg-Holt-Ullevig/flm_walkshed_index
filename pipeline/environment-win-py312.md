@@ -1,5 +1,10 @@
 # Offline Python environment
 
+Purpose: Records the locked Windows/CPython 3.12 environment, lock procedure and commands for offline preparation.
+Status: Current
+Read when: Creating, updating or debugging the pipeline Python environment.
+Skip when: Working on browser/TypeScript code only.
+
 The offline preparation package targets Windows x86-64 and CPython 3.12.14. `doctor` checks the runtime. The `.venv/` environment is ignored by Git; package versions and wheel hashes are recorded in [`requirements-win-py312.lock.txt`](requirements-win-py312.lock.txt), Task 5.2 adds the complete schema-validator dependency set in [`requirements-package-win-py312.lock.txt`](requirements-package-win-py312.lock.txt), and the pip bootstrap is separately pinned in [`requirements-bootstrap-win-py312.lock.txt`](requirements-bootstrap-win-py312.lock.txt).
 
 ## Create the environment

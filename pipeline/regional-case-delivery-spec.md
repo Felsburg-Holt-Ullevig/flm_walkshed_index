@@ -1,5 +1,10 @@
 # Regional case-only inspection delivery
 
+Purpose: Specifies the case-only regional inspection delivery adapter.
+Status: Current
+Read when: Producing or changing bounded partial KMZ views of regional cases.
+Skip when: Working on the complete canonical or GeoPackage export.
+
 ## Purpose and authority
 
 Provide small local Google Earth views of selected source objects when the complete regional dataset exceeds the core KMZ export limits. The developer selected case-only packets explicitly marked as partial views. This adapter does not change the canonical source-network contract, interpret access, repair topology, or approve Gate 2.

@@ -1,5 +1,10 @@
 # Experimental internal routing graph
 
+Purpose: Specifies the experimental internal routing graph builder, outputs and failure behavior.
+Status: Current
+Read when: Changing or reviewing the `graph` command or its outputs.
+Skip when: Working on the browser package contract.
+
 Version: `experimental-routing-graph-1`. Implemented in Task 3.3. This is an offline inspection and preparation contract, pending Gate 3 review. It is independent of NetworkX and is not the Phase 5 browser release contract. No authoritative CDOT methodology or route completeness is established.
 
 ## Inputs and provenance

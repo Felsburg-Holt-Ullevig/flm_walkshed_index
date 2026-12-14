@@ -1,5 +1,10 @@
 # Local GeoPackage FeatureServer
 
+Purpose: Explains the local GeoPackage FeatureServer helper program.
+Status: Current
+Read when: Running or changing the local FeatureServer helper.
+Skip when: Working on code that does not use a local GeoPackage.
+
 A small program that lets the app read street lines from a GeoPackage file
 (`.gpkg`) on your own computer. It answers the same kind of web requests as an
 ArcGIS "FeatureServer", so the app can treat your file like an online street

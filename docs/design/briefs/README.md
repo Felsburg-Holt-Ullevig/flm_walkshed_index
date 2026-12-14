@@ -1,5 +1,9 @@
 # Design briefs
 
+Purpose: Explains how interface design briefs are written, numbered and implemented, and lists each brief with its status.
+Status: Current
+Read when: Writing or implementing a design brief, or finding which brief specified an interface change.
+
 A brief is the complete specification for one interface change, written so that an implementer does not need to make design decisions. Each brief has its own folder, numbered in order:
 
 ```text

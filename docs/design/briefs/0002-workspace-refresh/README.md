@@ -1,6 +1,10 @@
 # Brief 0002. Workspace refresh: header, point upload, results drawer, sample index and project files
 
+Purpose: Specifies the header, point upload, results drawer, sample index and project file changes to the workspace.
 Status: Implemented
+Read when: Tracing why an interface element is specified as it is.
+Skip when: Making a new interface change; use [design guidelines](../../guidelines.md).
+
 Base: `main` at `6a71bcc` (after PRs #30 and #31)
 Applies: [design guidelines](../../guidelines.md), [AGENTS.md](../../../../AGENTS.md)
 

@@ -1,5 +1,10 @@
 # Offline data preparation
 
+Purpose: Entry point and command guide for the offline Python data-preparation pipeline.
+Status: Current
+Read when: Running, resuming or extending any offline pipeline stage, or finding which pipeline document governs a stage.
+Skip when: Working only on browser/TypeScript code that does not touch prepared data.
+
 The [readiness review](readiness-review.md) records task 1.4 findings and the limitations accepted for Gate 1 and Gate 2. The developer accepted Gate 2 for the inspected regional source package on November 3, 2026. Task 2.2 implements regional extraction; the accepted local OSM source has a fresh inventory, extraction and GeoPackage export. Its hash is held in ignored run configuration; the shared discovery example remains unpinned.
 
 Offline preparation runs as a Python package under `pipeline/src/flm_pipeline/`. It provides strict TOML configuration checks, an environment doctor, a bounded source/GeoPackage smoke run, a full local source inventory, inventory-linked regional extraction, a GeoPackage exporter for GIS inspection, an experimental pedestrian policy classifier with audit outputs, a directed graph builder, and a bounded experimental regional traversal runner. The traversal results remain incomplete diagnostics; they are not approved complete walksheds.

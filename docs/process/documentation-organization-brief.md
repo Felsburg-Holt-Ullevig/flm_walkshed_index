@@ -1,6 +1,10 @@
 # Documentation organization and agent reading routes: implementation brief
 
-Status: Proposed. Requires project lead approval before phase 2 changes `AGENTS.md`.
+Purpose: Specifies document headers, the documentation index and reading routes, scoped instruction files, the policy/records split and `pnpm docs:check`.
+Status: Implemented. All five phases; see [decision 0029](../decisions/0029-documentation-headers-and-reading-routes.md)
+Read when: Tracing why the documentation conventions are as they are.
+Skip when: Following the conventions; use [`docs/README.md`](../README.md).
+
 Prepared: 2026-12-14
 Approver: project lead
 
@@ -136,7 +140,7 @@ This changes shared agent policy. Do not merge without the project lead's writte
 
 Replace step 2 with:
 
-> 2. Read `DEVELOPER.md` and `docs/requirements.md`. Then follow the reading route for the task type in [`docs/README.md`](docs/README.md), plus any documents the issue lists under "Governing documents". Skip documents whose header says to skip them for this kind of task.
+> 2. Read `DEVELOPER.md` and `docs/requirements.md`. Then follow the reading route for the task type in `docs/README.md`, plus any documents the issue lists under "Governing documents". Skip documents whose header says to skip them for this kind of task.
 
 Steps 1, 3 and 4 stay as they are. Change no other section of `AGENTS.md` in this phase except item 4.4 below.
 

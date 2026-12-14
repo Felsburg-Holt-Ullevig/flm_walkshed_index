@@ -1,5 +1,10 @@
 # Experimental graph policy review
 
+Purpose: Records the Task 3.4 review of the experimental routing graph against pinned reference rules.
+Status: Historical record
+Read when: Tracing how the policy 0.2 graph findings were reached or reproducing that comparison.
+Skip when: Working on current policy or graph rules; see pedestrian-policy.md and routing-graph-contract.md.
+
 Task 3.4 uses `pipeline/tools/review_graph.py` to inspect a frozen `experimental-routing-graph-1` product. This independently versioned, read-only adapter follows the same separation as the regional inspection delivery tool. It does not change the upstream implementation identity, accepted policy, source extraction, or graph. Its source and test SHA-256 values are recorded separately in the review report. Tests are under `pipeline/tools/tests/`; the shared pytest policy in [validation](../docs/validation.md) applies.
 
 ## Reproduction

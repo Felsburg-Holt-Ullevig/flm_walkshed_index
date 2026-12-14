@@ -1,5 +1,10 @@
 # Local allocation measurements v1
 
+Purpose: Describes the local allocation measurements v1 boundary and its weights schema.
+Status: Current
+Read when: Reading or writing allocation weight files.
+Skip when: Working on the network package contract.
+
 This boundary is separate from the network-package v1 manifest. It is not a
 browser release, scoring contract, or public data product.
 

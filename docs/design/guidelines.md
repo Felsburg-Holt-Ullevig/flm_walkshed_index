@@ -1,6 +1,9 @@
 # Interface design guidelines
 
-Status: Working draft; the project lead approves changes
+Purpose: Defines how the interface looks, reads and behaves, so new features fit the same workspace.
+Status: Current. Working draft; the project lead approves changes
+Read when: Making any interface change, adding a component, or choosing tokens and copy.
+
 Updated: 2026-12-11
 First applied by: [brief 0001](briefs/0001-workspace-layout/README.md)
 

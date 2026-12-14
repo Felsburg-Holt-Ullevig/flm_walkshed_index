@@ -1,6 +1,10 @@
 # Experimental routing references
 
-Version: `routing-references-1`. Status: accepted experimental references and tolerances for prototype testing on November 3, 2026. Acceptance authorizes Tasks 4.2 and 4.3 within this scope; it does not approve authoritative methodology or complete regional analysis. Gate 3 is accepted for policy 0.3 and documented diagnostic limitations.
+Version: `routing-references-1`.
+Purpose: Specifies the accepted experimental routing references and tolerances.
+Status: Current. Accepted experimental references and tolerances for prototype testing on November 3, 2026. Acceptance authorizes Tasks 4.2 and 4.3 within this scope; it does not approve authoritative methodology or complete regional analysis. Gate 3 is accepted for policy 0.3 and documented diagnostic limitations.
+Read when: Writing or checking routing reference tests and benchmark settings.
+Skip when: Working on source extraction or Census data.
 
 Companions: [reference data](fixtures/routing-references-v1.json), [accepted benchmark settings](config/routing-benchmarks.v1.toml), [accepted reference manifest](fixtures/routing-reference-acceptance-v1.json), [source fixtures](fixtures/routing-source-cases-v1.json), [graph contract](routing-graph-contract.md), [policy](pedestrian-policy.md), and [validation policy](../docs/validation.md).
 

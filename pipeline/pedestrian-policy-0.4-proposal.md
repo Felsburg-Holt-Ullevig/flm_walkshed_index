@@ -1,6 +1,9 @@
 # Pedestrian policy 0.4 — proposed revision
 
-Status: **proposal for implementation**, developer direction recorded 2026-12-04. Not yet accepted as policy. The governing rules remain [`pedestrian-policy.md`](pedestrian-policy.md) (0.3) until this revision is implemented, reviewed and accepted. Acceptance requires the method owner's approval, a decision record, and a new rule/scenario version (`pedestrian-policy-0.4` / `public-walk-experiment-0.4`).
+Purpose: Proposes revision 0.4 of the pedestrian policy to resolve unknown categories.
+Status: Proposed. **proposal for implementation**, developer direction recorded 2026-12-04. Not yet accepted as policy. The governing rules remain [`pedestrian-policy.md`](pedestrian-policy.md) (0.3) until this revision is implemented, reviewed and accepted. Acceptance requires the method owner's approval, a decision record, and a new rule/scenario version (`pedestrian-policy-0.4` / `public-walk-experiment-0.4`).
+Read when: Evaluating or implementing the proposed 0.4 policy changes.
+Skip when: Working under the current accepted policy 0.3.
 
 ## Purpose
 

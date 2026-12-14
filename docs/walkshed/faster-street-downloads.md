@@ -1,6 +1,10 @@
 # Faster street downloads: implementation brief
 
-Status: Ready for implementation
+Purpose: Specifies parallel Run downloads and faster background downloads of walkshed street squares.
+Status: Implemented. Both phases are in the code (decision 0028); ArcGIS Online measurements and quota confirmation remain pending
+Read when: Tracing why street downloads use these concurrency and retry limits.
+Skip when: Making unrelated changes; use [decision 0028](../decisions/0028-parallel-street-downloads.md) for the current limits.
+
 Base: `main` at 6a71bcc
 Scope: walkshed street downloads only. No change to the walkshed method, results, interface layout or the street source.
 
@@ -350,7 +354,7 @@ Add to `engine.test.ts`:
 In the phase 2 PR:
 
 - Finish the decision record (§7) with the phase 2 rows and both measurements, and move it into `docs/decisions/` with the next free number. That is 0028 if brief 0002's records 0024–0027 have merged first; otherwise use the next unused number and update the link in [`docs/decisions/README.md`](../decisions/README.md).
-- [Decision 0017](../decisions/0017-experimental-browser-walkshed-polygons.md): add to the Status line "; background download limits in Runtime are superseded by [00NN](00NN-parallel-street-downloads.md)". Do not edit 0017's body.
+- [Decision 0017](../decisions/0017-experimental-browser-walkshed-polygons.md): add to the Status line `; background download limits in Runtime are superseded by [00NN](00NN-parallel-street-downloads.md)`. Do not edit 0017's body.
 - [`implementation-plan.md`](implementation-plan.md) is the record of the original plan; do not edit it.
 
 ## 6. Measurement

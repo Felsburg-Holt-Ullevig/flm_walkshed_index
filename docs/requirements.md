@@ -1,5 +1,9 @@
 # Requirements
 
+Purpose: Lists the stable requirement IDs and scope of what the finished application must do.
+Status: Current
+Read when: Referencing or updating a requirement, or checking the scope of a task.
+
 Requirement IDs are stable; do not renumber them. Reference them in issues and pull requests. Status values: Not started, In progress, Met (link the evidence), Deferred (link the decision).
 
 | ID | Requirement | Status | Evidence / notes |
