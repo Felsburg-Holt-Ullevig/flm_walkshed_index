@@ -1,6 +1,6 @@
 # Scoped instructions: `pipeline/`
 
-These add to the root [`AGENTS.md`](../AGENTS.md). Shared rules are not repeated here.
+These add to the root [`AGENTS.md`](../AGENTS.md).
 
 - Start from [`README.md`](README.md): it is the command guide and says which pipeline document governs each stage.
 - The current pedestrian policy is [`pedestrian-policy.md`](pedestrian-policy.md) (0.3). Version 0.2 is superseded and 0.4 is a proposal; check each document's `Status:` header before relying on it.

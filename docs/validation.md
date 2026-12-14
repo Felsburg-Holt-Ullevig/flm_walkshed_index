@@ -4,68 +4,69 @@ Purpose: Sets the verification policy and the evidence each kind of change needs
 Status: Current
 Read when: Choosing checks for a change, writing a verification report, or reviewing benchmark or acceptance evidence.
 
-The [Larimer build guide](../pipeline/larimer-compact.md) describes local
-GeoPackage checks and the status of walkshed and hosting validation.
-
-This is the verification policy for all agents. Tool-specific instruction files must not weaken or duplicate it.
-
 ## Checks available now
 
-- `pnpm docs:check` checks Markdown conventions: document headers, relative links and anchors, the [documentation index](README.md), decision records and their index, and the design briefs index. With `DOCS_CHECK_BASE` set to a Git ref, it also checks that accepted decision records changed only their Status and Date lines and that requirement IDs were not removed or reordered. CI runs it in **Verify foundation** against the pull request's base branch.
-- `pnpm lint` runs Biome formatting and lint checks, including recommended accessibility rules and a rule preventing `src/domain/` from importing React, UI, adapters, application, or worker modules.
-- `pnpm typecheck` runs TypeScript under four configurations (browser app, build tooling, domain modules, and tests) without emitting files.
-- `pnpm build` performs the same typecheck and creates the static build.
-- pnpm schema:check verifies that the generated package contract types match the schema.
-- pnpm test runs the Vitest suite.
-- pnpm test:browser runs the Playwright Chromium suite against the built application. Run pnpm build first and install Chromium with pnpm exec playwright install chromium if needed.
-- GitHub Actions runs lint, schema checks, unit tests, and the build in **Verify foundation**. **Verify offline pipeline** runs the locked Python suites and tests the built application in Chromium with synthetic fixtures.
+| Command | What it checks |
+|---|---|
+| `pnpm docs:check` | Markdown headers, relative links and anchors, the [documentation index](README.md), decision records and their index, and the design briefs index. With `DOCS_CHECK_BASE` set to a Git ref, it also fails if an accepted decision record changed beyond its Status and Date lines, or if requirement IDs were removed or reordered. |
+| `pnpm lint` | Biome formatting and lint, including the recommended accessibility rules and the `src/domain/` import restriction |
+| `pnpm typecheck` | TypeScript under four configurations (browser app, build tooling, domain modules and tests), without emitting files |
+| `pnpm build` | The same typecheck, then the static build |
+| `pnpm schema:check` | The generated package contract types match the schema |
+| `pnpm test` | The Vitest suite |
+| `pnpm test:browser` | The Playwright Chromium suite against the built application. Run `pnpm build` first. If Chromium is missing, run `pnpm exec playwright install chromium`. |
+| `python -m pytest pipeline/tests pipeline/tools/tests -q` | The offline pipeline suites. Use the locked Windows environment's Python; see [the environment guide](../pipeline/environment-win-py312.md). |
 
-For UI changes, inspect the running application at desktop and narrow widths and exercise keyboard interactions alongside the automated checks.
-
-## Test tooling
-
-The isolated offline Python package uses pytest for configuration, source validation, GIS I/O, source-network GeoPackage round-trips, and worker/report failure tests. Run `.venv/Scripts/python.exe -m pytest pipeline/tests` locally on the supported Windows environment. Keep statewide files out of CI; use synthetic fixtures. This scoped addition does not replace the frontend policy below. The current GitHub workflow runs the locked Python suites and synthetic package checks.
-
-The project uses Vitest for unit and integration tests and Playwright for browser tests (see [decision 0006](decisions/0006-test-tooling-introduced-with-the-first-testable-behavior.md)). Pure analytical tests and pinned deterministic integration fixtures run in ordinary CI. Live external-service checks run separately from the required CI checks and report service availability separately from application regressions.
-
-Map shell checks: Vitest covers the OIT vector style adapter (URL resolution, ID prefixing, label offsets, local font substitution, early style requests, rejected inputs, fetch failures and cancellation), style composition (overlay order and persistence across basemaps), the style variants and colour conversion, the walkshed label preset, and the place-label file (points inside Colorado, a style for every place type, city labels near their centres, OpenStreetMap-sourced neighbourhoods without historic districts or repeats). `tests/browser/shell.spec.ts` replaces the state services with local stand-ins and checks basemap loading, switching styles and labels and restoring them from the address, unavailable and partly failed basemaps, switching to the alternates, loading from a subdirectory, keyboard use of the analysis steps, Help and Map Layers, reflow at 390 and 320 CSS pixels, the desktop breakpoint at 768 CSS pixels, saved-point framing, map zoom, layer visibility, and forced-colors control boundaries. The workspace browser suites cover coordinate entry and editing, in-row renaming, the six-row Points list, point file uploads and the CSV template, project save and open, sidebar and Results drawer resizing, walkshed freshness, and Clear All with undo. The coordinate, point bounds and map message unit suites cover their pure validation and selection rules. Browser tests block the basemap service worker so the stand-ins are not bypassed, except `tests/browser/basemap-usage.spec.ts`, which allows it against the production preview and checks that Developer Settings reports basemap requests and bytes counted by it. Its caching behaviour has no automated test. `tests/browser/live-basemap.spec.ts` contacts the real services only when `FLM_LIVE_SERVICES=1`. These checks do not establish WCAG conformance, other browser engines or performance on the CDOT host.
+CI runs these on pull requests; see "Automated checks and deployment" in [`DEVELOPER.md`](../DEVELOPER.md).
 
 ## Verification by change
 
 | Change | Required evidence |
 |---|---|
-| Documentation | `pnpm docs:check`; proofreading, source accuracy, policy/architecture consistency |
-| TypeScript/configuration | Lint; typecheck; production build for app/config/dependency changes |
-| UI/map | Typecheck/build, actual desktop/narrow visual inspection, keyboard behavior, relevant browser regressions as introduced |
-| Calculations | Focused independent/unit fixtures, reviewed numerical differences, method version and approved baseline |
-| Data/pipeline/schema | Source inventory, package validation, pipeline tests, real app-loader compatibility, benchmark comparison |
-| Offline KML/KMZ inspection | Synthetic pipeline tests; independent XML/evidence/hash/count checks; actual Google Earth UI loading, folder toggles and selection recorded separately as manual evidence |
-| Storage/session/worker | Contract tests and real browser round-trip/reload/failure or job-ordering tests |
-| Deployment | Exact built artifact, base/subdirectory paths, host/data access, output checks, release identity and rollback |
+| Documentation | `pnpm docs:check`; proofreading; accuracy against sources; consistency with policy and architecture |
+| TypeScript/configuration | Lint; typecheck; production build for app, configuration or dependency changes |
+| UI/map | Typecheck and build; inspection of the running app at desktop and narrow widths (report the widths and what was checked); keyboard behavior; browser tests for the changed behavior |
+| Calculations | Focused unit fixtures; reviewed numerical differences; method version; approved baseline |
+| Data/pipeline/schema | Source inventory; package validation; pipeline tests; compatibility with the real app loader; benchmark comparison |
+| Offline KML/KMZ inspection | Synthetic pipeline tests; independent XML, evidence, hash and count checks; loading, folder toggles and selection in Google Earth, recorded separately as manual evidence |
+| Storage/session/worker | Contract tests; real browser round-trip, reload, failure or job-ordering tests |
+| Deployment | The exact built artifact; base and subdirectory paths; host and data access; output checks; release identity and rollback |
 
-Add meaningful tests with the first nontrivial behavior, using repository scripts verified for the chosen tools.
+## Test tooling
+
+- Vitest runs unit and integration tests. Playwright runs browser tests ([decision 0006](decisions/0006-test-tooling-introduced-with-the-first-testable-behavior.md)). Pytest runs the offline pipeline tests.
+- Pure analytical tests and pinned deterministic fixtures run in ordinary CI.
+- CI uses synthetic fixtures only. Statewide files stay out of CI.
+- Live external-service checks run outside the required CI checks. Their failures report service availability, not application regressions.
+
+Limits of the browser tests:
+
+- They block the basemap service worker so the local stand-ins are used. The exception, `tests/browser/basemap-usage.spec.ts`, checks the traffic counts in Developer Settings. Caching itself has no automated test.
+- `tests/browser/live-basemap.spec.ts` contacts the real services only when `FLM_LIVE_SERVICES=1`.
+- They do not establish WCAG conformance, behavior in other browser engines, or performance on the CDOT host.
+
+[Validation records](validation-records.md#map-shell-test-coverage-december-2026) list what each suite covers.
 
 ## Analytical benchmark governance
 
-Golden expectations preserve an accepted output; they do not independently establish that the method is correct. An authoritative fixture needs approved method/source versions, inputs/settings, independently reviewed reference outputs, tolerances, reviewer, and approval date.
-
-On failure, explain whether the cause is a regression, approved method/data change, environment variability, or invalid reference. Agents may propose a baseline change but may not approve it themselves. Preserve prior expectations and obtain the designated methodology/data owner's approval before replacing them.
+- Expected ("golden") values preserve an accepted output. They do not show that the method is correct.
+- An authoritative benchmark records its inputs and settings, method and source versions, tool and version, reference outputs, tolerances, reviewer and approval date. Someone independent of the implementation reviews the reference outputs.
+- When a benchmark fails, say which cause applies: a regression, an approved method or data change, environment variation, or a wrong reference.
+- Agents may propose a new baseline but may not approve it. Keep the previous expected values until the methodology or data owner approves the replacement.
 
 ### Reference benchmarks without a reference model
 
-No reference model exists (see [methodology](methodology.md)), so references come from:
+No reference model exists (see [methodology](methodology.md)). References come from:
 
-- Hand-calculated tiny networks.
-- An independent reproduction of sample walksheds with a desktop GIS or a separate Python workflow. It is built separately from the application code and covers urban, suburban-with-barriers, rural, and near-data-boundary origins.
-- Expert review of the resulting maps.
-
-For each benchmark, record inputs, tool and version, settings, outputs, tolerances, reviewer, and approval date.
+- hand-calculated tiny networks;
+- an independent reproduction of sample walksheds in desktop GIS or a separate Python workflow, built apart from the application code, covering urban, suburban-with-barriers, rural and near-data-boundary origins;
+- expert review of the resulting maps.
 
 ### Property checks
 
-Include these once routing exists:
+Add these once routing exists:
 
-- A larger time budget never reduces reachability under a fixed network and cost model.
+- A larger time budget never reduces reachability for a fixed network and cost model.
 - Station order does not change ID-associated results.
 - A duplicate station does not increase unique-coverage totals.
 - A partitioned network and the unpartitioned network give the same reachable set within tolerance.
@@ -74,22 +75,21 @@ Include these once routing exists:
 ### Geometry comparison
 
 - Compare reachable edges and costs separately from polygons and downstream metrics.
-- Compare polygons by validity, area, symmetric difference, and coverage of critical points.
-- Never use screenshots, total area alone, or vertex order as the primary test.
-
-Candidate GIS cases include disconnected networks, bridges versus at-grade crossings, out-of-coverage origins, partition boundaries, partial edges, holes/barriers, overlap, suppressed/missing values, ties, and zero denominators.
+- Compare polygons by validity, area, symmetric difference and coverage of critical points.
+- Never use screenshots, total area alone or vertex order as the primary test.
+- Candidate cases: disconnected networks, bridges versus at-grade crossings, out-of-coverage origins, partition boundaries, partial edges, holes and barriers, overlap, suppressed or missing values, ties, and zero denominators.
 
 ### Test real implementations
 
-Exercise the real data loader and the real worker, not only in-memory stand-ins. Check that worker and direct calculations agree for identical inputs.
+Exercise the real data loader and the real worker, not only in-memory stand-ins. Check that the worker and direct calculations agree for identical inputs.
 
 ## Browsers and accessibility
 
 - Test on the agreed browser list, with real Microsoft Edge where relevant.
 - The conformance target is in requirement R-09 (WCAG 2.1 AA minimum, 2.2 AA target; see [requirements](requirements.md)).
-- Check keyboard-only operation, focus visibility, status announcements, contrast, and noncolor cues.
-- Review PDF output for tags, reading order, and table structure.
-- Keep accessible result tables and keyboard alternatives in scope when map interaction is implemented.
+- Check keyboard-only operation, focus visibility, status announcements, contrast and cues that do not rely on colour.
+- Review PDF output for tags, reading order and table structure.
+- Keep accessible result tables and keyboard alternatives in scope for map interaction.
 - Automated checks alone do not establish conformance.
 
 ## Input robustness
@@ -103,27 +103,20 @@ Exercise the real data loader and the real worker, not only in-memory stand-ins.
 ## Performance evidence
 
 - Measure 1 and 10 stations, with 50 as a stress case.
-- Record hardware, browser, cold or warm cache, downloaded bytes, peak memory, and time to results.
+- Record hardware, browser, cold or warm cache, downloaded bytes, peak memory and time to results.
 - A CI timing on one runner is not a capacity claim.
-
-## Data source acceptance
-
-Before a data source is adopted beyond a prototype, record its license, attribution requirements, and any share-alike obligations that affect published data releases (for example, the ODbL for OpenStreetMap-derived data).
 
 ## Human acceptance and closeout
 
-Report exact commands and outcomes as pass, fail, or not run. For visual changes, report viewport widths and what was inspected. Preserve relevant failures and limitations rather than treating an unavailable check as success.
+Before client acceptance, agree the supported browsers, dataset and input limits, performance thresholds, accessibility version and level, and the PDF review process.
 
-Before client acceptance, agree supported browsers, dataset/input limits, performance thresholds, accessibility version/level, and the PDF review process.
-
-A release needs the source commit, artifact and data identities, check results, known limitations, and an approved staging/production/rollback process. The foundation workflow publishes only the development preview, not a release.
+Release requirements are in "Deployment, recovery, and handoff" in [`DEVELOPER.md`](../DEVELOPER.md). CI publishes only the development preview, not a release.
 
 ## Records
 
-Checks recorded for individual tasks, features and dated reviews are in [validation records](validation-records.md). They are evidence, not policy, except for the standing rules summarized here.
+[Validation records](validation-records.md) hold the checks run for past tasks, features and dated reviews. They are evidence, not policy, except for these standing rules:
 
-- Accepted experimental routing references: the hand-calculated metric cases, tolerances, 10-minute diagnostic budget, source-node test origin and 100-foot edge-origin experiment are fixed by [the acceptance manifest](../pipeline/fixtures/routing-reference-acceptance-v1.json), and the test loader rejects changed bytes. See [Accepted experimental routing references](validation-records.md#accepted-experimental-routing-references).
-- Frozen graph policy review: preserve the original pedestrian policy 0.2 artifacts and their identities; revised 0.3 counts are an accepted experimental outcome, not a replacement benchmark. See [Frozen graph policy review](validation-records.md#frozen-graph-policy-review).
-- Experimental browser walkshed checks: expected values for the pure walkshed modules are recorded outputs of the geometry package at its pinned version, and a version change requires re-recording with approval. See [Experimental browser walkshed checks](validation-records.md#experimental-browser-walkshed-checks).
-
-See [validation records](validation-records.md) for task and review evidence.
+- Accepted experimental routing references: [the acceptance manifest](../pipeline/fixtures/routing-reference-acceptance-v1.json) fixes the hand-calculated metric cases, tolerances, 10-minute diagnostic budget, source-node test origin and 100-foot edge-origin experiment. The test loader rejects changed bytes. See [Accepted experimental routing references](validation-records.md#accepted-experimental-routing-references).
+- Frozen graph policy review: preserve the original pedestrian policy 0.2 artifacts and their identities. The revised 0.3 counts are an accepted experimental outcome, not a replacement benchmark. See [Frozen graph policy review](validation-records.md#frozen-graph-policy-review).
+- Experimental browser walkshed checks: expected values for the pure walkshed modules are recorded outputs of the geometry package at its pinned version. A version change requires re-recording with approval. See [Experimental browser walkshed checks](validation-records.md#experimental-browser-walkshed-checks).
+- The [Larimer build guide](../pipeline/larimer-compact.md) describes the local GeoPackage checks and the status of walkshed and hosting validation.
