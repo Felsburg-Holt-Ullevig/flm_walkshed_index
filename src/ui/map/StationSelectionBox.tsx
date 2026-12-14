@@ -42,7 +42,13 @@ export function StationSelectionBox({ onFinish }: { onFinish: (box: Box | null) 
       }}
       onPointerCancel={() => onFinish(null)}
     >
-      {box ? <div style={box} /> : <span role="status">Drag a box around station dots</span>}
+      {box ? (
+        <div style={box} />
+      ) : (
+        <span className="visually-hidden" role="status">
+          Drag a box around station dots
+        </span>
+      )}
     </div>
   );
 }

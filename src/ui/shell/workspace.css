@@ -152,8 +152,8 @@
 .map-search {
   position: absolute;
   top: 1rem;
-  left: 1rem;
-  width: min(18rem, calc(100% - 8rem));
+  left: calc(80px + 1.5rem);
+  width: min(18rem, calc(100% - 16rem));
   z-index: 4;
 }
 .workspace-map-controls {
@@ -380,28 +380,31 @@
 .workspace-map-controls > button {
   box-shadow: 0 2px 8px #0002;
 }
-.station-selection-tools {
+.map-pointer-tools {
   position: absolute;
+  top: 1rem;
   left: 1rem;
-  bottom: calc(var(--map-attribution-height, 50px) + 12px);
+  display: grid;
+  gap: 0.4rem;
   z-index: 7;
+}
+.station-selection-tools {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  max-width: max(5rem, calc(100% - 16rem));
-}
-@media (max-width: 48rem) {
-  .station-selection-tools {
-    left: 0.75rem;
-    flex-direction: column-reverse;
-    max-width: max(5rem, calc(100% - 15.25rem));
-  }
-  .station-selection-tools:not(:has(~ .workspace-legend[open])) {
-    max-width: 45%;
-  }
-}
-.station-selection-tools button {
   box-shadow: 0 2px 8px #0002;
+}
+.workspace .station-selection-tools button[aria-pressed="true"] {
+  background: var(--workspace-blue);
+  border-color: var(--workspace-blue);
+  color: white;
+}
+.workspace .results-selection-count button.clear-selection {
+  min-height: 24px;
+  min-width: 24px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 1rem;
+  color: var(--workspace-blue);
 }
 .station-selection-box {
   position: absolute;
@@ -417,15 +420,6 @@
   pointer-events: none;
   border: 2px dashed #15558e;
   background: rgb(46 134 194 / 18%);
-}
-.station-selection-box span {
-  position: absolute;
-  top: 1rem;
-  left: 1rem;
-  padding: 0.5rem;
-  background: white;
-  border-radius: 4px;
-  pointer-events: none;
 }
 :where(.station-selection-box) ~ .workspace-map-controls,
 .station-selection-box ~ .workspace-legend,
@@ -867,6 +861,7 @@
   outline-offset: -3px;
 }
 .workspace .map-area {
+  isolation: isolate;
   flex: 1;
   min-height: 180px;
 }
@@ -1195,13 +1190,17 @@
   .workspace summary:not(:where(.maplibregl-ctrl-attrib-button)) {
     align-content: center;
   }
-  .workspace .map-search {
+  .map-pointer-tools {
     top: 0.75rem;
     left: 0.75rem;
+  }
+  .workspace .map-search {
+    top: 0.75rem;
+    left: calc(80px + 1.25rem);
     width: calc(100% - 8rem);
   }
   .workspace-map-controls {
-    top: 0.75rem;
+    top: 4rem;
     right: 0.75rem;
   }
   .map-feedback {
@@ -1597,4 +1596,11 @@
   display: block;
   width: 100%;
   margin: 0.25rem 0;
+}
+.workspace .map-pointer-tools :where(button) {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
 }

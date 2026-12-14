@@ -921,39 +921,8 @@ export function AppShell() {
                 }}
               />
             )}
-            {analysisTab === 'index' && hasIndex && !layersOpen && (
-              <div className="station-selection-tools">
-                <button
-                  type="button"
-                  aria-pressed={boxSelecting}
-                  onClick={() => setBoxSelecting(!boxSelecting)}
-                >
-                  {boxSelecting ? 'Cancel' : 'Select Multiple'}
-                </button>
-                <button
-                  type="button"
-                  hidden={boxSelecting || (!concept.selected.length && !selectedId)}
-                  onClick={() => {
-                    setBoxSelecting(false);
-                    setSelectedId(null);
-                    concept.setSelected([]);
-                    concept.setComparing(false);
-                    concept.setDetailId(null);
-                  }}
-                >
-                  Clear Selection
-                </button>
-              </div>
-            )}
-            <div className="map-search">
-              <PlaceSearch
-                places={searchable}
-                error={placesError}
-                onFocus={loadPlaces}
-                onChoose={choosePlace}
-              />
-            </div>
-            <fieldset className="workspace-map-controls" aria-label="Map navigation">
+            <div className="map-pointer-tools">
+              {' '}
               <div className="zoom-controls">
                 <button
                   type="button"
@@ -976,6 +945,66 @@ export function AppShell() {
                   −
                 </button>
               </div>
+              {analysisTab === 'index' && hasIndex && (
+                <div className="station-selection-tools">
+                  <button
+                    type="button"
+                    aria-label="Pan"
+                    title="Pan"
+                    aria-pressed={!boxSelecting}
+                    onClick={() => setBoxSelecting(false)}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    >
+                      <path d="M6.5 13V5.5a1.6 1.6 0 0 1 3.2 0V11 3.6a1.6 1.6 0 0 1 3.2 0V11 4.6a1.6 1.6 0 0 1 3.2 0V12 7.4a1.6 1.6 0 0 1 3.2 0V15c0 4-2.8 7-7 7-2.7 0-4.6-1.1-6.1-3.3l-3.6-5.4c-1.2-1.9 1.2-3.5 2.6-2Z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Select Multiple"
+                    title="Select Multiple"
+                    aria-pressed={boxSelecting}
+                    onClick={() => setBoxSelecting(!boxSelecting)}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M10 18H3V3H18V10" strokeDasharray="3 2" />
+                      <path
+                        d="M11 10L22 15L17 16.5L20.5 21L18.5 22.5L15 18L13 22Z"
+                        fill="currentColor"
+                        strokeWidth="1"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              )}
+            </div>{' '}
+            <div className="map-search">
+              <PlaceSearch
+                places={searchable}
+                error={placesError}
+                onFocus={loadPlaces}
+                onChoose={choosePlace}
+              />
+            </div>
+            <fieldset className="workspace-map-controls" aria-label="Map navigation">
               <button
                 type="button"
                 disabled={!locations.length}
@@ -1212,6 +1241,21 @@ export function AppShell() {
                   {selectedCount > 0 && (
                     <span className="results-selection-count">
                       <span role="status">{selectedCount} selected</span>
+                      <button
+                        type="button"
+                        className="clear-selection"
+                        aria-label="Clear Selection"
+                        title="Clear Selection"
+                        onClick={() => {
+                          setBoxSelecting(false);
+                          setSelectedId(null);
+                          concept.setSelected([]);
+                          concept.setComparing(false);
+                          concept.setDetailId(null);
+                        }}
+                      >
+                        ×
+                      </button>
                       {(selectedCount >= 2 || concept.comparing) && !concept.detailId && (
                         <>
                           {' '}

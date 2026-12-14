@@ -768,6 +768,12 @@ test('box selection adds stations, returns to pan and clears comparison', async 
   await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
   const select = page.getByRole('button', { name: 'Select Multiple' });
   const clear = page.getByRole('button', { name: 'Clear Selection' });
+  const pan = page.getByRole('button', { name: 'Pan', exact: true });
+  await expect(pan).toHaveAttribute('aria-pressed', 'true');
+  await select.click();
+  await expect(pan).toHaveAttribute('aria-pressed', 'false');
+  await pan.click();
+  await expect(pan).toHaveAttribute('aria-pressed', 'true');
   await select.press('Enter');
   await page.keyboard.press('Escape');
   await expect(select).toHaveAttribute('aria-pressed', 'false');
