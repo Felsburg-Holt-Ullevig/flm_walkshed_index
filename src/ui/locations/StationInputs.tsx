@@ -95,6 +95,7 @@ function StationForm({
 }
 
 export function StationInputs(props: {
+  checkedIds: readonly string[];
   locations: readonly Location[];
   selectedId: string | null;
   addMode: boolean;
@@ -265,6 +266,7 @@ export function StationInputs(props: {
                 key={station.id}
                 ref={selected ? selectedRow : undefined}
                 data-selected={selected || undefined}
+                data-checked={props.checkedIds.includes(station.id) || undefined}
               >
                 <button
                   type="button"

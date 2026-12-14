@@ -192,7 +192,7 @@
 .map-feedback {
   position: absolute;
   top: 4rem;
-  left: 1rem;
+  left: calc(120px + 1.5rem);
   right: 8rem;
   bottom: calc(var(--map-attribution-height, 50px) + var(--workspace-legend-height, 36px) + 1.5rem);
   max-width: 34rem;
@@ -1057,6 +1057,7 @@
   color: #637483;
   border-color: #b8c6d1;
 }
+.workspace .location-list li[data-checked="true"],
 .workspace .location-list li[data-selected="true"] {
   background: #e7eff5;
   box-shadow: inset 3px 0 var(--workspace-blue);
@@ -1209,8 +1210,12 @@
     top: 0.75rem;
   }
   .map-feedback {
+    top: 7rem;
     left: 0.75rem;
     right: 7.5rem;
+  }
+  .map-pointer-tools:has(.map-selection-count) ~ .map-feedback {
+    top: 10.5rem;
   }
   .workspace-layers {
     right: 0;
@@ -1609,4 +1614,9 @@
   width: 40px;
   height: 40px;
   padding: 0;
+}
+.workspace .map-pointer-tools .map-selection-count {
+  width: 120px;
+  height: auto;
+  background: white;
 }

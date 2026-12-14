@@ -365,7 +365,7 @@ export function AppShell() {
       for (const layer of markers.onTop)
         if ('filter' in layer || layer.type === 'circle' || layer.type === 'symbol')
           layer.filter = ['==', ['get', 'id'], selectedId ?? ''];
-    const highlightedIds = new Set(concept.index ? concept.selected : []);
+    const highlightedIds = new Set(concept.selected);
     if (selectedId) highlightedIds.add(selectedId);
     const selectedStationIds = [...highlightedIds];
     const polygons = walkshedOverlay(walkshed.fill, walkshed.streets, {
@@ -414,6 +414,13 @@ export function AppShell() {
   ]);
   const selectFromMap = useCallback(
     (id: string | null) => {
+      if (id && (!hasIndex || analysisTab !== 'index') && concept.selected.includes(id)) {
+        concept.setSelected((current) => current.filter((item) => item !== id));
+        if (concept.selected.length === 1) concept.setComparing(false);
+        setSelectedId(null);
+        concept.setDetailId(null);
+        return;
+      }
       if (!id || !hasIndex || analysisTab !== 'index') {
         selectStation(id);
         return;
@@ -726,12 +733,14 @@ export function AppShell() {
             >
               <StationInputs
                 locations={locations}
+                checkedIds={concept.selected}
                 selectedId={selectedId}
                 addMode={addMode}
                 moving={moving}
                 undoChange={undoChange(history)}
                 redoChange={redoChange(history)}
                 onToggleAddMode={() => {
+                  setBoxSelecting(false);
                   setLayers((current) => ({ ...current, stations: true }));
                   setAddMode(!addMode);
                   if (!addMode && isNarrow())
@@ -896,7 +905,7 @@ export function AppShell() {
                 }
               />
             </Suspense>
-            {analysisTab === 'index' && hasIndex && boxSelecting && (
+            {boxSelecting && (
               <StationSelectionBox
                 onFinish={(box) => {
                   setBoxSelecting(false);
@@ -917,7 +926,7 @@ export function AppShell() {
                   setSelectedId(null);
                   concept.setDetailId(null);
                   concept.setSelected((current) => [...new Set([...current, ...ids])]);
-                  setResultsOpen(true);
+                  if (hasIndex) setResultsOpen(true);
                 }}
               />
             )}
@@ -969,55 +978,77 @@ export function AppShell() {
                   </svg>
                 </button>
               </div>
-              {analysisTab === 'index' && hasIndex && (
-                <div className="station-selection-tools">
-                  <button
-                    type="button"
-                    aria-label="Pan"
-                    title="Pan"
-                    aria-pressed={!boxSelecting}
-                    onClick={() => setBoxSelecting(false)}
+              <div className="station-selection-tools">
+                <button
+                  type="button"
+                  aria-label="Pan"
+                  title="Pan"
+                  aria-pressed={!boxSelecting && !addMode}
+                  onClick={() => {
+                    setAddMode(false);
+                    setBoxSelecting(false);
+                  }}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
                   >
-                    <svg
-                      aria-hidden="true"
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                    >
-                      <path d="M6.5 13V5.5a1.6 1.6 0 0 1 3.2 0V11 3.6a1.6 1.6 0 0 1 3.2 0V11 4.6a1.6 1.6 0 0 1 3.2 0V12 7.4a1.6 1.6 0 0 1 3.2 0V15c0 4-2.8 7-7 7-2.7 0-4.6-1.1-6.1-3.3l-3.6-5.4c-1.2-1.9 1.2-3.5 2.6-2Z" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Select Multiple"
-                    title="Select Multiple"
-                    aria-pressed={boxSelecting}
-                    onClick={() => setBoxSelecting(!boxSelecting)}
+                    <path d="M6.5 13V5.5a1.6 1.6 0 0 1 3.2 0V11 3.6a1.6 1.6 0 0 1 3.2 0V11 4.6a1.6 1.6 0 0 1 3.2 0V12 7.4a1.6 1.6 0 0 1 3.2 0V15c0 4-2.8 7-7 7-2.7 0-4.6-1.1-6.1-3.3l-3.6-5.4c-1.2-1.9 1.2-3.5 2.6-2Z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Select Multiple"
+                  title="Select Multiple"
+                  aria-pressed={boxSelecting}
+                  disabled={!locations.length || !!moving}
+                  onClick={() => {
+                    setAddMode(false);
+                    setLayersOpen(false);
+                    setBoxSelecting(!boxSelecting);
+                  }}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
                   >
-                    <svg
-                      aria-hidden="true"
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M10 18H3V3H18V10" strokeDasharray="3 2" />
-                      <path
-                        d="M11 10L22 15L17 16.5L20.5 21L18.5 22.5L15 18L13 22Z"
-                        fill="currentColor"
-                        strokeWidth="1"
-                      />
-                    </svg>
-                  </button>
-                </div>
+                    <path d="M10 18H3V3H18V10" strokeDasharray="3 2" />
+                    <path
+                      d="M11 10L22 15L17 16.5L20.5 21L18.5 22.5L15 18L13 22Z"
+                      fill="currentColor"
+                      strokeWidth="1"
+                    />
+                  </svg>
+                </button>
+              </div>
+              {(!hasIndex || !resultsOpen) && concept.selected.length > 0 && !boxSelecting && (
+                <button
+                  type="button"
+                  className="map-selection-count"
+                  aria-label="Clear Selection"
+                  title="Clear Selection"
+                  onClick={() => {
+                    concept.setSelected([]);
+                    concept.setComparing(false);
+                    setSelectedId(null);
+                    concept.setDetailId(null);
+                  }}
+                >
+                  {concept.selected.length} selected ×
+                </button>
               )}
             </div>
             <div className="map-search" hidden={analysisTab !== 'stations'}>

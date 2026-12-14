@@ -798,3 +798,29 @@ test('box selection adds stations, returns to pan and clears comparison', async 
   await expect(page.locator('.comparison-table tbody tr')).toHaveCount(3);
   await expect(clear).toBeHidden();
 });
+
+test('map tools and station selection carry through all analysis tabs', async ({ page }) => {
+  await stations(page);
+  const tools = page.locator('.map-pointer-tools');
+  const select = tools.getByRole('button', { name: 'Select Multiple' });
+  await expect(tools.getByRole('button')).toHaveCount(5);
+  await select.click();
+  const area = await page.locator('.station-selection-box').boundingBox();
+  if (!area) throw new Error('Missing selection area');
+  await page.mouse.move(area.x + area.width - 4, area.y + area.height - 4);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 4, area.y + 4, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('.location-list li[data-checked="true"]')).toHaveCount(3);
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await expect(select).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'Pan', exact: true })).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'Fit map to stations' })).toBeVisible();
+  await select.click();
+  await tools.getByRole('button', { name: 'Pan', exact: true }).click();
+  await generate(page);
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await expect(select).toBeVisible();
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  await expect(page.locator('tbody input:checked')).toHaveCount(3);
+});
