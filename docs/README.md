@@ -54,7 +54,7 @@ Skip when: Optional. Situations where an agent should not read it.
 
 Text after the status value (for example `Current. Accepted for experimental use…`) keeps the document's own status detail. A new guidance document needs a header and a row on this page.
 
-Exempt from headers: decision records (they have `Status:` and `Date:` lines), `AGENTS.md` and `CLAUDE.md` files, the root `README.md` and `SECURITY.md`, `.github/` templates and `docs/design/README.md`.
+Exempt from headers: decision records (they have `Status:` and `Date:` lines), `AGENTS.md` and `CLAUDE.md` files, the root `README.md` and `SECURITY.md`, `.github/` templates, `docs/design/README.md`, and `pipeline/routing-reference-spec.md`, whose bytes are pinned by its acceptance manifest.
 
 To exempt one file from one check, add `<!-- docs-check: ignore <check> <reason> -->`. The reason is required. Checks: `headers`, `links`, `decision-unchanged`.
 

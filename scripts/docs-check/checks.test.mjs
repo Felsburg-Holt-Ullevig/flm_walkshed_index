@@ -32,6 +32,7 @@ describe('needsHeader', () => {
     expect(needsHeader('CLAUDE.md')).toBe(false);
     expect(needsHeader('README.md')).toBe(false);
     expect(needsHeader('.github/pull_request_template.md')).toBe(false);
+    expect(needsHeader('pipeline/routing-reference-spec.md')).toBe(false);
     expect(needsHeader('docs/validation.md')).toBe(true);
     expect(needsHeader('pipeline/README.md')).toBe(true);
   });
