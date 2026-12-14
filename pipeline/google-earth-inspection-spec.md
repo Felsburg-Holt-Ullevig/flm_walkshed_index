@@ -2,7 +2,7 @@
 
 Date: November 3, 2026. Specification version: `earth-inspection-1`.
 Purpose: Technical specification for the local Google Earth KML/KMZ inspection export.
-Status: Current. Task 2.4b implements the offline exporter, synthetic topology and diagnostic package profiles, automated KML/evidence validation, and supervised promotion. Automated package-structure and source-evidence checks are implemented. The developer accepted the synthetic Google Earth browser trial and revised description usability under Task 2.4c. The readiness review records the user observations and environment-evidence limitations. Regional Gate 2 remains open.
+Status: Current. Task 2.4b implements the offline exporter, synthetic topology and diagnostic package profiles, automated KML/evidence validation, and supervised promotion. Automated package-structure and source-evidence checks are implemented. The developer accepted the synthetic Google Earth browser trial and revised description usability under Task 2.4c. The readiness review records the user observations and environment-evidence limitations. Regional Gate 2 was accepted November 3, 2026, on a 23-case partial review; see the [readiness review](readiness-review.md#gate-2-acceptance-and-policy-entry-november-3-2026).
 Read when: Changing or validating the `earth-export` command or its package profiles.
 Skip when: Following the review as a reviewer only; use the user guide instead.
 

@@ -2,7 +2,7 @@
 
 Version: `source-network-1`.
 Purpose: Defines the `source-network-1` canonical extraction and GeoPackage export contract.
-Status: Current. Prototype implementation specification, November 2, 2026; extraction and GeoPackage export are implemented and synthetically verified under tasks 2.2 and 2.3. Gate 1 is accepted for contract development with the readiness review's limitations. Source hashes remain unpinned, so no real regional source or inspection GeoPackage has been produced. This specifies source preservation, not an approved pedestrian model or a browser routing format.
+Status: Current. Prototype implementation specification, November 2, 2026; extraction and GeoPackage export are implemented and synthetically verified under tasks 2.2 and 2.3. Gate 1 is accepted for contract development with the readiness review's limitations. The accepted local snapshot's hash is pinned only in the ignored local run configuration (the shared example configuration stays unpinned); regional inventory, extraction and GeoPackage export completed November 3, 2026, per the [readiness review](readiness-review.md). This specifies source preservation, not an approved pedestrian model or a browser routing format.
 Read when: Changing or validating extraction, export or canonical source files.
 Skip when: Working on browser code that reads only network packages.
 

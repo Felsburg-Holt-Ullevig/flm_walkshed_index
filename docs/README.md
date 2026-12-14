@@ -137,18 +137,18 @@ Records:
 | [Google Earth inspection specification](../pipeline/google-earth-inspection-spec.md) | Current | Local Google Earth KML/KMZ inspection export |
 | [Google Earth user guide](../pipeline/google-earth-user-guide.md) | Current | Reviewing the exported source network in Google Earth |
 | [Readiness review](../pipeline/readiness-review.md) | Current | Task 1.4 readiness findings and Gate 1 and Gate 2 dispositions |
-| [Prototype design](../pipeline/prototype-design.md) | Current | Local preparation environment, experiment settings and later task contracts |
 | [Windows Python environment](../pipeline/environment-win-py312.md) | Current | Locked Windows CPython 3.12 environment and commands |
 | [Python licences](../pipeline/licenses-win-py312.md) | Current | Licence metadata of the locked Python wheels |
 | [Network package fixture](../pipeline/fixtures/network-package-v1/README.md) | Current | Authored network package example and its expected result |
+| [Graph policy review](../pipeline/graph-policy-review.md) | Current | Graph review tool procedure; Task 3.4 findings for policy 0.2 |
 | [Pedestrian policy 0.4 proposal](../pipeline/pedestrian-policy-0.4-proposal.md) | Proposed | Revision 0.4 to resolve unknown categories |
 
 Records:
 
 | Document | Status | Purpose |
 |---|---|---|
+| [Prototype design](../pipeline/prototype-design.md) | Historical record | Original preparation environment, experiment settings and task contracts |
 | [Pedestrian policy 0.2](../pipeline/pedestrian-policy-0.2.md) | Superseded by | Earlier policy rules, kept as historical evidence |
-| [Graph policy review](../pipeline/graph-policy-review.md) | Historical record | Task 3.4 review of the routing graph against pinned rules |
 | [Extractor implementation brief](../pipeline/extractor-implementation-brief.md) | Implemented | Regional OSM extractor (Task 2.2) |
 | [Package implementation brief](../pipeline/package-implementation-brief.md) | Implemented | Network package contract, packaging and browser loading (Tasks 5.1–5.3) |
 | [Census ingestion brief](../pipeline/census-ingestion-brief.md) | Implemented | Task 5.5 Census sample ingestion and outcome |

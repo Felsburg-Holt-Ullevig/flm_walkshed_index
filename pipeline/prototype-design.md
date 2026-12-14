@@ -2,9 +2,9 @@
 
 Date: November 2, 2026.
 Purpose: Records the local preparation environment, experiment settings and later task contracts.
-Status: Current. The project lead accepted the discovery-only task 1.2 environment and smoke check; task 1.3 now inventories configured local sources. Pedestrian policy 0.2 is accepted for experimental evaluation and implemented in Task 3.2; no authoritative analytical method is approved. <!-- status unconfirmed -->
-Read when: Understanding the original pipeline design and experiment settings.
-Skip when: Looking for current command usage; see README.md.
+Status: Historical record. The project lead accepted the discovery-only task 1.2 environment and smoke check; task 1.3 now inventories configured local sources. Pedestrian policy 0.2 is accepted for experimental evaluation and implemented in Task 3.2; no authoritative analytical method is approved.
+Read when: Tracing why the original environment, experiment settings and extraction rules were chosen.
+Skip when: Looking for current settings (use `config/denver-source.example.toml`) or commands (use [README.md](README.md)).
 
 ## Environment specification
 

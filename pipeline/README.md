@@ -181,23 +181,4 @@ sample. Lincoln examples are synthetic areas with no route claim.
 
 ## Local prototype readiness review (November 9, 2026)
 
-The local experiment supports cached Census ingestion, experimental 25/50-foot
-corridors and area/point allocation through pure TypeScript arithmetic. A separate
-locked-environment reproduction matched all four GIS layers exactly in CRS,
-geometry and attributes, and all allocation results. The earlier developer review
-passed nine inspection items, including limited Cherry Creek/railroad observations.
-The browser remains a synthetic source-node harness; it does not display Census
-allocations or establish regional capacity. Frozen routing stages were reused;
-a complete fresh source-to-release rebuild was not demonstrated in this pass.
-
-The inventory lineage was checked: the inventory run report and downstream
-extraction agree with the inventory file hash. A local handoff had mislabeled the
-report hash as the inventory hash; the labels were corrected without changing
-raw sources or generated artifacts. Gate 5B was accepted November 9, 2026 for the reproducible local experimental network and Census demonstration. Unknown
-network candidates, unsupported restrictions, unresolved relation members,
-unverified entrance, unestablished coverage, corridor spillover/gaps, missing
-household quartets and unquantified allocated uncertainty remain limitations.
-Task 5.7 recorded 473 Python, 16 TypeScript and eight Chromium tests passing,
-alongside schema/lint/build and package validation. The readiness review independently
-checked artifact hashes and exact GIS/allocation parity; it did not rerun all suites.
-No authoritative scores, production readiness or distribution approval follows.
+The dated local prototype readiness review is recorded in [validation records](../docs/validation-records.md#local-prototype-readiness-review-november-9-2026).
