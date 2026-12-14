@@ -382,11 +382,23 @@
 }
 .station-selection-tools {
   position: absolute;
-  right: calc(100% + 0.45rem);
-  bottom: 0;
+  left: 1rem;
+  bottom: calc(var(--map-attribution-height, 50px) + 12px);
+  z-index: 7;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
-  white-space: nowrap;
+  max-width: max(5rem, calc(100% - 16rem));
+}
+@media (max-width: 48rem) {
+  .station-selection-tools {
+    left: 0.75rem;
+    flex-direction: column-reverse;
+    max-width: max(5rem, calc(100% - 15.25rem));
+  }
+  .station-selection-tools:not(:has(~ .workspace-legend[open])) {
+    max-width: 45%;
+  }
 }
 .station-selection-tools button {
   box-shadow: 0 2px 8px #0002;
@@ -415,33 +427,10 @@
   border-radius: 4px;
   pointer-events: none;
 }
-:where(.station-selection-box) ~ .workspace-map-controls {
-  z-index: 7;
-  pointer-events: none;
-}
-.station-selection-box ~ .workspace-map-controls > :not(.station-selection-tools),
+:where(.station-selection-box) ~ .workspace-map-controls,
 .station-selection-box ~ .workspace-legend,
-.station-selection-box ~ .map-search,
-:where(
-  .station-selection-box ~ .workspace-map-controls .station-selection-tools button:last-child
-) {
+.station-selection-box ~ .map-search {
   visibility: hidden;
-}
-.station-selection-box ~ .workspace-map-controls .station-selection-tools {
-  top: 0;
-  right: 0;
-  bottom: auto;
-  flex-direction: column;
-  align-items: end;
-}
-.station-selection-tools button[aria-pressed="true"] {
-  pointer-events: auto;
-}
-@media (max-width: 23rem) {
-  .station-selection-tools {
-    flex-direction: column;
-    gap: 0.15rem;
-  }
 }
 .network-display-status button {
   margin-top: 0.4rem;

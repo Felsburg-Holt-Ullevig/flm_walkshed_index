@@ -766,7 +766,7 @@ test('box selection adds stations, returns to pan and clears comparison', async 
   await generate(page);
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
   await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
-  const select = page.getByRole('button', { name: 'Box Select' });
+  const select = page.getByRole('button', { name: 'Select Multiple' });
   const clear = page.getByRole('button', { name: 'Clear Selection' });
   await select.press('Enter');
   await page.keyboard.press('Escape');
@@ -785,5 +785,5 @@ test('box selection adds stations, returns to pan and clears comparison', async 
   await clear.click();
   await expect(page.locator('tbody input:checked')).toHaveCount(0);
   await expect(page.locator('.comparison-table tbody tr')).toHaveCount(3);
-  await expect(clear).toBeDisabled();
+  await expect(clear).toBeHidden();
 });

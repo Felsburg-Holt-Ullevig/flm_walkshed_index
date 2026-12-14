@@ -921,6 +921,30 @@ export function AppShell() {
                 }}
               />
             )}
+            {analysisTab === 'index' && hasIndex && !layersOpen && (
+              <div className="station-selection-tools">
+                <button
+                  type="button"
+                  aria-pressed={boxSelecting}
+                  onClick={() => setBoxSelecting(!boxSelecting)}
+                >
+                  {boxSelecting ? 'Cancel' : 'Select Multiple'}
+                </button>
+                <button
+                  type="button"
+                  hidden={boxSelecting || (!concept.selected.length && !selectedId)}
+                  onClick={() => {
+                    setBoxSelecting(false);
+                    setSelectedId(null);
+                    concept.setSelected([]);
+                    concept.setComparing(false);
+                    concept.setDetailId(null);
+                  }}
+                >
+                  Clear Selection
+                </button>
+              </div>
+            )}
             <div className="map-search">
               <PlaceSearch
                 places={searchable}
@@ -971,30 +995,6 @@ export function AppShell() {
               >
                 Layers
               </button>
-              {analysisTab === 'index' && hasIndex && !layersOpen && (
-                <div className="station-selection-tools">
-                  <button
-                    type="button"
-                    aria-pressed={boxSelecting}
-                    onClick={() => setBoxSelecting(!boxSelecting)}
-                  >
-                    {boxSelecting ? 'Cancel' : 'Box Select'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!concept.selected.length && !selectedId}
-                    onClick={() => {
-                      setBoxSelecting(false);
-                      setSelectedId(null);
-                      concept.setSelected([]);
-                      concept.setComparing(false);
-                      concept.setDetailId(null);
-                    }}
-                  >
-                    Clear Selection
-                  </button>
-                </div>
-              )}
               {layersOpen && (
                 <fieldset
                   className="workspace-layers"
