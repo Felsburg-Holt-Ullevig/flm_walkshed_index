@@ -653,9 +653,10 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
     '45',
     '60',
   ]);
-  await page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }).press('Enter');
+  const settings = page.getByRole('button', { name: 'Walking Speed and Crossing Delay' });
+  await expect(settings).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toBeHidden();
-  await page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }).press('Space');
+  await settings.press('Space');
   const speed = page.getByRole('slider', { name: 'Walking speed slider', exact: true });
   await speed.focus();
   await page.keyboard.press('ArrowRight');

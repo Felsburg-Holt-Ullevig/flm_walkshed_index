@@ -121,6 +121,7 @@ test('invalid drafts preserve the last valid slider, results and geometry export
   await expect(
     page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }).click();
   await page.getByLabel('Walking speed (mph)').fill('bad');
   await expectGeometryExport(page, true);
   await expect(page.locator('.stale-banner')).toHaveCount(0);

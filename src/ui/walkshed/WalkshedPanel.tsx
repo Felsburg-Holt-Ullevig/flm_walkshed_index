@@ -103,7 +103,7 @@ function AssumptionSlider({
 export function WalkshedPanel(props: WalkshedPanelProps) {
   const { status, debug } = props;
   const ids = useId();
-  const [advanced, setAdvanced] = useState(true);
+  const [advanced, setAdvanced] = useState(false);
   const minutesErrorId = `${ids}-minutes-error`;
   const distanceErrorId = `${ids}-distance-error`;
   const speedErrorId = `${ids}-speed-error`;

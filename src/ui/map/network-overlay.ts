@@ -23,7 +23,7 @@ export function networkOverlay(): OverlayStyle {
         paint: {
           'line-color': NETWORK_COLOR,
           'line-width': 1,
-          'line-opacity': 1,
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0, 12, 0.12, 13, 0.35, 14, 1],
         },
       },
     ],
