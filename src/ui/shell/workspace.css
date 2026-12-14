@@ -1203,7 +1203,7 @@
 }
 #geometry-results:has(> .comparison-scroll) {
   overflow: hidden;
-  padding: 0 0.5rem;
+  padding: 0 0.75rem;
 }
 .comparison-scroll {
   height: 100%;
