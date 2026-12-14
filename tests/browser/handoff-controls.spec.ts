@@ -289,6 +289,13 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await resultsSeparator.press('Home');
   await expect(resultsSeparator).toHaveAttribute('aria-valuenow', '150');
   const scores = page.locator('.comparison-table tbody td.score-overall');
+  await scores.first().click();
+  const firstRow = comparison.locator('tbody tr').first();
+  await expect(firstRow).toHaveAttribute('data-selected', 'true');
+  const nextRow = comparison.locator('tbody tr').nth(1);
+  await nextRow.press('Enter');
+  await expect(nextRow).toHaveAttribute('data-selected', 'true');
+  await expect(firstRow).toHaveAttribute('data-selected', 'false');
   await expect(scores.first()).toHaveText('100');
   await expect(scores.last()).toHaveText('0');
   const originalScores = await scores.allTextContents();

@@ -90,7 +90,7 @@ export function AppShell() {
   const [analysisTab, setAnalysisTab] = useState<AnalysisTab>('stations');
   const [resultsOpen, setResultsOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(304);
-  const [resultsHeight, setResultsHeight] = useState(180);
+  const [resultsHeight, setResultsHeight] = useState(220);
   const [viewport, setViewport] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -229,7 +229,7 @@ export function AppShell() {
     sidebarRef.current?.scrollTo({ top: 0 });
     setResultsOpen(false);
     setSidebarWidth(304);
-    setResultsHeight(180);
+    setResultsHeight(220);
     setSelectedId(null);
     setMoving(null);
     setAddMode(false);
@@ -1131,6 +1131,10 @@ export function AppShell() {
                     running={walkshed.panel.running}
                     statuses={walkshed.panel.debug.locations}
                     onInspect={selectStation}
+                    onHighlight={(station) => {
+                      setSelectedId(station.id);
+                      controller.current?.revealLocation(station.lng, station.lat);
+                    }}
                     onBackToComparison={() => {
                       const height = resultsContent.current?.offsetHeight;
                       if (height) setResultsHeight(Math.max(150, height));

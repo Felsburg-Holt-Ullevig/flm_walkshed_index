@@ -1201,12 +1201,19 @@
   font-weight: bold;
   color: var(--workspace-muted);
 }
+#geometry-results:has(> .comparison-scroll) {
+  overflow: hidden;
+  padding: 0 0.5rem;
+}
 .comparison-scroll {
+  height: 100%;
+  scroll-padding-top: 4rem;
   container-type: inline-size;
   overflow: auto;
   max-width: 100%;
 }
 .workspace .comparison-table {
+  margin-top: 0;
   --station-column-width: 150px;
   --score-column-min: 7.25rem;
   table-layout: fixed;
@@ -1321,7 +1328,16 @@
     z-index: 3;
   }
 }
-.comparison-table :where(tr[data-selected="true"] td) {
+.workspace-results .comparison-table :is(th, td) {
+  padding-block: 0.125rem;
+}
+.comparison-table tbody tr {
+  cursor: pointer;
+}
+.comparison-table tbody tr:is(:hover, :focus-visible) td {
+  background: #f3f7fa;
+}
+.workspace-results .comparison-table tr[data-selected="true"] td {
   background: #edf3f7;
 }
 .station-detail :where(.table-station) {

@@ -22,6 +22,7 @@ export function ResultsPanel({
   statuses,
 
   onInspect,
+  onHighlight,
   onBackToComparison,
 
   selectedId,
@@ -40,6 +41,7 @@ export function ResultsPanel({
   statuses: readonly { id: string; status: string; detail: string; outdated: boolean }[];
 
   onInspect: (id: string) => void;
+  onHighlight: (station: Location) => void;
   onBackToComparison: () => void;
 
   selectedId: string | null;
@@ -268,7 +270,24 @@ export function ResultsPanel({
         </thead>
         <tbody>
           {sorted.map((station) => (
-            <tr key={station.id} data-selected={selectedId === station.id}>
+            <tr
+              key={station.id}
+              data-selected={selectedId === station.id}
+              onClick={(event) => {
+                if (!(event.target as Element).closest('.frozen-check, button'))
+                  onHighlight(station);
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.target === event.currentTarget &&
+                  (event.key === 'Enter' || event.key === ' ')
+                ) {
+                  event.preventDefault();
+                  onHighlight(station);
+                }
+              }}
+              tabIndex={0}
+            >
               <td className="frozen-check">
                 <input
                   type="checkbox"
