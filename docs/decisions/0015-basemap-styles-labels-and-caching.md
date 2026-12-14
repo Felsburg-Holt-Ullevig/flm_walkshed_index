@@ -93,8 +93,9 @@ walking variant aligns those lines at 13.5894. This does not change trail start
 zoom, label thresholds or the other basemap variants. Road and trail geometry
 was confirmed in the Steamboat source tiles at zooms 13 and 14.
 
-Trail lines use the existing close-up light green (#8FC79B) at every zoom; only
-their width continues to ease with zoom. Trail-name text retains its readable
+Trail lines use the existing close-up light green (#8FC79B) at every zoom.
+The width multiplier and zoom easing were removed so trails retain the published
+1.33333 px width, matching local roadways at every zoom. Trail-name text retains its readable
 dark green. The map legend includes a Trails line sample using the same exported
 color as the style, shown when the Walking focus basemap is enabled. These are
 presentation changes and do not change pedestrian-network analysis or data.

@@ -186,22 +186,22 @@ describe('styleVariant', () => {
     expect(byId(original, 'buildings')).toMatchObject({ minzoom: 15.8524 });
   });
 
-  it('walking draws trails solid and green, wide at overview zooms and easing off when close', () => {
+  it('walking draws trails solid and green without enlarging their published widths', () => {
     const result = styleVariant(stateStyle(), 'walking');
     expect(byId(result, 'trail')?.paint).toEqual({
       'line-color': 'rgb(143, 199, 155)',
-      'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.8, 17, 1.2],
+      'line-width': 1,
     });
     // Trail names are dark green with a light halo, not a green halo.
     expect(byId(result, 'trail-label')?.paint).toEqual({
       'text-color': 'rgb(20, 90, 45)',
       'text-halo-color': 'rgb(255, 255, 255)',
     });
-    // A width already written as zoom stops is scaled without easing.
+    // Published zoom-dependent widths are preserved as well.
     expect(byId(result, 'trail-stops')?.paint['line-width']).toEqual({
       stops: [
-        [14, 1.8],
-        [18, 3.6],
+        [14, 1],
+        [18, 2],
       ],
     });
     expect(byId(result, 'road')?.paint['line-color']).toMatch(/^rgb\((\d+), \1, \1\)$/);

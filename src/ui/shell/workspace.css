@@ -575,8 +575,15 @@
 }
 .test-stations {
   margin-top: 0.6rem;
-  padding-top: 0.3rem;
-  border-top: 1px solid var(--workspace-line);
+}
+.test-stations-heading {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 4px;
+  background: #dceaf3;
+  color: var(--workspace-blue);
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 .test-stations label {
   display: block;

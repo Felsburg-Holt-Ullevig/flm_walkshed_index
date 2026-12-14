@@ -59,6 +59,7 @@ export function TestStationInputs({
     stations.every(({ id }) => loaded.some((station) => station.id === id));
   return (
     <div className="test-stations">
+      <h2 className="test-stations-heading">Test examples</h2>
       <div className="button-row">
         <label>
           <strong>App testing:</strong> use these placeholder station locations for testing

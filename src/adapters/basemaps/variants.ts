@@ -48,11 +48,6 @@ const RAIL_LIGHTEN = 0.7;
 const BUILDING_FOOTPRINT_ZOOM = 14;
 /** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
 const RAIL_TIE_OPACITY = 0.3;
-/** Trails are wider at overview zooms and ease off between these zoom levels. */
-const TRAIL_EASE_FROM = 15;
-const TRAIL_EASE_TO = 17;
-const TRAIL_WIDTH_FAR = 1.8;
-const TRAIL_WIDTH_NEAR = 1.2;
 
 const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 const luma = (c: Rgba) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -92,33 +87,6 @@ function recolorValue(value: unknown, fn: (c: Rgba) => Rgba): unknown {
     );
   return value;
 }
-
-/** Multiplies a width given as a number or as zoom stops; other expressions are left alone. */
-function scaleWidth(value: unknown, factor: number): unknown {
-  if (typeof value === 'number') return value * factor;
-  if (typeof value === 'object' && value !== null && 'stops' in value) {
-    const stops = (value as { stops: unknown }).stops;
-    if (Array.isArray(stops))
-      return {
-        ...value,
-        stops: stops.map((stop) =>
-          Array.isArray(stop) && typeof stop[1] === 'number' ? [stop[0], stop[1] * factor] : stop,
-        ),
-      };
-  }
-  return value;
-}
-
-/** Zoom-interpolated value: `far` up to TRAIL_EASE_FROM, `near` from TRAIL_EASE_TO. */
-const zoomEase = (far: number | string, near: number | string) => [
-  'interpolate',
-  ['linear'],
-  ['zoom'],
-  TRAIL_EASE_FROM,
-  far,
-  TRAIL_EASE_TO,
-  near,
-];
 
 const RULES: Record<BasemapVariant, VariantRules> = {
   // Light features become dark and dark lines light; water stays faintly blue.
@@ -161,7 +129,7 @@ const RULES: Record<BasemapVariant, VariantRules> = {
     recolor: (c, key, layer) => (onIcon(layer) ? c : muted(c, key, 0.5)),
   },
   // Muted, except trails, parks and water, which keep colour. Parks use one flat green, trails are
-  // drawn solid, green and wide (easing off when zoomed in) and rail is pale and faded.
+  // drawn solid and green at their published width and rail is pale and faded.
   walking: {
     background: LAND_GREY,
     recolor: (c, key, layer) => {
@@ -195,11 +163,6 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       const paint = layer.paint;
       if (!paint) return;
       if (source === 'COTREX' && layer.type === 'line') {
-        const width = paint['line-width'] ?? 1;
-        paint['line-width'] =
-          typeof width === 'number'
-            ? zoomEase(width * TRAIL_WIDTH_FAR, width * TRAIL_WIDTH_NEAR)
-            : scaleWidth(width, TRAIL_WIDTH_FAR);
         paint['line-color'] = format(TRAIL_GREEN);
         delete paint['line-dasharray'];
       }
