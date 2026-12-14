@@ -128,6 +128,7 @@ export function useNetworkLayer(
     collection,
     message,
     loading,
+    initialLoading: loading && !(ready?.source === source && ready.scope === scope),
     retry: () => setAttempt((value) => value + 1),
   };
 }

@@ -121,6 +121,14 @@ test('keeps streets visible while panning and while a wider display request is p
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   const count = Number(await area(page).getAttribute('data-network-count'));
   expect(count).toBeGreaterThan(0);
+  const repeatedProgress = await page.evaluateHandle(() => {
+    const messages: string[] = [];
+    new MutationObserver(() => {
+      if (document.querySelector('.network-load-status [role="progressbar"]'))
+        messages.push('reappeared');
+    }).observe(document.body, { childList: true, subtree: true });
+    return messages;
+  });
   const disappeared = await area(page).evaluateHandle((element) => {
     const counts: string[] = [];
     new MutationObserver(() => {
@@ -157,10 +165,12 @@ test('keeps streets visible while panning and while a wider display request is p
     await expect.poll(() => heldRequests).toBeGreaterThan(0);
     await expect(area(page)).toHaveAttribute('data-network-count', String(count));
     await expect(page.getByText('Loading pedestrian network…')).toHaveCount(0);
-    await expect(page.locator('.network-load-status')).toHaveText('Developing pedestrian network');
+    await expect(page.locator('.network-load-status')).toHaveText(
+      'Walkshed pedestrian network ready',
+    );
     await expect(
       page.getByRole('progressbar', { name: 'Developing pedestrian network' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
   } finally {
     release?.();
   }
@@ -168,6 +178,7 @@ test('keeps streets visible while panning and while a wider display request is p
     .poll(async () => Number(await area(page).getAttribute('data-network-count')))
     .toBeGreaterThanOrEqual(count);
   expect(await disappeared.jsonValue()).toEqual([]);
+  expect(await repeatedProgress.jsonValue()).toEqual([]);
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
 });
 
@@ -290,16 +301,19 @@ test('shows one developing status with a rightward looping bar until ready, with
       const animation = element.getAnimations()[0];
       if (!animation) throw Error('Missing developing animation');
       animation.pause();
-      const positions = [0, 750, 1499, 1500].map((time) => {
+      const positions = [0, 900, 1799, 1800].map((time) => {
         animation.currentTime = time;
-        return new DOMMatrix(getComputedStyle(element).transform).m41;
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, right: rect.right };
       });
+      const track = element.parentElement?.getBoundingClientRect();
       animation.play();
-      return positions;
+      return { positions, left: track?.left ?? Infinity, right: track?.right ?? -Infinity };
     });
-    expect(positions[1]).toBeGreaterThan(positions[0] ?? Infinity);
-    expect(positions[2]).toBeGreaterThan(positions[1] ?? Infinity);
-    expect(positions[3]).toBeLessThan(positions[1] ?? -Infinity);
+    expect(positions.positions[0]?.right).toBeLessThanOrEqual(positions.left + 1);
+    expect(positions.positions[1]?.x).toBeGreaterThan(positions.positions[0]?.x ?? Infinity);
+    expect(positions.positions[2]?.x).toBeGreaterThanOrEqual(positions.right - 2);
+    expect(positions.positions[3]?.right).toBeLessThanOrEqual(positions.left + 1);
     const button = await page
       .getByRole('button', { name: 'Generate Walksheds', exact: true })
       .boundingBox();
@@ -327,6 +341,12 @@ test('shows one developing status with a rightward looping bar until ready, with
       'Developing pedestrian network',
       'Walkshed pedestrian network ready',
     ]);
+    // A newly generated walkshed starts a new initial-load lifecycle, even with cached streets.
+    await page.getByRole('button', { name: 'Clear walksheds', exact: true }).click();
+    await generate(page);
+    await expect(progress).toBeVisible();
+    await expect(status).toHaveText('Walkshed pedestrian network ready');
+    await expect(progress).toHaveCount(0);
   } finally {
     releaseFirst?.();
     releaseSecond?.();

@@ -179,8 +179,10 @@ Separate station areas are queried independently so wider views do not download
 the gaps between them. Below Generate Walksheds, the status bar shows only
 Developing pedestrian network, then Walkshed pedestrian network ready. The
 developing stage includes retrieval and clipped map geometry preparation;
-its indicator moves left to right and resets without reversing direction.
+its indicator flows fully out on the right and re-enters from the left.
 Once ready, the bar is removed and only the ready message remains.
+Panning and zooming load additional streets silently after that first success;
+only a new generated walkshed scope or source can start the initial indicator again.
 the bar has no counts or extra details. Errors and empty views remain distinct
 map notices. Panning/zooming loads and caches the visible portion of that bounded source network independently
 of walkshed calculations. Turning the layer off leaves analysis and existing

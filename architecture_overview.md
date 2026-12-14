@@ -19,7 +19,10 @@ polygon envelopes are grouped where they overlap and queried separately to avoid
 distant stations, with the existing shared page/feature/cache limits. A status bar
 below Generate Walksheds shows Developing pedestrian network throughout retrieval
 and map preparation, followed by readiness. The indicator travels left to right,
-then resets to the left and disappears when ready; reduced-motion users see a
+flowing fully off the right edge before re-entering from the left. It disappears
+after the first successful load for that source and generated walkshed scope;
+panning refreshes data silently without restarting the indicator. A new source or
+generated scope starts a new initial load. Reduced-motion users see a
 static indicator while developing. It has no counters or
 extra details. Error and empty-view messages remain in the map notice. The bar
 does not estimate a percentage or affect analysis-worker progress.

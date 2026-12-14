@@ -119,15 +119,19 @@ overlapping envelopes against complete cached and planned rectangles. Commit the
 batch only after every part succeeds; cancellation, failure and cache limits
 retain the prior complete snapshot. Rendering remains clipped to actual polygons.
 
-Show network display status directly below Generate Walksheds. Use a native
+Show network display status directly below Generate Walksheds. Use an accessible
 indeterminate progress bar with Developing pedestrian network for both retrieval
 and map preparation, followed by Walkshed pedestrian network ready. Its custom
-indicator moves linearly left to right, then restarts at the left without reversing.
+indicator has soft rounded ends and moves linearly from fully outside the left
+edge to fully outside the right edge. The reset happens offscreen, so the next
+pass smoothly enters from the left without reversing or visibly jumping.
 The bar disappears when ready, leaving the ready message. Reduced motion disables
 the animation while developing.
 Do not include record/page counts or
-extra details in the bar. A completed bar identifies readiness; empty views,
-errors and off-scope views retain separate map notices. Refresh loading remains
-visible when prior streets are retained. Obsolete work cannot change a newer load.
+extra details in the bar. Empty views, errors and off-scope views retain separate
+map notices. After the first successful load for a source and generated scope,
+viewport refreshes retain the ready message and never restart the bar. New source
+or generated scope identities reset initial-load feedback; layer toggles do not.
+Obsolete work cannot change a newer load.
 The analysis worker, walking rules, data release and request defaults are unchanged;
 its FeatureServer client has an optional page-observation callback only.

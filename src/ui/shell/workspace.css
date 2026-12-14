@@ -604,20 +604,29 @@
   display: block;
   width: 30%;
   height: 100%;
-  background: var(--workspace-blue);
-  animation: network-progress-sweep 1.5s linear infinite normal;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--workspace-blue) 25%,
+    var(--workspace-blue) 75%,
+    transparent
+  );
+  animation: network-progress-sweep 1.8s linear infinite normal;
 }
 @keyframes network-progress-sweep {
   from {
-    transform: translateX(0);
+    transform: translateX(-100%);
   }
   to {
-    transform: translateX(233.333333%);
+    transform: translateX(333.333333%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .network-progress-indicator {
     animation: none;
+    transform: translateX(116.666667%);
+    background: var(--workspace-blue);
   }
 }
 @media (forced-colors: active) {
