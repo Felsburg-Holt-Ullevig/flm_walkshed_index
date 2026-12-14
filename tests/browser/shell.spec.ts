@@ -5,6 +5,27 @@ import { stubServices, VECTOR_HOST } from './stubs';
 const mapArea = (page: Page) => page.locator('.map-area');
 const status = (page: Page) => page.locator('.map-area').getByRole('status');
 
+test('walking legend identifies light-green trails and follows basemap visibility', async ({
+  page,
+}) => {
+  await stubServices(page);
+  await page.goto('/');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
+  const legend = page.locator('.workspace-legend');
+  await legend.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
+  await expect(legend.locator('.legend-trail')).toHaveCSS('background-color', 'rgb(143, 199, 155)');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  const basemap = page.getByRole('checkbox', { name: 'Colorado basemap', exact: true });
+  await basemap.uncheck();
+  await expect(legend.locator('.legend-trail')).toHaveCount(0);
+  await basemap.check();
+  await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
+});
+
 test('shows the shell with the Walking focus basemap and no style switcher', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -32,8 +53,8 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
   // Local place-label credits appear when those scale-dependent layers are visible.
   await page.getByRole('combobox', { name: 'Search places' }).fill('Golden');
-  await expect(page.getByRole('option').first()).toContainText('Golden');
-  await page.getByRole('option').first().click();
+  await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Golden');
+  await page.getByRole('listbox').getByRole('option').first().click();
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('U.S. Census Bureau');
   expect(new Set(requested)).toEqual(new Set([VECTOR_HOST]));
   expect(errors).toEqual([]);

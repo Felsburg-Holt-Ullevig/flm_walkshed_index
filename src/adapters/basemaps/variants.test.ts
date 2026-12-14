@@ -11,6 +11,7 @@ function stateStyle(): BasemapStyle {
       source: 'basemap-oit-vector',
       'source-layer': sourceLayer,
       paint,
+      ...(sourceLayer === 'COTREX' && type === 'line' ? { minzoom: 13.5894 } : {}),
       ...(layout ? { layout } : {}),
     }) as unknown as LayerSpecification;
   return {
@@ -19,11 +20,14 @@ function stateStyle(): BasemapStyle {
       layer('forest', 'fill', 'National Forests', { 'fill-color': 'rgba(204,255,204,0.4)' }),
       layer('park', 'fill', 'Denver Parks', { 'fill-color': 'rgba(215,234,183,0.7)' }),
       layer('lake', 'fill', 'NHD Waterbodies', { 'fill-color': '#1462C3' }),
-      layer('trail', 'line', 'COTREX', {
-        'line-color': '#806A59',
-        'line-width': 1,
-        'line-dasharray': [2, 2],
-      }),
+      {
+        ...layer('trail', 'line', 'COTREX', {
+          'line-color': '#806A59',
+          'line-width': 1,
+          'line-dasharray': [2, 2],
+        }),
+        minzoom: 13.5894,
+      },
       layer(
         'trail-label',
         'symbol',
@@ -52,7 +56,7 @@ function stateStyle(): BasemapStyle {
         { 'text-color': '#004DA8', 'text-halo-color': '#FFFFFF' },
         { 'text-field': '{_name}' },
       ),
-      layer('road', 'line', 'Local Roads', { 'line-color': '#B09881' }),
+      { ...layer('road', 'line', 'Local Roads', { 'line-color': '#B09881' }), minzoom: 13.8524 },
       layer('city', 'fill', 'Municipal Boundaries', {
         'fill-color': 'rgba(178,178,178,0.2)',
         'fill-outline-color': 'rgba(204,204,204,0.5)',
@@ -102,6 +106,18 @@ const ids = (style: BasemapStyle) => style.layers.map((layer) => layer.id.replac
 const VARIANTS: BasemapVariant[] = ['dark', 'contrast', 'minimal', 'walking', 'tinted'];
 
 describe('styleVariant', () => {
+  it('walking shows local roads with trails while preserving earlier road visibility and other variants', () => {
+    const original = stateStyle();
+    expect(byId(styleVariant(original, 'walking'), 'road')).toMatchObject({ minzoom: 13.5894 });
+    expect(byId(styleVariant(original, 'walking'), 'trail')).toMatchObject({ minzoom: 13.5894 });
+    expect(byId(styleVariant(original, 'tinted'), 'road')).toMatchObject({ minzoom: 13.8524 });
+    expect(byId(original, 'road')).toMatchObject({ minzoom: 13.8524 });
+    const road = original.layers.find((layer) => layer.id === 'basemap/road');
+    if (!road) throw Error('Missing road fixture');
+    road.minzoom = 12;
+    expect(byId(styleVariant(original, 'walking'), 'road')).toMatchObject({ minzoom: 12 });
+  });
+
   it.each(VARIANTS)('%s keeps highway shield labels and leaves the input unchanged', (variant) => {
     const input = stateStyle();
     const result = styleVariant(input, variant);
@@ -173,15 +189,7 @@ describe('styleVariant', () => {
   it('walking draws trails solid and green, wide at overview zooms and easing off when close', () => {
     const result = styleVariant(stateStyle(), 'walking');
     expect(byId(result, 'trail')?.paint).toEqual({
-      'line-color': [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        15,
-        'rgb(95, 175, 112)',
-        17,
-        'rgb(143, 199, 155)',
-      ],
+      'line-color': 'rgb(143, 199, 155)',
       'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.8, 17, 1.2],
     });
     // Trail names are dark green with a light halo, not a green halo.

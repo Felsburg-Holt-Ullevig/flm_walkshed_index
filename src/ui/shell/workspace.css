@@ -1093,7 +1093,8 @@
     border-block-end-color: Highlight;
   }
 }
-.workspace-legend .legend-network {
+.workspace-legend .legend-network,
+.workspace-legend .legend-trail {
   height: 3px;
   box-shadow: 0 0 0 1px #fff;
 }

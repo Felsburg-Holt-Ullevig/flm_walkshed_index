@@ -296,3 +296,10 @@ and bounded eviction. The two-walkshed browser regression verifies retained
 geometry and zero additional display requests on return visits, alongside existing
 pending-refresh, cancellation, failure-retry and keyboard-toggle checks. Verify
 Steamboat panning against the hosted source separately from synthetic regressions.
+
+
+Walking-style checks verify local-road and trail onset together, unchanged earlier
+road visibility and other variants, and the light-green trail line from first
+appearance. Shell browser checks cover the Trails legend color, keyboard opening,
+narrow visibility and hiding the key when the basemap is disabled. Inspect real
+road and trail rendering near their zoom threshold separately from stubbed tests.

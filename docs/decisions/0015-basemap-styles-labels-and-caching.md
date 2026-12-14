@@ -82,3 +82,19 @@ The service's response time varied widely between runs. Visual checks covered ea
 - OIT changes the service's tile data layers, cache headers or fonts.
 - Measured load times on the CDOT host differ materially from these.
 - A custom or self-hosted basemap is adopted.
+
+
+## Walking basemap visibility and trail key (December 14, 2026)
+
+In Walking focus, local-road lines begin no later than the earliest COTREX trail
+line in the loaded style. Earlier roadway visibility is retained. The published
+style currently starts trails at zoom 13.5894 and local roads at 13.8524; the
+walking variant aligns those lines at 13.5894. This does not change trail start
+zoom, label thresholds or the other basemap variants. Road and trail geometry
+was confirmed in the Steamboat source tiles at zooms 13 and 14.
+
+Trail lines use the existing close-up light green (#8FC79B) at every zoom; only
+their width continues to ease with zoom. Trail-name text retains its readable
+dark green. The map legend includes a Trails line sample using the same exported
+color as the style, shown when the Walking focus basemap is enabled. These are
+presentation changes and do not change pedestrian-network analysis or data.

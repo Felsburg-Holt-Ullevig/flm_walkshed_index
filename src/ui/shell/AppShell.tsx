@@ -17,6 +17,7 @@ import {
   placeLabelsUrl,
   prefetchBasemap,
 } from '../../adapters/basemaps/registry';
+import { WALKING_TRAIL_COLOR } from '../../adapters/basemaps/variants';
 import { loadPlaceIndex } from '../../adapters/places-index';
 import { projectFingerprint } from '../../adapters/project-file';
 import type { WorkspaceDocument } from '../../application/workspace-document';
@@ -1014,6 +1015,16 @@ export function AppShell() {
                   <span className="legend-selected" />
                   Selected station
                 </p>
+                {layers.basemap && basemapId === 'oit-vector-walking' && (
+                  <p>
+                    <span
+                      className="legend-trail"
+                      style={{ background: WALKING_TRAIL_COLOR }}
+                      aria-hidden="true"
+                    />
+                    Trails
+                  </p>
+                )}
                 {layers.network && walkshed.panel.sourceUrl && (
                   <p>
                     <span className="legend-network" style={{ background: NETWORK_COLOR }} />

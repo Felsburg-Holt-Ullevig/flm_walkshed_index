@@ -41,17 +41,18 @@ const OTHER_PUBLIC_LANDS =
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
 const LAND_GREY = '#F0F0F0';
-const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
+/** Shared by the walking basemap and its legend; consistent at every zoom. */
+export const WALKING_TRAIL_COLOR = '#8FC79B';
+const TRAIL_GREEN = parseColor(WALKING_TRAIL_COLOR) as Rgba;
 const RAIL_LIGHTEN = 0.7;
 const BUILDING_FOOTPRINT_ZOOM = 14;
 /** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
 const RAIL_TIE_OPACITY = 0.3;
-/** Trails are wider and darker at overview zooms and ease off between these zoom levels. */
+/** Trails are wider at overview zooms and ease off between these zoom levels. */
 const TRAIL_EASE_FROM = 15;
 const TRAIL_EASE_TO = 17;
 const TRAIL_WIDTH_FAR = 1.8;
 const TRAIL_WIDTH_NEAR = 1.2;
-const TRAIL_LIGHTEN_NEAR = 0.3;
 
 const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 const luma = (c: Rgba) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -199,10 +200,7 @@ const RULES: Record<BasemapVariant, VariantRules> = {
           typeof width === 'number'
             ? zoomEase(width * TRAIL_WIDTH_FAR, width * TRAIL_WIDTH_NEAR)
             : scaleWidth(width, TRAIL_WIDTH_FAR);
-        paint['line-color'] = zoomEase(
-          format(TRAIL_GREEN),
-          format(mix(TRAIL_GREEN, WHITE, TRAIL_LIGHTEN_NEAR)),
-        );
+        paint['line-color'] = format(TRAIL_GREEN);
         delete paint['line-dasharray'];
       }
       // The faint city fill would tint the background and parks inside city limits; its outline stays.
@@ -230,10 +228,21 @@ const RULES: Record<BasemapVariant, VariantRules> = {
 export function styleVariant(style: BasemapStyle, variant: BasemapVariant): BasemapStyle {
   const rules = RULES[variant];
   const layers: LayerSpecification[] = [];
+  const trailZooms = (style.layers as unknown as Layer[])
+    .filter((layer) => layer.type === 'line' && layer['source-layer'] === 'COTREX')
+    .map((layer) => (typeof layer.minzoom === 'number' ? layer.minzoom : 0));
+  const trailMinZoom = trailZooms.length ? Math.min(...trailZooms) : null;
   for (const original of style.layers as unknown as Layer[]) {
     const source = String(original['source-layer'] ?? '');
     if (rules.hide?.(source, original)) continue;
     const layer = structuredClone(original);
+    if (
+      variant === 'walking' &&
+      source === 'Local Roads' &&
+      layer.type === 'line' &&
+      trailMinZoom !== null
+    )
+      layer.minzoom = Math.min(typeof layer.minzoom === 'number' ? layer.minzoom : 0, trailMinZoom);
     if (layer.paint)
       for (const [key, value] of Object.entries(layer.paint))
         if (key.endsWith('-color'))
