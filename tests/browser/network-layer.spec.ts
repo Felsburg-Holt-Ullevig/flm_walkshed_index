@@ -157,9 +157,9 @@ test('keeps streets visible while panning and while a wider display request is p
     await expect.poll(() => heldRequests).toBeGreaterThan(0);
     await expect(area(page)).toHaveAttribute('data-network-count', String(count));
     await expect(page.getByText('Loading pedestrian network…')).toHaveCount(0);
-    await expect(page.locator('.network-load-status')).toHaveText('Loading pedestrian network');
+    await expect(page.locator('.network-load-status')).toHaveText('Developing pedestrian network');
     await expect(
-      page.getByRole('progressbar', { name: 'Loading pedestrian network' }),
+      page.getByRole('progressbar', { name: 'Developing pedestrian network' }),
     ).toBeVisible();
   } finally {
     release?.();
@@ -238,7 +238,7 @@ test('a delayed response cannot restore a layer that was turned off', async ({ p
   await expect(page.locator('.network-load-status')).toHaveCount(0);
 });
 
-test('shows only the three network status stages below generation without counts or extra details', async ({
+test('shows one developing status with a rightward looping bar until ready, without extra details', async ({
   page,
 }) => {
   let releaseFirst: (() => void) | undefined;
@@ -281,17 +281,32 @@ test('shows only the three network status stages below generation without counts
     });
     await generate(page);
     const status = page.locator('.network-load-status');
-    const progress = page.getByRole('progressbar', { name: 'Loading pedestrian network' });
+    const progress = page.getByRole('progressbar', { name: 'Developing pedestrian network' });
     await expect(progress).toBeVisible();
-    await expect(progress).not.toHaveAttribute('value');
-    await expect(status).toContainText('Loading pedestrian network');
+    await expect(progress).not.toHaveAttribute('aria-valuenow');
+    await expect(status).toHaveText('Developing pedestrian network');
+    const indicator = progress.locator('.network-progress-indicator');
+    const positions = await indicator.evaluate((element) => {
+      const animation = element.getAnimations()[0];
+      if (!animation) throw Error('Missing developing animation');
+      animation.pause();
+      const positions = [0, 750, 1499, 1500].map((time) => {
+        animation.currentTime = time;
+        return new DOMMatrix(getComputedStyle(element).transform).m41;
+      });
+      animation.play();
+      return positions;
+    });
+    expect(positions[1]).toBeGreaterThan(positions[0] ?? Infinity);
+    expect(positions[2]).toBeGreaterThan(positions[1] ?? Infinity);
+    expect(positions[3]).toBeLessThan(positions[1] ?? -Infinity);
     const button = await page
       .getByRole('button', { name: 'Generate Walksheds', exact: true })
       .boundingBox();
     const box = await status.boundingBox();
     expect(box?.y).toBeGreaterThan((button?.y ?? 0) + (button?.height ?? 0));
     releaseFirst?.();
-    await expect(status).toHaveText('Loading pedestrian network');
+    await expect(status).toHaveText('Developing pedestrian network');
     await expect(status.locator('p')).toHaveCount(1);
     await page.screenshot({ path: 'output/network-loading-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -301,16 +316,15 @@ test('shows only the three network status stages below generation without counts
       true,
     );
     await page.screenshot({ path: 'output/network-loading-narrow.png', fullPage: true });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(indicator).toHaveCSS('animation-name', 'none');
     releaseSecond?.();
     await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
     await expect(status).toHaveText('Walkshed pedestrian network ready');
-    await expect(
-      page.getByRole('progressbar', { name: 'Walkshed pedestrian network ready' }),
-    ).toHaveAttribute('value', '1');
+    await expect(status.getByRole('progressbar')).toHaveCount(0);
     await expect(progress).toHaveCount(0);
     expect(await stages.jsonValue()).toEqual([
-      'Loading pedestrian network',
-      'Developing walkshed pedestrian network',
+      'Developing pedestrian network',
       'Walkshed pedestrian network ready',
     ]);
   } finally {

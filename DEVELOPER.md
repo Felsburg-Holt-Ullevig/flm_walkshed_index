@@ -177,8 +177,10 @@ and other zoom levels, clipped to walkshed boundaries plus a 1,000-foot context
 margin. No network is drawn before generation or after clearing walksheds.
 Separate station areas are queried independently so wider views do not download
 the gaps between them. Below Generate Walksheds, the status bar shows only
-Loading pedestrian network, Developing walkshed pedestrian network, and Walkshed
-pedestrian network ready. The developing stage prepares clipped map geometry;
+Developing pedestrian network, then Walkshed pedestrian network ready. The
+developing stage includes retrieval and clipped map geometry preparation;
+its indicator moves left to right and resets without reversing direction.
+Once ready, the bar is removed and only the ready message remains.
 the bar has no counts or extra details. Errors and empty views remain distinct
 map notices. Panning/zooming loads and caches the visible portion of that bounded source network independently
 of walkshed calculations. Turning the layer off leaves analysis and existing

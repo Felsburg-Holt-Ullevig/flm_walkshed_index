@@ -588,11 +588,46 @@
 .network-load-status p {
   margin: 0 0 0.35rem;
 }
-.network-load-status progress {
+.network-load-status p:last-child {
+  margin-bottom: 0;
+}
+.network-progress {
   display: block;
   width: 100%;
   height: 0.6rem;
-  accent-color: var(--workspace-blue);
+  overflow: hidden;
+  border: 1px solid #aabcc9;
+  border-radius: 4px;
+  background: var(--workspace-heading);
+}
+.network-progress-indicator {
+  display: block;
+  width: 30%;
+  height: 100%;
+  background: var(--workspace-blue);
+  animation: network-progress-sweep 1.5s linear infinite normal;
+}
+@keyframes network-progress-sweep {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(233.333333%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .network-progress-indicator {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .network-progress {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  .network-progress-indicator {
+    background: Highlight;
+  }
 }
 .workspace .test-stations-heading {
   display: flex;

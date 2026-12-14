@@ -307,7 +307,9 @@ road and trail rendering near their zoom threshold separately from stubbed tests
 Network display progress and wide-view checks cover per-page counters, separate
 station-envelope requests, atomic multi-area failure, overlap deduplication and
 shared load limits. Browser checks hold display pages to verify sidebar loading,
-the three loading/developing/ready messages without counts or extra details,
+the developing/ready messages without counts or extra details, rightward indicator
+movement followed by a left reset, reduced-motion behavior,
+and removal of the progress bar on readiness,
 completion, refreshes retaining streets and late cancellation.
 The fitted-station extent below zoom 13 must show both generated station areas
 without querying their gap. Inspect real example extents, desktop/narrow status

@@ -17,8 +17,10 @@ both development and production builds; switching examples preserves custom stat
 The pedestrian display has no minimum zoom after walkshed generation. Visible
 polygon envelopes are grouped where they overlap and queried separately to avoid downloading gaps between
 distant stations, with the existing shared page/feature/cache limits. A status bar
-below Generate Walksheds shows loading, developing the walkshed pedestrian network
-(clipping downloaded streets for the map), and readiness. It has no counters or
+below Generate Walksheds shows Developing pedestrian network throughout retrieval
+and map preparation, followed by readiness. The indicator travels left to right,
+then resets to the left and disappears when ready; reduced-motion users see a
+static indicator while developing. It has no counters or
 extra details. Error and empty-view messages remain in the map notice. The bar
 does not estimate a percentage or affect analysis-worker progress.
 

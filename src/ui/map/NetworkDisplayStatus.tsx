@@ -4,17 +4,15 @@ export function NetworkDisplayStatus({ network }: { network: ReturnType<typeof u
   if (!network.loading && (network.kind !== 'ready' || !network.collection?.features.length))
     return null;
   const text = network.loading
-    ? network.developing
-      ? 'Developing walkshed pedestrian network'
-      : 'Loading pedestrian network'
+    ? 'Developing pedestrian network'
     : 'Walkshed pedestrian network ready';
   return (
     <div className="network-load-status" role="status" aria-live="polite" aria-atomic="true">
       <p>{text}</p>
-      {network.loading ? (
-        <progress aria-label={text} />
-      ) : (
-        <progress aria-label={text} max={1} value={1} />
+      {network.loading && (
+        <div className="network-progress" role="progressbar" aria-label={text}>
+          <span className="network-progress-indicator" />
+        </div>
       )}
     </div>
   );

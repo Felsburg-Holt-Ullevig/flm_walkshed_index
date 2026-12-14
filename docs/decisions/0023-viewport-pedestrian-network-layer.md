@@ -120,10 +120,12 @@ batch only after every part succeeds; cancellation, failure and cache limits
 retain the prior complete snapshot. Rendering remains clipped to actual polygons.
 
 Show network display status directly below Generate Walksheds. Use a native
-indeterminate progress bar with only three messages: Loading pedestrian network,
-Developing walkshed pedestrian network, and Walkshed pedestrian network ready.
-The developing stage clips downloaded street geometry to the display scope; yield
-before that work so its status can render. Do not include record/page counts or
+indeterminate progress bar with Developing pedestrian network for both retrieval
+and map preparation, followed by Walkshed pedestrian network ready. Its custom
+indicator moves linearly left to right, then restarts at the left without reversing.
+The bar disappears when ready, leaving the ready message. Reduced motion disables
+the animation while developing.
+Do not include record/page counts or
 extra details in the bar. A completed bar identifies readiness; empty views,
 errors and off-scope views retain separate map notices. Refresh loading remains
 visible when prior streets are retained. Obsolete work cannot change a newer load.
