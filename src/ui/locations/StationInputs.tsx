@@ -10,26 +10,26 @@ function StationForm({
   onSave,
   onCancel,
 }: {
-  location?: Location;
+  location: Location;
   onSave: (name: string, lng: number, lat: number) => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(location?.name ?? '');
-  const [lat, setLat] = useState(location?.lat.toFixed(5) ?? '');
-  const [lng, setLng] = useState(location?.lng.toFixed(5) ?? '');
+  const [name, setName] = useState(location.name);
+  const [lat, setLat] = useState(location.lat.toFixed(5));
+  const [lng, setLng] = useState(location.lng.toFixed(5));
   const [error, setError] = useState<string | null>(null);
   const first = useRef<HTMLInputElement>(null);
   const errorId = useId();
   useEffect(() => first.current?.focus(), []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (location && !name.trim()) return setError('Enter a name.');
+    if (!name.trim()) return setError('Enter a name.');
     const parsed = parseCoordinates(lat, lng);
     if (!parsed.ok) return setError(parsed.error);
     onSave(
       name.trim(),
-      location && lng === location.lng.toFixed(5) ? location.lng : parsed.lng,
-      location && lat === location.lat.toFixed(5) ? location.lat : parsed.lat,
+      lng === location.lng.toFixed(5) ? location.lng : parsed.lng,
+      lat === location.lat.toFixed(5) ? location.lat : parsed.lat,
     );
   };
   return (
@@ -45,7 +45,7 @@ function StationForm({
       }}
     >
       <label>
-        Name {location ? '' : '(optional)'}
+        Name
         <input ref={first} value={name} onChange={(event) => setName(event.currentTarget.value)} />
       </label>
       <div className="coordinate-fields">
@@ -84,7 +84,7 @@ function StationForm({
       )}
       <div className="button-row">
         <button type="submit" className="primary">
-          {location ? 'Save' : 'Add station'}
+          Save
         </button>
         <button type="button" onClick={onCancel}>
           Cancel
@@ -103,7 +103,6 @@ export function StationInputs(props: {
   undoChange: string | undefined;
   redoChange: string | undefined;
   onToggleAddMode: () => void;
-  onAdd: (lng: number, lat: number, name?: string) => void;
   onImport: (stations: Location[], mode: 'append' | 'replace') => void;
   onReplaceTestStations: (stations: readonly Location[], presetIds: ReadonlySet<string>) => void;
   onSelect: (id: string | null) => void;
@@ -116,7 +115,6 @@ export function StationInputs(props: {
   onRedo: () => void;
   onClear: () => void;
 }) {
-  const [addForm, setAddForm] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
@@ -133,10 +131,6 @@ export function StationInputs(props: {
   const editTrigger = useRef<HTMLButtonElement>(null);
   const selectedRow = useRef<HTMLLIElement>(null);
   const full = props.locations.length >= MAX_LOCATIONS;
-  const closeAdd = () => {
-    setAddForm(false);
-    addTrigger.current?.focus();
-  };
   useEffect(() => {
     if (props.selectedId) selectedRow.current?.scrollIntoView({ block: 'nearest' });
     setEditingId(null);
@@ -157,38 +151,46 @@ export function StationInputs(props: {
   return (
     <section className="locations" aria-label="Station inputs">
       <p className="hint step-instruction">
-        Upload a station file, add points on the map, enter coordinates, or load a test example.
+        Add stations on the map, upload a file, or load a test example.
       </p>
-      <div className="station-entry-actions">
+      <div className="station-entry-actions station-tools">
         <button
-          className="primary"
           type="button"
-          disabled={!!props.moving}
-          onClick={() => setUploadOpen(true)}
-        >
-          Upload Station File
-        </button>
-        <button
-          className="primary"
-          type="button"
+          ref={addTrigger}
           aria-pressed={props.addMode}
           disabled={full || !!props.moving}
           onClick={props.onToggleAddMode}
         >
-          Add Station on Map
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            {' '}
+            <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>{' '}
+          Add on Map
         </button>
-        <button
-          ref={addTrigger}
-          className="primary"
-          type="button"
-          disabled={full || !!props.moving}
-          aria-expanded={addForm}
-          onClick={() => {
-            setEditingId(null);
-            setAddForm(!addForm);
-          }}
-        >
-          Add by Coordinates
+        <button type="button" disabled={!!props.moving} onClick={() => setUploadOpen(true)}>
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+            fill="none"
+          >
+            <path d="M2 7V5a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Z" />
+            <path d="M2 9h20" />
+          </svg>{' '}
+          Upload File
         </button>
       </div>
       {uploadOpen && (
@@ -206,15 +208,7 @@ export function StationInputs(props: {
           props.onReplaceTestStations(stations, presetIds);
         }}
       />
-      {addForm && (
-        <StationForm
-          onSave={(name, lng, lat) => {
-            props.onAdd(lng, lat, name);
-            closeAdd();
-          }}
-          onCancel={closeAdd}
-        />
-      )}
+
       {full && <p className="hint">Maximum of {MAX_LOCATIONS} stations reached.</p>}
       {props.locations.length > 0 && (
         <>
@@ -286,7 +280,6 @@ export function StationInputs(props: {
                       type="button"
                       disabled={!!props.moving}
                       onClick={() => {
-                        setAddForm(false);
                         setEditingId(station.id);
                       }}
                     >

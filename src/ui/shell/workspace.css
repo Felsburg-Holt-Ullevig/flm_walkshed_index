@@ -35,6 +35,7 @@
   min-width: 0;
 }
 .project-controls {
+  flex: 1 1 auto;
   margin-inline-start: 0.65rem;
 }
 .workspace .project-name {
@@ -48,16 +49,29 @@
   color: var(--workspace-ink);
   font-weight: 600;
 }
+.workspace .project-name::placeholder {
+  color: #626a72;
+  font-weight: 400;
+  opacity: 1;
+}
 .workspace .project-name:focus {
   border-color: var(--workspace-blue);
   background: white;
 }
 .project-save-status {
-  color: var(--workspace-muted);
+  color: #854400;
+  font-weight: 600;
   font-size: 0.75rem;
   white-space: nowrap;
 }
+.project-save-status:empty {
+  display: none;
+}
 .project-menu {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-inline-start: auto;
   position: relative;
 }
 .project-menu > button {
@@ -178,6 +192,10 @@
   align-self: flex-end;
 }
 .workspace-map-controls > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -328,9 +346,20 @@
   font-weight: 700;
 }
 .app-brand p {
-  margin: 0.2rem 0 0;
+  margin: 3px 0 0;
   font-size: 0.75rem;
   color: var(--workspace-muted);
+}
+@media (min-width: 48.01rem) {
+  .app-brand > div {
+    position: relative;
+  }
+  .app-brand p {
+    position: absolute;
+    top: 100%;
+    margin: 3px 0 0;
+    line-height: 1.15;
+  }
 }
 .workspace .workflow-bar > .sidebar-toggle {
   flex: none;
@@ -532,7 +561,7 @@
   display: none;
 }
 .workspace .app-header {
-  min-height: 56px;
+  min-height: 64px;
   gap: 0.75rem;
   padding: 0.4rem 0.85rem;
   background: var(--workspace-heading);
@@ -556,7 +585,11 @@
 }
 @media (min-width: 48.01rem) {
   #sidebar-content {
-    height: 100%;
+    height: calc(100% - 43px);
+    overflow-y: auto;
+  }
+  .workspace .panel:has(.dev-settings[open]) #sidebar-content {
+    height: auto;
   }
   #analysis-panel-stations {
     height: 100%;
@@ -574,9 +607,180 @@
     min-height: 4.5rem;
   }
 }
+.dev-settings {
+  border-top: 1px solid var(--workspace-line);
+  background: var(--workspace-soft);
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+}
+.dev-settings > summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  font-weight: 600;
+  min-height: 42px;
+}
+.dev-settings .field-input {
+  width: 100%;
+  min-width: 0;
+}
+.dev-settings .walkshed-source-field {
+  margin-bottom: 8px;
+}
+.dev-settings .check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dev-panel,
+.dev-group,
+.walkshed-inspect {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.dev-panel > .dev-group {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--workspace-line);
+}
+.dev-group h3,
+.dev-points caption {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dev-group p,
+.dev-credit {
+  margin: 0;
+}
+.dev-group .hint,
+.dev-credit {
+  color: var(--workspace-muted);
+}
+.dev-timing {
+  display: grid;
+  gap: 8px;
+}
+.dev-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 0.75rem;
+}
+.dev-metrics dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.dev-source-details {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 16px;
+  color: var(--workspace-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.dev-points {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.8125rem;
+}
+.dev-points caption {
+  padding-block: 8px;
+  text-align: start;
+}
+.dev-points th,
+.dev-points td {
+  padding: 8px;
+  border-bottom: 1px solid var(--workspace-line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.dev-points :where(thead) th {
+  background: white;
+  font-size: 0.75rem;
+}
+.dev-points th:where(:first-child) {
+  width: 36%;
+}
+.dev-result {
+  display: block;
+  margin-bottom: 4px;
+}
+.dev-result[data-result="Rejected"] {
+  color: #a11;
+}
+
+.workspace .station-tools :where(button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: 1 1 0;
+  padding: 5px 6px;
+  font-size: 0.8125rem;
+  min-height: 34px;
+}
+.workspace .station-tools :where(button):first-child {
+  font-weight: 600;
+  border-color: var(--workspace-blue);
+}
+.workspace .station-tools :where(button):is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--workspace-blue);
+  color: white;
+}
+.walkshed-section .advanced-settings {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--workspace-line);
+  padding-block: 0.9rem;
+}
+.walkshed-section .advanced-settings h3 {
+  margin-block: 0 4px;
+  font-size: 0.8125rem;
+}
+.workspace .walkshed-section .settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+.settings-toggle small {
+  display: block;
+  margin-top: 2px;
+  color: var(--workspace-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+.settings-toggle svg {
+  align-self: flex-start;
+  margin-top: 2px;
+  flex: none;
+}
+.settings-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.advanced-fields:not([hidden]) {
+  display: grid;
+  gap: 1rem;
+  margin-top: 8px;
+}
+
 .station-entry-actions {
   display: grid;
   gap: 0.35rem;
+}
+.station-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .upload-drop {
   border: 1px dashed var(--workspace-blue);
@@ -773,6 +977,7 @@
   background: #fce5ae;
   color: #674300;
   font: inherit;
+  font-weight: 700;
   text-align: center;
 }
 .test-stations label {
@@ -805,7 +1010,7 @@
 .workspace .walkshed-source {
   font-size: 0.75rem;
 }
-.workspace :is(.advanced-settings, .optional-transit) {
+.workspace .optional-transit {
   margin: 0.55rem 0;
   border: 1px solid var(--workspace-line);
   border-radius: 4px;
@@ -919,7 +1124,10 @@
   gap: 0.75rem;
   flex-wrap: wrap;
 }
-.workspace .app-header a {
+.workspace .app-header a,
+.workspace .app-header .help-link {
+  text-decoration: underline;
+  font: inherit;
   color: var(--workspace-ink);
   text-underline-offset: 4px;
 }
@@ -927,6 +1135,11 @@
   color: var(--workspace-ink);
   border-color: #aabcc9;
   background: transparent;
+}
+.workspace .app-header .help-link {
+  border: none;
+  padding: 0;
+  min-width: 0;
 }
 .workspace .station-form label {
   display: block;
@@ -964,6 +1177,11 @@
   padding: 0.45rem 0.75rem;
   font-size: 0.8125rem;
 }
+.workspace .advanced-fields :where(.walkshed-field),
+.workspace .advanced-fields :where(.walkshed-field input) {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
 .workspace .walkshed-field input {
   width: 5rem;
   max-width: 5rem;
@@ -975,6 +1193,20 @@
   justify-content: space-between;
   gap: 0.5rem;
 }
+.time-ticks {
+  position: relative;
+  margin-inline: 0.5rem;
+}
+.time-ticks > span:first-child {
+  margin-left: -0.5rem;
+}
+.time-ticks > span:last-child {
+  margin-right: -0.5rem;
+}
+.time-ticks > span:not(:first-child, :last-child) {
+  position: absolute;
+  transform: translateX(-50%);
+}
 .slider-bounds {
   display: flex;
   justify-content: space-between;
@@ -982,12 +1214,23 @@
   color: var(--workspace-muted);
   margin-block-start: -0.625rem;
 }
-.workspace .advanced-settings > .research-note {
-  margin: 0.35rem 0.55rem 0.85rem;
-  font-style: italic;
+.assumption-group {
+  display: grid;
 }
-.advanced-settings > .research-note + .check {
+.workspace .assumption-group > :is(.walkshed-field, .time-slider, .slider-bounds) {
+  margin-block: 0;
+}
+.assumption-group > .time-slider input {
+  margin-block: 0;
+}
+.assumption-group + .assumption-group {
+  border-block-start: 1px solid transparent;
   padding-block-start: 0.75rem;
+}
+.workspace .assumption-group > .research-note {
+  margin: 0.125rem 0 0;
+  font-style: italic;
+  font-size: 0.75rem;
 }
 .budget-mode {
   display: flex;
@@ -1152,6 +1395,11 @@
   .project-controls {
     align-items: flex-start;
     width: 100%;
+  }
+  .project-menu {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 0.15rem;
   }
   .project-label {
     align-items: flex-start;

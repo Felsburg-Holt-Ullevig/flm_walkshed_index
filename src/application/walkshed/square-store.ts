@@ -21,18 +21,22 @@ export interface StoreLimits {
   maxSquares: number;
   maxStoredFeatures: number;
   debounceMs: number;
-  pauseAfterErrorMs: number;
+  /** Background requests allowed at once. */
+  maxInFlight: number;
+  /** Pause after the (k+1)th consecutive error; later errors use the last value. */
+  retryDelaysMs: readonly number[];
   pageCapPerSquare: number;
   timeoutMs: number;
 }
 
 export const DEFAULT_LIMITS: StoreLimits = {
-  perMinute: 120,
+  perMinute: 300,
   maxSquaresPerPoint: 80,
   maxSquares: 4000,
   maxStoredFeatures: 400000,
   debounceMs: 2000,
-  pauseAfterErrorMs: 300000,
+  maxInFlight: 2,
+  retryDelaysMs: [30000, 60000, 120000, 300000],
   pageCapPerSquare: 25,
   timeoutMs: 30000,
 };
@@ -100,8 +104,12 @@ export class SquareStore {
   private storedFeatures = 0;
 
   private queue: Square[] = [];
-  private inFlight: string | null = null;
-  private ctrl: AbortController | null = null;
+  private readonly running = new Map<
+    string,
+    { ctrl: AbortController; result: Promise<SquarePayload | null> }
+  >();
+  private consecutiveErrors = 0;
+  private held = false;
   // Bumped on every reset so a result from an abandoned request can be recognised and dropped.
   private gen = 0;
   private starts: number[] = [];
@@ -133,6 +141,7 @@ export class SquareStore {
     this.reset();
     this.bad = new Set();
     this.pausedUntil = 0;
+    this.consecutiveErrors = 0;
     this.lastError = '';
     this.emit();
     if (this.points !== null) this.plan();
@@ -153,6 +162,25 @@ export class SquareStore {
       this.planTimer = null;
       this.plan();
     }, this.limits.debounceMs);
+  }
+
+  /** While held, no background request starts; running ones finish. */
+  holdBackground(held: boolean): void {
+    if (held === this.held) return;
+    this.held = held;
+    this.emit();
+    if (!held) this.pump();
+  }
+
+  /** The stored payload of this square for the current source, or null. */
+  stored(key: string): SquarePayload | null {
+    return this.url === null ? null : this.getPayload(key);
+  }
+
+  /** The background download of this square, if one is running, or null. */
+  pending(key: string): Promise<SquarePayload | null> | null {
+    if (this.url === null) return null;
+    return this.running.get(key)?.result ?? null;
   }
 
   squaresFor(boxes: readonly (readonly number[])[]): {
@@ -187,7 +215,7 @@ export class SquareStore {
     return {
       ready: this.readyCount(),
       queued: this.queue.length,
-      inFlight: this.inFlight === null ? 0 : 1,
+      inFlight: this.running.size,
       bgRequests: this.bgRequests,
       bgErrors: this.bgErrors,
       pausedUntil: this.pausedUntil,
@@ -208,6 +236,7 @@ export class SquareStore {
       line += ` Paused after an error (${this.lastError}) until ${pad2(d.getHours())}:${pad2(d.getMinutes())}.`;
     }
     if (this.hidden) line += ' Paused while this tab is hidden.';
+    if (this.held) line += ' Waiting while Run downloads streets.';
     return line;
   }
 
@@ -274,13 +303,12 @@ export class SquareStore {
     }
   }
 
-  // Drops the queue and abandons the download in flight.
+  // Drops the queue and abandons the downloads in flight.
   private reset(): void {
     this.gen++;
     this.queue = [];
-    if (this.ctrl !== null) this.ctrl.abort();
-    this.ctrl = null;
-    this.inFlight = null;
+    for (const { ctrl } of this.running.values()) ctrl.abort();
+    this.running.clear();
     if (this.wakeTimer !== null) clearTimeout(this.wakeTimer);
     this.wakeTimer = null;
   }
@@ -317,40 +345,43 @@ export class SquareStore {
   }
 
   private pump(): void {
-    if (this.inFlight !== null || this.queue.length === 0 || this.url === null || this.hidden) {
-      return;
+    while (
+      this.running.size < this.limits.maxInFlight &&
+      this.queue.length > 0 &&
+      this.url !== null &&
+      !this.hidden &&
+      !this.held
+    ) {
+      const t = this.now();
+      if (this.pausedUntil > t) {
+        this.wake(this.pausedUntil - t);
+        return;
+      }
+      this.starts = this.starts.filter((x) => t - x < MINUTE_MS);
+      const oldest = this.starts[0];
+      if (this.starts.length >= this.limits.perMinute && oldest !== undefined) {
+        this.wake(MINUTE_MS - (t - oldest) + WINDOW_SLACK_MS);
+        return;
+      }
+      const sq = this.queue.shift();
+      if (sq === undefined) return;
+      if (this.hasPayload(sq.key) || this.bad.has(sq.key) || this.running.has(sq.key)) continue;
+      this.starts.push(t);
+      this.start(sq, this.url);
     }
-    const t = this.now();
-    if (this.pausedUntil > t) {
-      this.wake(this.pausedUntil - t);
-      return;
-    }
-    this.starts = this.starts.filter((x) => t - x < MINUTE_MS);
-    const oldest = this.starts[0];
-    if (this.starts.length >= this.limits.perMinute && oldest !== undefined) {
-      this.wake(MINUTE_MS - (t - oldest) + WINDOW_SLACK_MS);
-      return;
-    }
-    const sq = this.queue.shift();
-    if (sq === undefined) return;
-    if (this.hasPayload(sq.key) || this.bad.has(sq.key)) {
-      this.pump();
-      return;
-    }
-    this.starts.push(t);
+  }
+
+  private start(sq: Square, url: string): void {
     const gen = this.gen;
-    const url = this.url;
     const ctrl = new AbortController();
-    this.ctrl = ctrl;
-    this.inFlight = sq.key;
     const rect = squareRect(sq.col, sq.row, SQUARE_DEG);
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       ctrl.abort();
     }, this.limits.timeoutMs);
-    this.emit();
-    Promise.resolve()
+    // Never rejects: the payload on success, null on any failure, abort or discarded result.
+    const result = Promise.resolve()
       .then(() =>
         this.fetchSquare(url, rect, ctrl.signal, {
           pageCap: this.limits.pageCapPerSquare,
@@ -365,25 +396,37 @@ export class SquareStore {
           pages: 0,
         }),
       )
-      .then((r) => {
+      .then((r): SquarePayload | null => {
         clearTimeout(timer);
-        if (gen !== this.gen) return; // reset or reconfigured meanwhile: discard
-        this.inFlight = null;
-        this.ctrl = null;
+        if (gen !== this.gen) return null; // reset or reconfigured meanwhile: discard
+        this.running.delete(sq.key);
         this.bgRequests += r.requests;
+        let payload: SquarePayload | null = null;
         if (r.ok) {
           this.putPayload(sq.key, r.payload);
+          this.consecutiveErrors = 0;
+          payload = r.payload;
         } else if (r.tooBig) {
           this.bad.add(sq.key); // left for the foreground build, which has the normal page limit
         } else {
           this.bgErrors++;
+          this.consecutiveErrors++;
           this.lastError = timedOut ? 'timed out' : r.error || 'error';
-          this.pausedUntil = this.now() + this.limits.pauseAfterErrorMs;
+          this.pausedUntil = this.now() + this.retryDelay();
           this.queue.unshift(sq); // retried only after the pause
         }
         this.emit();
         this.pump();
+        return payload;
       });
+    this.running.set(sq.key, { ctrl, result });
+    this.emit();
+  }
+
+  private retryDelay(): number {
+    const delays = this.limits.retryDelaysMs;
+    const k = Math.min(this.consecutiveErrors, delays.length) - 1;
+    return delays[Math.max(k, 0)] ?? 0;
   }
 
   private wake(ms: number): void {

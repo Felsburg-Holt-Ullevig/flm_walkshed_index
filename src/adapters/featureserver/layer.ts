@@ -7,7 +7,8 @@
 
 export const WAYID_BASE = 30000000000;
 export const DEFAULT_PRESET = 'pedestrian-network';
-export const LAYER_ADDRESS_ERROR = 'Enter a layer address ending in /FeatureServer/<number>';
+export const LAYER_ADDRESS_ERROR =
+  'Enter an HTTP or HTTPS layer URL ending in /FeatureServer/<number>, without query parameters.';
 
 /** Used when the service reports no usable maxRecordCount. */
 const FALLBACK_MAX_RECORD_COUNT = 1000;

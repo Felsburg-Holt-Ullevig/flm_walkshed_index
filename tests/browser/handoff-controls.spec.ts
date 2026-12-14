@@ -6,7 +6,7 @@ const evidence = 'docs/planning/handoff-uiux-evidence/implemented';
 const csv =
   'id,name,longitude,latitude\n001,Station A,-105,39.753\n002,Station B,-105.003,39.754\n003,Station C,-104.999,39.756';
 async function upload(page: Page, text = csv) {
-  await page.getByRole('button', { name: 'Upload Station File', exact: true }).click();
+  await page.getByRole('button', { name: 'Upload File', exact: true }).click();
   await page
     .getByLabel('Choose station file')
     .setInputFiles({ name: 'stations.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
@@ -41,13 +41,11 @@ test('WF01 required controls, keyboard upload preview, invalid correction and at
   ).toBeDisabled();
   await page.getByRole('tab', { name: '1 Add Stations' }).click();
   await page.screenshot({ path: `${evidence}/wf01.png`, fullPage: true });
-  await page.getByRole('button', { name: 'Upload Station File', exact: true }).focus();
+  await page.getByRole('button', { name: 'Upload File', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(
-    page.getByRole('button', { name: 'Upload Station File', exact: true }),
-  ).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Upload File', exact: true })).toBeFocused();
   await upload(page, `${csv}\n004,Invalid,105,39.7`);
   await expect(page.getByRole('status').filter({ hasText: 'need correction' })).toContainText(
     '3 valid · 1 need correction',
@@ -79,17 +77,15 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   await expect(activeNumber).toHaveCSS('border-radius', '50%');
   await expect(activeNumber).toHaveCSS('background-color', 'rgb(52, 86, 109)');
   await expect(activeNumber).toHaveCSS('color', 'rgb(255, 255, 255)');
-  const entryButtons = page.locator('.station-entry-actions button');
-  await expect(entryButtons).toHaveText([
-    'Upload Station File',
-    'Add Station on Map',
-    'Add by Coordinates',
-    'Add Example Stations',
-  ]);
+  const entryButtons = page.locator('.station-tools button');
+  await expect(entryButtons).toHaveText(['Add on Map', 'Upload File']);
   const rows = await entryButtons.evaluateAll((buttons) =>
     buttons.map((button) => button.getBoundingClientRect().top),
   );
-  expect(new Set(rows).size).toBe(4);
+  expect(new Set(rows).size).toBe(1);
+  await expect(
+    page.getByRole('button', { name: 'Add Example Stations', exact: true }),
+  ).toBeVisible();
   await page.screenshot({ path: `${evidence}/wf01-step-tabs.png`, fullPage: true });
 
   const records = Array.from(
@@ -126,7 +122,9 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   await expect(walkshedTab).toHaveCSS('border-bottom-color', 'rgb(52, 86, 109)');
   await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
   await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
-  await expect(page.locator('.advanced-settings > summary')).toHaveText('Advanced settings');
+  await expect(
+    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+  ).toBeVisible();
   await expect(page.getByRole('tabpanel', { name: '2 Create Walksheds' })).toBeVisible();
   await expect(
     page.getByRole('tabpanel', { name: '1 Add Stations', includeHidden: true }),
@@ -176,7 +174,7 @@ test('append, duplicate inclusion, replacement cancellation and shapefile upload
     },
     { outputType: 'uint8array', compression: 'STORE' },
   );
-  await page.getByRole('button', { name: 'Upload Station File', exact: true }).click();
+  await page.getByRole('button', { name: 'Upload File', exact: true }).click();
   await page.getByLabel('Choose station file').setInputFiles({
     name: 'station.zip',
     mimeType: 'application/zip',
@@ -230,15 +228,19 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(page.getByRole('button', { name: 'Next Step: Run Index Analysis' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Distance', exact: true }).click();
   await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
-  await page.locator('.advanced-settings > summary').click();
+  await expect(page.getByRole('button', { name: 'Walking Speed and Crossing Delay' })).toHaveCount(
+    0,
+  );
   await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Street-crossing delay (seconds)', { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Automatically Update Results')).toBeChecked();
-  await expect(page.getByRole('button', { name: 'Reset defaults' })).toBeVisible();
+  await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reset defaults' })).toHaveCount(0);
   await page.screenshot({ path: `${evidence}/wf03-distance.png`, fullPage: true });
   await page.getByRole('button', { name: 'Time', exact: true }).click();
-  await page.getByLabel('Automatically Update Results').uncheck();
-  await page.locator('.advanced-settings > summary').click();
+  await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
   await page.screenshot({ path: `${evidence}/wf04.png`, fullPage: true });
@@ -400,7 +402,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   ).toHaveCount(0);
   await expect(page.locator('.score-ramp span').last()).toHaveCSS(
     'background-color',
-    'rgb(8, 30, 81)',
+    'rgb(40, 70, 121)',
   );
   await page.screenshot({ path: `${evidence}/wf07.png`, fullPage: true });
   const stationB = page.locator('.comparison-table tbody tr').filter({ hasText: 'Station B' });
@@ -452,9 +454,9 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   const projectName = page.getByRole('textbox', { name: 'Project name' });
   await projectName.fill('Station comparison');
-  await page.getByRole('button', { name: 'Save / Open Project', exact: true }).click();
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
   const projectDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save Project', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   const file = await projectDownload;
   const path = await file.path();
   if (!path) throw Error('Missing downloaded project');
@@ -464,22 +466,24 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   expect(saved.index.rows[1].overall).toBe(Number(stationBScore));
   saved.view.columns = ['component-1'];
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Save / Open Project', exact: true }).click();
-  await page.getByRole('button', { name: 'New Project', exact: true }).click();
-  await expect(projectName).toHaveValue('Test Project');
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(projectName).toHaveValue('');
+  await expect(projectName).toHaveAttribute('placeholder', 'Add project name');
   await expect(page.locator('.location-list li')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Save / Open Project', exact: true }).click();
-  await page.getByRole('button', { name: 'Open Project', exact: true }).click();
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await page.getByLabel('Choose project JSON').setInputFiles({
     name: 'saved.flm.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(saved)),
   });
   await page.screenshot({ path: `${evidence}/var04-open.png`, fullPage: true });
-  await page.getByRole('dialog').getByRole('button', { name: 'Open Project', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.locator('.location-list li')).toHaveCount(3);
   await expect(scores).toHaveText(originalScores);
   await expect(projectName).toHaveValue('Station comparison');
+  await expect(page.locator('.project-save-status')).toBeEmpty();
   await expect(
     comparison.getByRole('button', { name: 'Sub-index 3: Traffic Safety', exact: true }),
   ).toBeVisible();
@@ -532,15 +536,17 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await page.screenshot({ path: `${evidence}/wf08-narrow.png` });
   await expectHeightAfterBack();
 });
-test('stale manual results and invalid project protect current workspace', async ({ page }) => {
+test('automatic updates and invalid project protect current workspace', async ({ page }) => {
   await stations(page);
   await generate(page);
-  await page.locator('.advanced-settings > summary').click();
-  await page.getByLabel('Automatically Update Results').uncheck();
+  await expect(
+    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
   await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
-  await expect(page.locator('.stale-banner')).toContainText('out of date');
-  await page.getByRole('button', { name: 'Save / Open Project', exact: true }).click();
-  await page.getByRole('button', { name: 'Open Project', exact: true }).click();
+  await expect(page.locator('.stale-banner')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await page.screenshot({ path: `${evidence}/var04-unsaved.png`, fullPage: true });
   await page.getByRole('button', { name: 'Continue Without Saving', exact: true }).click();
   await page.getByLabel('Choose project JSON').setInputFiles({
@@ -637,7 +643,19 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
   await expect(page.getByLabel('Walk time (minutes)', { exact: true })).toHaveValue('15');
   await page.getByLabel('Walk time (minutes)', { exact: true }).fill('17');
   await expect(time).toHaveValue('17');
-  await page.locator('.advanced-settings > summary').click();
+  await expect(
+    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+  ).toBeVisible();
+  await expect(page.locator('.slider-bounds').first().locator('span')).toHaveText([
+    '1 min',
+    '15',
+    '30',
+    '45',
+    '60',
+  ]);
+  await page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }).press('Enter');
+  await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }).press('Space');
   const speed = page.getByRole('slider', { name: 'Walking speed slider', exact: true });
   await speed.focus();
   await page.keyboard.press('ArrowRight');
@@ -649,10 +667,10 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
   await expect(speedInput).toHaveValue('2.7');
   await page.getByLabel('Walking speed (mph)', { exact: true }).fill('2.7');
   await expect(speed).toHaveValue('2.7');
-  const crossing = page.getByRole('slider', { name: 'Street-crossing delay slider', exact: true });
+  const crossing = page.getByRole('slider', { name: 'Street crossing delay slider', exact: true });
   await crossing.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByLabel('Street-crossing delay (seconds)', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toHaveValue(
     '1',
   );
   await speedInput.fill('invalid');
@@ -675,7 +693,7 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
   await expect(distance).toHaveValue('5');
   await page.getByRole('button', { name: 'Time', exact: true }).click();
   await expect(speedInput).toHaveValue('2.7');
-  await expect(page.getByLabel('Street-crossing delay (seconds)', { exact: true })).toHaveValue(
+  await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toHaveValue(
     '1',
   );
 });

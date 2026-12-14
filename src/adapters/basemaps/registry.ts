@@ -112,6 +112,15 @@ export function labelsFromAddress(search: string): LabelPreset {
 /** Host whose responses the service worker (public/sw.js) caches. */
 export const CACHED_BASEMAP_HOST = hostOf(vectorUrl);
 
+/** Other basemap hosts whose requests the service worker only counts. */
+export const COUNTED_BASEMAP_HOSTS: readonly string[] = [
+  ...new Set(
+    BASEMAPS.map((b) => b.host).filter(
+      (host): host is string => host !== null && host !== CACHED_BASEMAP_HOST,
+    ),
+  ),
+];
+
 /** Starts fetching a vector basemap's style before the map engine has downloaded. */
 export function prefetchBasemap(id: BasemapId): void {
   if (id.startsWith('oit-vector')) prefetchOitVectorStyle(vectorUrl);

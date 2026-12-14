@@ -1,5 +1,10 @@
 import { type FocusEvent, useRef, useState } from 'react';
-import { downloadLocal, parseProject, safeFilename } from '../../adapters/project-file';
+import {
+  downloadLocal,
+  parseProject,
+  safeFilename,
+  serializeProject,
+} from '../../adapters/project-file';
 import type { WorkspaceDocument } from '../../application/workspace-document';
 import { Modal } from './Modal';
 
@@ -37,10 +42,10 @@ export function ProjectMenu({
   const save = (): boolean => {
     try {
       const data = getProject();
-      downloadLocal(`${safeFilename(data.name)}.flm.json`, JSON.stringify(data));
+      downloadLocal(`${safeFilename(data.name)}.flm.json`, serializeProject(data));
       onSaved();
       setMessage(
-        'Project download started. To reopen the file, choose Open Project from the Save / Open Project menu.',
+        'Project download started. To reopen the file, choose Open from the Project menu.',
       );
       return true;
     } catch {
@@ -80,6 +85,9 @@ export function ProjectMenu({
   };
   return (
     <div className="project-menu" ref={menuRoot}>
+      <span role="status" className="project-save-status">
+        {dirty ? 'Unsaved changes' : ''}
+      </span>
       <button
         ref={trigger}
         type="button"
@@ -94,7 +102,7 @@ export function ProjectMenu({
           }
         }}
       >
-        Save / Open Project <span aria-hidden="true">{'\u25be'}</span>
+        Project <span aria-hidden="true">{'\u25be'}</span>
       </button>
       {menu && (
         <fieldset
@@ -110,12 +118,6 @@ export function ProjectMenu({
             }
           }}
         >
-          <button type="button" onClick={() => request('new')}>
-            New Project
-          </button>
-          <button type="button" onClick={() => request('open')}>
-            Open Project
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -123,7 +125,13 @@ export function ProjectMenu({
               save();
             }}
           >
-            Save Project
+            Save
+          </button>
+          <button type="button" onClick={() => request('open')}>
+            Open
+          </button>
+          <button type="button" onClick={() => request('new')}>
+            New
           </button>
         </fieldset>
       )}
@@ -161,7 +169,7 @@ export function ProjectMenu({
         </Modal>
       )}
       {opening && (
-        <Modal title="Open Project" onClose={closeOpen}>
+        <Modal title="Open" onClose={closeOpen}>
           <fieldset
             className="upload-drop"
             aria-label="Project file drop area"
@@ -204,7 +212,7 @@ export function ProjectMenu({
                 }
               }}
             >
-              Open Project
+              Open
             </button>
             <button type="button" onClick={closeOpen}>
               Cancel

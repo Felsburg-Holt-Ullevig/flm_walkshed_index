@@ -1,12 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
+import { importStation } from './station-fixture';
 import { stubServices } from './stubs';
 
 async function addStation(page: Page, lat = '39.753', lng = '-105', name = 'Union') {
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
-  await page.getByLabel('Name (optional)').fill(name);
-  await page.getByLabel('Latitude', { exact: true }).fill(lat);
-  await page.getByLabel('Longitude', { exact: true }).fill(lng);
-  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  await importStation(page, name, lat, lng);
+  await page.locator('.location-row').last().click();
 }
 test.beforeEach(async ({ page }) => {
   await stubServices(page);
@@ -18,6 +16,11 @@ test.beforeEach(async ({ page }) => {
 test('opens statewide with separate unavailable index and keyboard-resizable panels', async ({
   page,
 }) => {
+  const select = page.getByRole('button', { name: 'Select Multiple' });
+  await expect(select).toBeDisabled();
+  await expect(select).toHaveAttribute('title', 'Add stations to select');
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset to statewide view' }).press('Enter');
   const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
     ?.split(',')
     .map(Number);
@@ -39,7 +42,7 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
   await expect(collapse).toHaveAttribute('title', 'Collapse sidebar');
   await collapse.press('Enter');
-  await expect(page.getByRole('button', { name: 'Add by Coordinates' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Add on Map' })).toBeHidden();
   const expand = page.getByRole('button', { name: 'Expand sidebar' });
   await expect(expand).toHaveAttribute('title', 'Expand sidebar');
   const walksheds = page.getByRole('tab', { name: '2 Create Walksheds' });
@@ -47,18 +50,18 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   await walksheds.click();
   await expect(page.getByRole('tabpanel', { name: '2 Create Walksheds' })).toBeVisible();
   await page.getByRole('tab', { name: '1 Add Stations' }).click();
-  await expect(page.getByRole('button', { name: 'Add by Coordinates' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add on Map' })).toBeVisible();
 });
 
-test('adds with keyboard, rejects invalid coordinates and preserves stations on cancelled clearing', async ({
+test('edits with keyboard, rejects invalid coordinates and preserves stations on cancelled clearing', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Add by Coordinates' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByLabel('Name (optional)')).toBeFocused();
+  await addStation(page, '39.7', '-105', 'Station 1');
+  await page.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
   await page.getByLabel('Latitude', { exact: true }).fill('39.7');
   await page.getByLabel('Longitude', { exact: true }).fill('105');
-  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Longitude must be negative');
   await page.getByLabel('Longitude', { exact: true }).fill('-105');
   await page.keyboard.press('Enter');
@@ -85,7 +88,7 @@ test('a map move is a draft until saved and Escape restores the original positio
   await expect(page.getByRole('button', { name: 'Save move' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Undo:/ })).toHaveAttribute(
     'aria-label',
-    'Undo: add Union',
+    'Undo: append 1 stations',
   );
 });
 
@@ -124,7 +127,7 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
 });
 
 test('the Project menu fits on a phone and closes with Escape or Tab', async ({ page }) => {
-  const trigger = page.getByRole('button', { name: 'Save / Open Project', exact: true });
+  const trigger = page.getByRole('button', { name: 'Project', exact: true });
   const projectName = page.getByRole('textbox', { name: 'Project name' });
   const brandBox = await page.locator('.app-brand').boundingBox();
   const controlsBox = await page.locator('.project-controls').boundingBox();
@@ -134,10 +137,12 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   expect(guidanceBox.x + guidanceBox.width).toBeGreaterThan(1400);
   await page.screenshot({ path: 'test-results/project-header-desktop.png' });
   await page.setViewportSize({ width: 320, height: 800 });
-  await expect(projectName).toHaveValue('Test Project');
+  await expect(projectName).toHaveValue('');
+  await expect(projectName).toHaveAttribute('placeholder', 'Add project name');
+  await expect(page.locator('.project-save-status')).toBeEmpty();
   await projectName.fill('Downtown station comparison');
   const projectStatus = page.locator('.project-save-status');
-  await expect(projectStatus).toHaveText('Not saved');
+  await expect(projectStatus).toHaveText('Unsaved changes');
   const nameBox = await projectName.boundingBox();
   const statusBox = await projectStatus.boundingBox();
   const projectBox = await trigger.boundingBox();
@@ -149,6 +154,7 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   await page.keyboard.press('Enter');
   const actions = page.getByRole('group', { name: 'Project actions' });
   await expect(actions).toBeVisible();
+  await expect(actions.getByRole('button')).toHaveText(['Save', 'Open', 'New']);
   const bounds = await actions.boundingBox();
   if (!bounds) throw Error('Project menu has no visible bounds');
   expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -158,7 +164,7 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   await expect(actions).toHaveCount(0);
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'New Project', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');

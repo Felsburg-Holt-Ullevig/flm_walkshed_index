@@ -177,6 +177,14 @@ const schema = object({
 });
 const validate = new Ajv({ allErrors: false }).compile<WorkspaceDocument>(schema);
 
+/** Session traffic counters are absent from the version 1 project schema. */
+export function serializeProject(data: WorkspaceDocument): string {
+  if (!data.run) return JSON.stringify(data);
+  const { reply } = data.run;
+  const { bytes: _bytes, transferBytes: _transferBytes, ...streets } = reply.streets;
+  return JSON.stringify({ ...data, run: { ...data.run, reply: { ...reply, streets } } });
+}
+
 export function parseProject(text: string): WorkspaceDocument {
   if (text.length > 20 * 1024 * 1024)
     throw Error('Project file exceeds the 20 MB prototype limit.');

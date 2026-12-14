@@ -1,4 +1,6 @@
+import type { Feature, LineString } from 'geojson';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { basemapMeasurement, onBasemapMeasurement } from '../../adapters/basemaps/usage';
 import { LAYER_ADDRESS_ERROR, parseLayerUrl } from '../../adapters/featureserver/layer';
 import {
   loadWalkshedSource,
@@ -28,6 +30,8 @@ import {
   WALKSHED_DEFAULTS,
 } from '../../domain/walkshed/settings';
 import type { MapController } from '../map/MapView';
+import type { DebugRunTiming, SourceFormError } from './DeveloperSettings';
+import { basemapUsageLine, dataText, sessionUsageLine } from './data-size';
 import { illustrativeReply } from './illustrative-run';
 import type { Inspection, InspectionContext } from './StreetInspector';
 import type { DebugLocationRow, WalkshedPanelProps } from './WalkshedPanel';
@@ -40,17 +44,18 @@ type Run = SavedWalkshed;
 
 const plural = (n: number, word: string) => `${n} ${word}(s)`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-
-function timingText(totalMs: number, reply: OkReply): string {
-  const t = reply.timings;
-  const streets = reply.streets.reused
-    ? 'streets already loaded'
-    : `streets ${seconds(t.streetsMs)} (${reply.streets.squaresReady} of ${reply.streets.squaresTotal} squares already downloaded)`;
-  return (
-    `Last build: ${seconds(totalMs)} — ${streets} · network ${seconds(t.networkMs)}` +
-    ` · walksheds ${seconds(t.walkshedsMs)}` +
-    ` · drawing and messages ${seconds(Math.max(0, totalMs - t.workerMs))}`
-  );
+function runTiming(totalMs: number, reply: OkReply): DebugRunTiming {
+  const { timings, streets } = reply;
+  return {
+    total: seconds(totalMs),
+    streets: streets.reused ? 'Streets already loaded' : seconds(timings.streetsMs),
+    cachedSquares: streets.reused
+      ? null
+      : `${streets.squaresReady} of ${streets.squaresTotal} squares already downloaded`,
+    network: seconds(timings.networkMs),
+    walksheds: seconds(timings.walkshedsMs),
+    drawing: seconds(Math.max(0, totalMs - timings.workerMs)),
+  };
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
@@ -79,6 +84,8 @@ export function useWalkshed(
   const [sourceUrl, setSourceUrl] = useState<string | null>(
     () => __LOCAL_WALKSHED_SOURCE__ ?? loadWalkshedSource() ?? __PUBLIC_WALKSHED_SOURCE__,
   );
+  const sourceToken = useRef<string | undefined>(undefined);
+  const sourceCheckSequence = useRef(0);
   const [sourceCheck, setSourceCheck] = useState<WalkshedPanelProps['sourceCheck']>({
     state: 'idle',
     text: '',
@@ -92,7 +99,7 @@ export function useWalkshed(
   const [distanceMiles, setDistanceMiles] = useState(0.5);
   const [crossingText, setCrossingText] = useState('0');
   const [crossingSeconds, setCrossingSeconds] = useState(0);
-  const [autoUpdate, setAutoUpdate] = useState(true);
+
   const settings = useMemo<WorkspaceSettings>(
     () => ({
       mode,
@@ -100,9 +107,9 @@ export function useWalkshed(
       distanceMiles,
       speedMph: validSpeed,
       crossingSeconds,
-      autoUpdate,
+      autoUpdate: true,
     }),
-    [mode, validMinutes, distanceMiles, validSpeed, crossingSeconds, autoUpdate],
+    [mode, validMinutes, distanceMiles, validSpeed, crossingSeconds],
   );
   const budget = useMemo(() => geometryInputs(settings), [settings]);
   const distanceError =
@@ -123,6 +130,10 @@ export function useWalkshed(
   const [run, setRun] = useState<Run | null>(null);
   const [fill, setFill] = useState<FillFeature[]>([]);
   const [fillIds, setFillIds] = useState<string[]>([]);
+  const [showSnapConnections, setShowSnapConnections] = useState(false);
+  const [usageLine, setUsageLine] = useState('');
+  const [basemapLine, setBasemapLine] = useState(() => basemapUsageLine(basemapMeasurement()));
+  useEffect(() => onBasemapMeasurement((m) => setBasemapLine(basemapUsageLine(m))), []);
   const [showStreets, setShowStreets] = useState(false);
   const [streets, setStreets] = useState<LineFeature[] | null>(null);
   const [streetIds, setStreetIds] = useState<string[] | null>(null);
@@ -138,7 +149,7 @@ export function useWalkshed(
   });
   const [state, setState] = useState<WalkshedState>('idle');
   const [generation, setGeneration] = useState(0);
-  const [timing, setTiming] = useState<string | null>(null);
+  const [timing, setTiming] = useState<DebugRunTiming | null>(null);
   const [squaresLine, setSquaresLine] = useState('');
   const [drawn, setDrawn] = useState<{ runId: number; t0: number; reply: OkReply } | null>(null);
 
@@ -150,8 +161,11 @@ export function useWalkshed(
   useEffect(() => {
     const client = getClient();
     const off = client.onEvent((event) => {
-      if (event.type === 'squares') setSquaresLine(event.statusLine);
-      else if (event.runId === latestRun.current) setStatus({ kind: 'running', text: event.text });
+      if (event.type === 'squares') {
+        setSquaresLine(event.statusLine);
+        setUsageLine(sessionUsageLine(event.usage));
+      } else if (event.runId === latestRun.current)
+        setStatus({ kind: 'running', text: event.text });
     });
     const onVisibility = () => client.setHidden(document.visibilityState === 'hidden');
     document.addEventListener('visibilitychange', onVisibility);
@@ -165,7 +179,7 @@ export function useWalkshed(
 
   useEffect(() => {
     const client = getClient();
-    client.configure(sourceUrl);
+    client.configure(sourceUrl, sourceToken.current);
     client.setHidden(document.visibilityState === 'hidden');
   }, [getClient, sourceUrl]);
 
@@ -324,7 +338,7 @@ export function useWalkshed(
     const idle = controller.current?.whenIdle() ?? Promise.resolve();
     idle.then(() => {
       if (!live || latestRun.current !== drawn.runId) return;
-      setTiming(timingText(performance.now() - drawn.t0, drawn.reply));
+      setTiming(runTiming(performance.now() - drawn.t0, drawn.reply));
       setState('done');
       setDrawn(null);
     });
@@ -476,9 +490,9 @@ export function useWalkshed(
       setState(run ? 'done' : 'idle');
     }
     if (
-      !autoUpdate ||
       !run ||
       !view.stale ||
+      (state === 'error' && buildingKey.current === analysisKey) ||
       running ||
       (mode === 'time' && (!minutes.ok || !speed.ok || crossingError)) ||
       (mode === 'distance' && distanceError)
@@ -490,8 +504,8 @@ export function useWalkshed(
     return () => clearTimeout(timer);
   }, [
     analysisKey,
+    state,
     running,
-    autoUpdate,
     run,
     view.stale,
     mode,
@@ -540,19 +554,31 @@ export function useWalkshed(
     setState('idle');
     setStatus({ kind: 'idle', text: 'Walksheds cleared.' });
   }, [getClient, running, closeInspection]);
-
   const saveSource = useCallback(
-    (text: string): string | null => {
+    (text: string, token = ''): SourceFormError | null => {
       const parsed = parseLayerUrl(text);
-      if (!parsed.ok) return LAYER_ADDRESS_ERROR;
+      if (!parsed.ok) return { field: 'address', message: LAYER_ADDRESS_ERROR };
       const url = parsed.base;
+      const trimmedToken = token.trim();
+      if (trimmedToken && !url.startsWith('https://'))
+        return {
+          field: 'address',
+          message: 'Use an HTTPS layer URL when entering an access token.',
+        };
+      if (trimmedToken && !/^[!-~]+$/.test(trimmedToken))
+        return { field: 'token', message: 'Paste the token value without spaces or line breaks.' };
+      sourceToken.current = trimmedToken || undefined;
+      const sequence = ++sourceCheckSequence.current;
+      const client = getClient();
+      client.configure(url, sourceToken.current);
       sourceForResults.current = null;
       if (!__LOCAL_WALKSHED_SOURCE__) saveWalkshedSource(url);
       setSourceUrl(url);
       setSourceCheck({ state: 'checking', text: 'Checking the layer…' });
-      getClient()
+      client
         .checkSource(url)
         .then((result) => {
+          if (sequence !== sourceCheckSequence.current) return;
           setSourceCheck(
             result.ok
               ? {
@@ -563,20 +589,47 @@ export function useWalkshed(
                       ? ` Fields not found: ${result.missingOptional.join(', ')}.`
                       : ''),
                 }
-              : { state: 'error', text: `Could not check the layer: ${result.error}` },
+              : {
+                  state: 'error',
+                  text: `Could not check the layer: ${result.error.replace(/^Street download failed: /, '')}`,
+                },
           );
         })
-        .catch((error: unknown) =>
-          setSourceCheck({
-            state: 'error',
-            text: `Could not check the layer: ${error instanceof Error ? error.message : String(error)}`,
-          }),
-        );
+        .catch(() => {
+          if (sequence !== sourceCheckSequence.current) return;
+          setSourceCheck({ state: 'error', text: 'Could not check the layer.' });
+        });
       return null;
     },
     [getClient],
   );
 
+  const snapConnections = useMemo(() => {
+    if (!showStreets || !showSnapConnections || streets === null || !run) return null;
+    const currentById = new Map(locations.map((point) => [point.id, point]));
+    const originsById = new Map(run.request.locations.map((point) => [point.id, point]));
+    return run.reply.entries.flatMap<Feature<LineString, { locationId: string }>>((entry) => {
+      const { locationId, snap } = entry;
+      if (entry.status !== 'ok' || !snap || snap.distFt <= 0) return [];
+      const origin = originsById.get(locationId);
+      const current = currentById.get(locationId);
+      if (!origin || !current || current.lng !== origin.lng || current.lat !== origin.lat)
+        return [];
+      return [
+        {
+          type: 'Feature',
+          properties: { locationId },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [origin.lng, origin.lat],
+              [snap.lng, snap.lat],
+            ],
+          },
+        },
+      ];
+    });
+  }, [locations, run, showSnapConnections, showStreets, streets]);
   const debugRows = useMemo<DebugLocationRow[]>(() => {
     if (!run) return [];
     const names = new Map(locations.map((l) => [l.id, l.name]));
@@ -584,6 +637,16 @@ export function useWalkshed(
       id: e.locationId,
       name: names.get(e.locationId) ?? '(deleted)',
       status: e.status === 'ok' ? 'Built' : 'Rejected',
+      result:
+        e.status === 'ok'
+          ? {
+              status: 'Built',
+              snap: `${Math.round(e.snap?.distFt ?? 0)} ft`,
+              nodes: e.nodeCount.toLocaleString(),
+              grid: `${Math.round(e.gridFtUsed ?? 0)} ft`,
+              time: `${Math.round(e.timings.snapMs + e.timings.floodMs + e.timings.shapeMs)} ms`,
+            }
+          : { status: 'Rejected', reason: e.reason ?? 'No reason reported.' },
       outdated: (() => {
         const location = locations.find((item) => item.id === e.locationId);
         const entry = run.record.entries.find((item) => item.locationId === e.locationId);
@@ -610,6 +673,8 @@ export function useWalkshed(
         `${s.features} street features · ${s.requests} requests · ${s.pages} pages` +
           (s.reused ? ' (already loaded)' : ''),
       );
+      if (!s.reused && typeof s.bytes === 'number')
+        lines.push(`This run: ${dataText(s.bytes, s.transferBytes)}.`);
       lines.push(
         s.nodeCheck
           ? `Node check: ${s.splits} node ids at more than one position, ${s.merges} positions shared by different node ids.`
@@ -687,8 +752,6 @@ export function useWalkshed(
       setCrossingText(text);
       if (/^\d+$/.test(text.trim()) && Number(text) <= 60) setCrossingSeconds(Number(text));
     },
-    autoUpdate,
-    onAutoUpdate: setAutoUpdate,
     sliderMinutes: validMinutes,
     onMinutesText: changeMinutes,
     minutesError: minutes.ok ? null : minutes.error,
@@ -704,7 +767,6 @@ export function useWalkshed(
       setDistanceMiles(0.5);
       setCrossingText('0');
       setCrossingSeconds(0);
-      setAutoUpdate(true);
     },
     speedError: speed.ok ? null : speed.error,
     canBuild:
@@ -728,6 +790,10 @@ export function useWalkshed(
       canInspect: run !== null && !run.illustrative && !restored.current,
       onInspect: inspect,
       timing,
+      usageLine,
+      basemapLine,
+      showSnapConnections,
+      onShowSnapConnections: setShowSnapConnections,
       sourceLines,
       squaresLine,
       locations: debugRows,
@@ -798,10 +864,12 @@ export function useWalkshed(
     },
     fill,
     generation,
+    snapConnections,
     streets: showStreets ? streets : null,
     state,
     fillCount: fill.length,
     settings,
+    sourceToken: sourceToken.current,
     savedRun: run,
     illustrative: run?.illustrative ?? sourceUrl === null,
     restore: (nextSettings: WorkspaceSettings, savedRun: Run | null) => {
@@ -817,7 +885,6 @@ export function useWalkshed(
       setDistanceMiles(nextSettings.distanceMiles);
       setCrossingText(String(nextSettings.crossingSeconds));
       setCrossingSeconds(nextSettings.crossingSeconds);
-      setAutoUpdate(nextSettings.autoUpdate);
       if (savedRun) {
         latestRun.current = savedRun.record.runId;
         setRun(savedRun);

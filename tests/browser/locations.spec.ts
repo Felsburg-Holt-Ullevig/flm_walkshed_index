@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { importStation } from './station-fixture';
 import { stubServices } from './stubs';
 
 const items = (page: Page) => page.locator('.location-list li');
@@ -7,7 +8,7 @@ const ready = (page: Page) =>
 
 /** Adds a location by clicking the map in add mode, then leaves add mode. */
 async function addOnMap(page: Page, x: number, y: number) {
-  await page.getByRole('button', { name: 'Add Station on Map' }).click();
+  await page.getByRole('button', { name: 'Add on Map' }).click();
   await page.locator('.maplibregl-canvas').click({ position: { x, y } });
   await page.keyboard.press('Escape');
 }
@@ -22,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('adds stations on the map without automatic recovery after reload', async ({ page }) => {
-  const add = page.getByRole('button', { name: 'Add Station on Map' });
+  const add = page.getByRole('button', { name: 'Add on Map' });
   await add.click();
   await expect(add).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.map-area').getByRole('status')).toContainText(
@@ -138,7 +139,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   for (let count = 1; count <= 2; count++) {
     await search.fill('golde');
     // Place names load on first focus, so wait for a result before choosing it.
-    await expect(page.getByRole('option').first()).toContainText('Golden');
+    await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Golden');
     await page.keyboard.press('Enter');
     await offer.focus();
     await page.keyboard.press('Enter');
@@ -156,7 +157,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
 test('searches shipped place names and user locations', async ({ page }) => {
   const search = page.getByRole('combobox', { name: 'Search places' });
   await search.fill('golde');
-  const options = page.getByRole('option');
+  const options = page.getByRole('listbox').getByRole('option');
   await expect(options.first()).toContainText('Golden');
   await expect(search).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('ArrowDown');
@@ -179,11 +180,7 @@ test('searches shipped place names and user locations', async ({ page }) => {
 });
 
 test('public build loads all test examples and preserves custom stations', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
-  await page.getByLabel('Name (optional)').fill('Custom station');
-  await page.getByLabel('Latitude', { exact: true }).fill('39.75');
-  await page.getByLabel('Longitude', { exact: true }).fill('-105');
-  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  await importStation(page, 'Custom station', '39.75', '-105');
   const examples = page.getByRole('combobox', {
     name: 'Use these example station locations for app testing',
   });

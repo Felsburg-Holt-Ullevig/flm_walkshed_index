@@ -1,3 +1,4 @@
+import type { Feature, LineString } from 'geojson';
 import type { FillFeature, LineFeature } from '../../application/walkshed/protocol';
 import { STREETS_COLOR } from '../../domain/walkshed/settings';
 import type { OverlayStyle } from '../map/compose-style';
@@ -8,7 +9,7 @@ export const WALKSHED_OUTLINE_LAYER_ID = 'app/walkshed-outline';
 const BAND_COLORS = ['#475569', '#64748b', '#94a3b8'];
 const FILL_OPACITY = 0.18;
 const SCORE_FILL_OPACITY = 0.62;
-export const SCORE_COLORS = ['#91c5eb', '#5aaddd', '#2e86c2', '#15558e', '#081e51'];
+export const SCORE_COLORS = ['#91c5eb', '#5aaddd', '#2e86c2', '#15558e', '#284679'];
 export const SCORE_BAND_SIZE = 100 / SCORE_COLORS.length;
 
 export function scoreColor(score: number | null | undefined) {
@@ -28,7 +29,10 @@ const DOWNLOADED_COLOR = '#7c3aed';
 const CASING_COLOR = '#ffffff';
 const SELECTED_COLOR = '#c2410c';
 
+export const WALKSHED_SNAP_SOURCE_ID = 'app-walkshed-snap';
+export const WALKSHED_SNAP_LAYER_ID = 'app/walkshed-snap';
 export interface StreetOverlayOptions {
+  snapConnections?: readonly Feature<LineString, { locationId: string }>[] | null;
   scoreColors?: readonly { id: string; color: string }[] | undefined;
   selectedStationIds?: readonly string[];
   visible?: boolean;
@@ -164,6 +168,18 @@ export function walkshedOverlay(
       data: { type: 'FeatureCollection', features: [...streets] },
     };
     lines(WALKSHED_STREETS_LAYER_ID, WALKSHED_STREETS_SOURCE_ID, STREETS_COLOR, 2);
+  }
+  if (streets !== null && options.snapConnections?.length) {
+    overlay.sources[WALKSHED_SNAP_SOURCE_ID] = {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [...options.snapConnections] },
+    };
+    overlay.onTop.push({
+      id: WALKSHED_SNAP_LAYER_ID,
+      type: 'line',
+      source: WALKSHED_SNAP_SOURCE_ID,
+      paint: { 'line-color': '#2563eb', 'line-width': 3, 'line-dasharray': [2, 2] },
+    });
   }
   if (selected !== null) {
     const shown: [string, boolean][] = [

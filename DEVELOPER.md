@@ -73,7 +73,7 @@ in the ignored `.env.development.local` file to the path of a compatible street
 GeoPackage. If needed, set `FLM_LOCAL_NETWORK_PYTHON` to the Python executable.
 The app starts a read-only service on loopback port 8086 and selects its first
 line layer on startup, including in browsers with an older saved source.
-Developer Settings in Help can select another source for the current tab. Restart
+Developer Settings in the sidebar can select another source for the current tab. Restart
 `pnpm dev` after changing these settings.
 The GeoPackage path and default apply to local development only.
 
@@ -81,7 +81,7 @@ The **Create Walksheds** tab opens **Configure Walksheds**, which builds experim
 
 1. Start the local server for a street GeoPackage by following [`tools/featureserver/README.md`](tools/featureserver/README.md). Keep it running.
 2. Run `pnpm dev` and open `http://127.0.0.1:5173/`.
-3. Add stations, then open **Help**, expand **Developer Settings**, choose **Set street source…**, paste the layer address ending in `/FeatureServer/0` and save.
+3. Add stations, then expand **Developer Settings** at the bottom of the sidebar, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
 4. Open **Configure Walksheds**, choose the walk time and speed (under Advanced settings), then select **Generate Walksheds**. Changed inputs mark results out of date until the next Build.
 
 `pnpm test:featureserver` runs the 20 checks of the local server (Node and Python 3.9 or newer). The browser walkshed suite, `tests/browser/walkshed.spec.ts`, starts the real Python local server on a synthetic fixture, so `pnpm test:browser` needs Python 3.9 or newer with SQLite built with the R-tree module; run `pnpm build` first as for the other browser tests. Results are experimental and not authoritative.
@@ -152,8 +152,8 @@ Open decisions are tracked as GitHub issues labeled `decision`.
 
 ## Stage-one workspace preview
 
-The default map starts statewide. Add stations using **Add Station on Map**,
-**Add by Coordinates**, or a search result's **Add Station Here** action. Station
+The default map starts statewide. Add stations using **Add on Map**,
+**Upload File**, or a search result's **Add Station Here** action. Station
 coordinates are WGS 84 decimal degrees. Choose **Move**, move the marker or click
 the map, then **Save move**; **Cancel move** or Escape discards the draft. Coordinate
 editing is the keyboard alternative. **Clear All** asks for confirmation.
@@ -162,12 +162,31 @@ The sidebar and Walkshed summary have focusable separators. Arrow keys resize;
 Home/End select their limits. Panels also support pointer resizing and collapse.
 **Layers** controls the basemap, stations, walksheds, pedestrian network and label preset.
 
-Stations are held in the current tab only. Project files, automatic recovery,
-file import, automatic recalculation and index scoring are not implemented. The
+Save projects through **Project > Save** and restore them with **Project > Open**.
+The first walkshed and sample index runs require explicit actions. Subsequent changes
+refresh previously run stages automatically, including for older projects saved with
+automatic updates disabled. The
 street-source URL remains a separate browser-local preference. Geometry is
 experimental; GeoJSON download is disabled while processing, stale or moving a
 station. Source metadata, debug street layers and inspection remain available
-under **Help > Developer Settings**. Production service approval is unchanged.
+under **Sidebar > Developer Settings**. Production service approval is unchanged.
+
+### Local search
+
+With the local pedestrian network configured, run
+`python tools/featureserver/build_intersections.py <path-to-gpkg>` from the
+repository root whenever the network changes. The script reads the compact
+EPSG:4326 pedestrian layer and groups pairs of named streets at shared nodes.
+It writes ignored JSON files under data/generated/prototype/intersections.
+Search with two street names separated by an ampersand. Coverage depends on
+named network edges and shared nodes. Grade-separated crossings without a
+shared node are excluded. Nearby nodes with the same street pair may be grouped.
+The network attribution and redistribution limits apply to this derived index.
+
+For an authorized local address list, data/generated/prototype/addresses.json
+accepts an array of [full address, longitude, latitude] rows in WGS 84 decimal
+degrees. Use the development server on loopback only. No external geocoding
+service is enabled. Search results require **Add Station Here** to create a station.
 
 ### Pedestrian network layer
 
@@ -192,7 +211,7 @@ map notices. Panning/zooming loads and caches the visible portion of that bounde
 of walkshed calculations. Turning the layer off leaves analysis and existing
 polygons intact. If display retrieval fails, use **Retry network layer**; a display
 failure does not block analysis. A dense view may require zooming in further.
-The reachable/downloaded debug layers remain separate under Help > Developer Settings.
+The reachable/downloaded debug layers remain separate under Sidebar > Developer Settings.
 See decision 0023 for provisional display safeguards and limitations.
 
 ## Separate team-review snapshots
@@ -225,5 +244,5 @@ for source identity, attribution, preparation, validation, upload and rollback.
 Set `FLM_PUBLIC_NETWORK_URL` to its immutable HTTPS FeatureServer layer URL when
 building the preview. The public default contains no credentials or local paths.
 Saved explicit browser source preferences still take precedence; use Help >
-Developer Settings > Set street source to replace an old local address.
+Developer Settings > Set Street Source to replace an old local address.
 Network geometry remains experimental and index values remain illustrative.

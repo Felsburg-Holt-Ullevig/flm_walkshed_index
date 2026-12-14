@@ -1,6 +1,12 @@
 /** Local place search: no network requests beyond the shipped place-name file. */
 
-export type PlaceKind = 'municipality' | 'community' | 'neighborhood' | 'location';
+export type PlaceKind =
+  | 'municipality'
+  | 'community'
+  | 'neighborhood'
+  | 'location'
+  | 'intersection'
+  | 'address';
 
 export interface Place {
   name: string;
@@ -21,12 +27,15 @@ const KIND_LABELS: Record<PlaceKind, string> = {
   community: 'Community',
   neighborhood: 'Neighborhood',
   location: 'Your location',
+  intersection: 'Intersection',
+  address: 'Address',
 };
 export const kindLabel = (kind: PlaceKind) => KIND_LABELS[kind];
 
 /** Zoom that shows a place at a useful scale. */
 export function zoomFor(place: Place): number {
-  if (place.kind === 'location') return 16;
+  if (place.kind === 'location' || place.kind === 'intersection' || place.kind === 'address')
+    return 16;
   if (place.kind === 'neighborhood') return 14;
   if (place.kind === 'community') return 13;
   return place.tier === 1 ? 11 : place.tier === 2 ? 12 : 13;

@@ -50,6 +50,8 @@ export function illustrativeReply(
       features: 0,
       requests: 0,
       pages: 0,
+      bytes: 0,
+      transferBytes: null,
       squaresReady: 0,
       squaresTotal: 0,
       downloadMs: 0,

@@ -9,10 +9,23 @@ A full-width workflow bar beneath the header switches among Station Inputs,
 Configure Walksheds, and Index Analysis while retaining each panel's state and the current map view.
 Station Inputs includes real local CSV, GeoJSON, KML and zipped-shapefile import
 with validation preview, duplicate review, atomic append/replace and undo.
-Map/coordinate creation, explicit draft moves, place-search confirmation,
+Map creation and coordinate editing, explicit draft moves, place-search confirmation,
 resizable panels, independent network display and keyboard alternatives remain.
 The Denver, Steamboat Springs and Granby test-station controls are available in
 both development and production builds; switching examples preserves custom stations.
+
+Developer Settings occupies the sidebar footer across all three steps. The street
+source accepts an optional session-only HTTPS token for both the analysis worker
+and the independent network display. The worker reports traffic for the current
+source and the production service worker measures basemap traffic. These counters
+and credentials are excluded from version 1 project files. The sample index
+starts enabled for concept review and can be disabled in Developer Settings.
+
+The local development search reads named street intersections prepared from
+the configured pedestrian GeoPackage. It can also read a local address index.
+The browser only requests local index files and requires an explicit station
+confirmation. Development indexes are excluded from production builds. See
+DEVELOPER.md for coverage and preparation.
 
 The pedestrian display has no minimum zoom after walkshed generation. Visible
 polygon envelopes are grouped where they overlap and queried separately to avoid downloading gaps between
@@ -32,13 +45,13 @@ static indicator while developing. It has no counters or
 extra details. Error and empty-view messages remain in the map notice. The bar
 does not estimate a percentage or affect analysis-worker progress.
 
-Time/Distance, crossing delay and automatic/manual updates feed the existing
+Time/Distance, crossing delay and automatic updates after the first run feed the existing
 experimental geometry worker through validated settings. Without a configured
 street source, clearly labeled illustrative shapes support concept review.
 An optional developer-local GeoPackage setting starts the read-only loopback
 FeatureServer alongside Vite and supplies its first line layer as the default.
 The configured local source takes precedence at startup. Developer Settings in
-Help can override it for the current tab. Production builds exclude the local default.
+the sidebar can override it for the current tab. Production builds exclude the local default.
 Index Analysis is a separate initiated stage using labeled samples across the
 0–100 range. Samples depend on station identity and eligibility.
 Configure Walksheds offers spatial export after generation. The bottom results
@@ -68,7 +81,7 @@ index.html -> src/main.tsx -> src/ui/App.tsx -> shell/AppShell.tsx (default)
                               + styles.css
 
 src/ui/map/                  MapLibre wrapper, style composition and independent viewport pedestrian-network display
-src/ui/locations/            station inputs, typed coordinate form and dot-marker overlay with enlarged pointer targets
+src/ui/locations/            station inputs, coordinate editor and dot-marker overlay with enlarged pointer targets
 src/ui/workspace/            modal dialog, local Project menu and accessible panel resizing
 src/ui/results/              illustrative index lifecycle, comparison/detail, transit inputs and exports
 src/adapters/station-file.ts local station-file parsing, projection and runtime validation

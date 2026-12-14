@@ -44,6 +44,7 @@ import { ResultsPanel } from '../results/ResultsPanel';
 import { TransitInputs } from '../results/TransitInputs';
 import { useConceptResults } from '../results/use-concept-results';
 import { PlaceSearch } from '../search/PlaceSearch';
+import { DeveloperSettings } from '../walkshed/DeveloperSettings';
 import {
   SCORE_BAND_SIZE,
   SCORE_COLORS,
@@ -66,7 +67,7 @@ interface Notice {
   text: string;
   action?: { label: string; run: () => void };
 }
-const DEFAULT_PROJECT_NAME = 'Test Project';
+const DEFAULT_PROJECT_NAME = 'Untitled project';
 const isNarrow = () => window.matchMedia('(max-width: 48rem)').matches;
 const analysisTabs = [
   { id: 'stations', label: 'Add Stations' },
@@ -97,6 +98,7 @@ export function AppShell() {
   const [addMode, setAddMode] = useState(false);
   const [moving, setMoving] = useState<Location | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [sampleIndex, setSampleIndex] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [analysisTab, setAnalysisTab] = useState<AnalysisTab>('stations');
@@ -117,7 +119,7 @@ export function AppShell() {
   const [layersOpen, setLayersOpen] = useState(false);
   const [boxSelecting, setBoxSelecting] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
-  const [projectName, setProjectName] = useState(DEFAULT_PROJECT_NAME);
+  const [projectName, setProjectName] = useState('');
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState<'walksheds' | 'results' | null>(null);
   const [bufferId, setBufferId] = useState<string | null>(null);
@@ -159,7 +161,7 @@ export function AppShell() {
     geometryKey,
     walkshed.panel.stale,
     walkshed.panel.running,
-    walkshed.panel.autoUpdate,
+    sampleIndex,
   );
   const hasIndex = concept.index !== null;
   useEffect(() => {
@@ -175,6 +177,7 @@ export function AppShell() {
     return () => observer.disconnect();
   }, [resultsOpen, concept.detailId, detailResized]);
   const canRunIndex =
+    sampleIndex &&
     readyIds.length > 0 &&
     !walkshed.panel.stale &&
     !walkshed.panel.running &&
@@ -254,7 +257,7 @@ export function AppShell() {
     dispatch({ type: 'restore', set: fresh.locations });
     walkshed.restore(fresh.settings, null);
     concept.reset();
-    setProjectName(fresh.name);
+    setProjectName('');
     setLayers({ stations: true, walksheds: true, basemap: true, network: true });
     setSidebarOpen(true);
     setAnalysisTab('stations');
@@ -280,6 +283,7 @@ export function AppShell() {
     mapViewport,
     walkshed.fill,
     walkshed.generation,
+    walkshed.sourceToken,
   );
   const showNetwork = network.collection !== null;
   useEffect(() => {
@@ -356,6 +360,7 @@ export function AppShell() {
     if (selectedId) highlightedIds.add(selectedId);
     const selectedStationIds = [...highlightedIds];
     const polygons = walkshedOverlay(walkshed.fill, walkshed.streets, {
+      snapConnections: walkshed.snapConnections,
       downloaded: walkshed.downloaded,
       selectedFsId: walkshed.inspection?.fsId ?? null,
       visible: layers.walksheds || highlightedIds.size > 0,
@@ -392,6 +397,7 @@ export function AppShell() {
     layers.walksheds,
     walkshed.fill,
     walkshed.streets,
+    walkshed.snapConnections,
     walkshed.downloaded,
     walkshed.inspection,
     showNetwork,
@@ -517,6 +523,10 @@ export function AppShell() {
         : '';
   const mappedSubIndex = COMPARISON_SUB_INDICES.find(({ key }) => key === concept.mappedIndex);
   const selectedCount = resultsOpen ? concept.selected.length : 0;
+  const extentLabel =
+    !locations.length && analysisTab === 'stations'
+      ? 'Reset to statewide view'
+      : 'Fit map to stations';
   const narrow = isNarrow();
   const availableResultsHeight = Math.max(150, viewport.height - 288);
   const resultsMax = Math.min(
@@ -562,25 +572,7 @@ export function AppShell() {
       document.getElementById(`analysis-tab-${tab}`)?.focus();
     });
   };
-  const manualWalkshedUpdate = panelProps.stale &&
-    !panelProps.autoUpdate &&
-    !panelProps.running && (
-      <div className={`stale-banner${narrow ? ' stale-banner-above-map' : ''}`}>
-        <div role="status">
-          <strong>Walksheds are out of date.</strong> Click Update Walksheds to see new results.
-        </div>
-        <button
-          type="button"
-          disabled={!panelProps.canBuild}
-          onClick={() => {
-            revealAnalysisTab('walksheds');
-            panelProps.onBuild();
-          }}
-        >
-          Update Walksheds
-        </button>
-      </div>
-    );
+
   return (
     <div className="app workspace" style={style}>
       <a className="skip-link" href="#panel">
@@ -597,7 +589,7 @@ export function AppShell() {
           />
           <div>
             <h1>First/Last Mile Walkshed Index</h1>
-            <p>Concept preview</p>
+            <p>Beta Test v1</p>
           </div>
         </div>
         <div className="project-controls">
@@ -605,12 +597,10 @@ export function AppShell() {
             <input
               className="project-name"
               aria-label="Project name"
+              placeholder="Add project name"
               value={projectName}
               onChange={(event) => setProjectName(event.currentTarget.value)}
             />
-            <span className="project-save-status">
-              {dirty ? 'Not saved' : savedFingerprint ? 'Saved' : 'New workspace'}
-            </span>
           </div>
           <ProjectMenu
             dirty={dirty}
@@ -635,7 +625,7 @@ export function AppShell() {
           >
             User Guide<span className="visually-hidden"> (opens in a new tab)</span>
           </a>
-          <button type="button" onClick={() => setHelpOpen(true)}>
+          <button className="help-link" type="button" onClick={() => setHelpOpen(true)}>
             Help
           </button>
         </nav>
@@ -754,10 +744,6 @@ export function AppShell() {
                   setLayers((current) => ({ ...current, stations: true }));
                   navigate((map) => map.fitLocations(stations));
                 }}
-                onAdd={(lng, lat, name) => {
-                  add(lng, lat, name);
-                  navigate((map) => map.flyTo(lng, lat));
-                }}
                 onSelect={selectStation}
                 onZoomTo={(station) => controller.current?.flyTo(station.lng, station.lat)}
                 onEdit={(id, name, lng, lat) => dispatch({ type: 'edit', id, name, lng, lat })}
@@ -821,8 +807,9 @@ export function AppShell() {
             >
               <div className="step-content">
                 <p className="hint step-instruction">
-                  After generating walksheds, select Run Walkshed Index to compare sample scores
-                  across stations.
+                  {sampleIndex
+                    ? 'After generating walksheds, select Run Walkshed Index to compare sample scores across stations.'
+                    : 'Enable Use Sample Index Values in Developer Settings to run the sample analysis.'}
                 </p>
                 <button
                   type="button"
@@ -847,6 +834,13 @@ export function AppShell() {
               </div>
             </div>
           </div>
+          <div hidden={!sidebarOpen}>
+            <DeveloperSettings
+              {...panelProps}
+              sampleIndex={sampleIndex}
+              onSampleIndex={setSampleIndex}
+            />
+          </div>
         </aside>
         {sidebarOpen && (
           <ResizeHandle
@@ -859,7 +853,6 @@ export function AppShell() {
           />
         )}
         <div className="map-and-results">
-          {narrow && manualWalkshedUpdate}
           <div
             className="map-area"
             data-basemap={activeBasemap}
@@ -941,9 +934,9 @@ export function AppShell() {
                 </button>
                 <button
                   type="button"
-                  aria-label="Fit map to stations"
-                  title="Fit map to stations"
-                  disabled={!locations.length}
+                  aria-label={extentLabel}
+                  title={extentLabel}
+                  disabled={!locations.length && analysisTab !== 'stations'}
                   onClick={() => {
                     network.dismissInitialProgress();
                     controller.current?.fitLocations(locations);
@@ -993,7 +986,13 @@ export function AppShell() {
                 <button
                   type="button"
                   aria-label="Select Multiple"
-                  title="Select Multiple"
+                  title={
+                    !locations.length
+                      ? 'Add stations to select'
+                      : moving
+                        ? 'Finish moving the station to select'
+                        : 'Select Multiple'
+                  }
                   aria-pressed={boxSelecting}
                   disabled={!locations.length || !!moving}
                   onClick={() => {
@@ -1054,6 +1053,21 @@ export function AppShell() {
                 aria-controls="workspace-layers"
                 onClick={() => setLayersOpen(!layersOpen)}
               >
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                >
+                  <path d="M12 2 2 7l10 5 10-5Z" />
+                  <path d="m2 12 10 5 10-5" />
+                  <path d="m2 17 10 5 10-5" />
+                </svg>{' '}
                 Layers <span aria-hidden="true">{layersOpen ? '▴' : '▾'}</span>
               </button>
               {layersOpen && (
@@ -1079,7 +1093,7 @@ export function AppShell() {
                         }
                       />
                       {layer === 'basemap'
-                        ? 'Colorado basemap'
+                        ? 'Basemap'
                         : layer === 'stations'
                           ? 'Stations'
                           : 'Walksheds'}
@@ -1098,7 +1112,7 @@ export function AppShell() {
                   </label>
                   {!walkshed.panel.sourceUrl && (
                     <p className="hint">
-                      Open Help and expand Developer Settings to connect a street source.
+                      Expand Developer Settings in the sidebar to connect a street source.
                     </p>
                   )}
                 </fieldset>
@@ -1198,7 +1212,6 @@ export function AppShell() {
                     )}
                   </p>
                 )}
-              {!narrow && manualWalkshedUpdate}
               {!panelProps.stale && concept.stale && (
                 <div className="stale-banner">
                   <strong>Index results are out of date.</strong>
@@ -1360,11 +1373,11 @@ export function AppShell() {
         <Modal title="Help" onClose={() => setHelpOpen(false)}>
           <h3>Get started</h3>
           <ol>
-            <li>Add stations using coordinates, the map or a place-search result.</li>
+            <li>Add stations on the map, from search results or by uploading a file.</li>
             <li>
               {panelProps.sourceUrl
-                ? 'A pedestrian network is connected. View or change its source in Developer Settings below.'
-                : 'For network-based geometry, connect a street layer in Developer Settings below. Without a configured layer, the concept uses explicitly illustrative shapes.'}
+                ? 'A pedestrian network is connected. View or change its source in Developer Settings in the sidebar.'
+                : 'For network-based geometry, connect a street layer in Developer Settings in the sidebar. Without a configured layer, the concept uses explicitly illustrative shapes.'}
             </li>
             <li>Choose a walking time and select Generate Walksheds.</li>
             <li>
@@ -1374,9 +1387,9 @@ export function AppShell() {
           </ol>
           <h3>Keyboard access</h3>
           <p>
-            Use Add by Coordinates and Edit without interacting with the map. Resize panel
-            separators with arrow keys; Home and End choose the limits. Escape cancels map placement
-            or a draft move. Ctrl+Z undoes station edits.
+            Use Upload File and Edit without interacting with the map. Resize panel separators with
+            arrow keys; Home and End choose the limits. Escape cancels map placement or a draft
+            move. Ctrl+Z undoes station edits.
           </p>
           <h3>Concept data</h3>
           <p>
@@ -1387,17 +1400,7 @@ export function AppShell() {
             account or server-side project storage is used. Street requests send analysis-area
             rectangles to the configured server.
           </p>
-          <WalkshedPanel
-            {...panelProps}
-            developer
-            debug={{
-              ...panelProps.debug,
-              onInspect: (id) => {
-                setHelpOpen(false);
-                panelProps.debug.onInspect(id);
-              },
-            }}
-          />
+
           <p>Build {__APP_COMMIT__}</p>
         </Modal>
       )}

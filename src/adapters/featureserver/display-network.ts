@@ -64,8 +64,9 @@ export class DisplayNetworkLoader {
   private readonly client: FeatureServerClient;
   private cache: CachedView[] = [];
   private merged: { source: string; collection: StreetCollection } | null = null;
-  constructor(fetchImpl?: FetchLike) {
+  constructor(fetchImpl?: FetchLike, source?: string | null, token?: string) {
     this.client = new FeatureServerClient(fetchImpl);
+    if (source && token) this.client.setCredentials(source, token);
   }
 
   async load(

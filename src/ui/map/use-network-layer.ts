@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DisplayNetworkLoader } from '../../adapters/featureserver/display-network';
 import type { StreetCollection } from '../../adapters/featureserver/layer';
 import {
@@ -12,6 +12,7 @@ import type { FillFeature } from '../../application/walkshed/protocol';
 import type { MapViewport } from './MapView';
 
 interface DisplayRequest {
+  loader: DisplayNetworkLoader;
   scope: NetworkScope;
   key: string;
 }
@@ -22,8 +23,9 @@ export function useNetworkLayer(
   viewport: MapViewport | null,
   fills: readonly FillFeature[],
   generation: number,
+  token?: string,
 ) {
-  const loader = useRef<DisplayNetworkLoader | null>(null);
+  const loader = useMemo(() => new DisplayNetworkLoader(undefined, source, token), [source, token]);
   const [ready, setReady] = useState<
     (DisplayRequest & { source: string; collection: StreetCollection }) | null
   >(null);
@@ -64,8 +66,7 @@ export function useNetworkLayer(
     let active = true;
     // Debounce view changes during repeated zooming, panning and panel resizing.
     const timer = setTimeout(() => {
-      loader.current ??= new DisplayNetworkLoader();
-      loader.current
+      loader
         .loadViews(source, JSON.parse(boundsKey), controller.signal)
         .then((collection) => {
           if (!active) return null;
@@ -78,13 +79,14 @@ export function useNetworkLayer(
         .then(
           (collection) => {
             if (active && collection) {
-              setReady({ source, scope, key, collection });
+              setReady({ loader, source, scope, key, collection });
               setFailure(null);
             }
           },
           (error: unknown) => {
             if (active)
               setFailure({
+                loader,
                 key,
                 scope,
                 message: error instanceof Error ? error.message : String(error),
@@ -97,10 +99,15 @@ export function useNetworkLayer(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [key, boundsKey, eligible, source, scope, clipped]);
-  const currentError = eligible && failure?.key === key && failure.scope === scope ? failure : null;
+  }, [key, boundsKey, eligible, source, scope, clipped, loader]);
+  const currentError =
+    eligible && failure?.loader === loader && failure.key === key && failure.scope === scope
+      ? failure
+      : null;
   const collection =
-    eligible && ready?.source === source && ready.scope === scope ? ready.collection : null;
+    eligible && ready?.loader === loader && ready.source === source && ready.scope === scope
+      ? ready.collection
+      : null;
   const kind = !enabled
     ? 'off'
     : !source
@@ -122,7 +129,7 @@ export function useNetworkLayer(
       : kind === 'outside'
         ? 'Pan back to a generated walkshed to view the pedestrian network.'
         : kind === 'source'
-          ? 'Set a street source under Help > Developer Settings to view the pedestrian network.'
+          ? 'Set a street source in the sidebar’s Developer Settings to view the pedestrian network.'
           : kind === 'loading'
             ? 'Loading pedestrian network…'
             : kind === 'error'
@@ -133,7 +140,10 @@ export function useNetworkLayer(
   const loading =
     eligible &&
     !currentError &&
-    (ready?.key !== key || ready?.scope !== scope || ready?.source !== source);
+    (ready?.loader !== loader ||
+      ready.key !== key ||
+      ready?.scope !== scope ||
+      ready?.source !== source);
   return {
     kind,
     collection,
@@ -141,7 +151,7 @@ export function useNetworkLayer(
     loading,
     initialLoading:
       loading &&
-      !(ready?.source === source && ready.scope === scope) &&
+      !(ready?.loader === loader && ready.source === source && ready.scope === scope) &&
       !(dismissed?.source === source && dismissed.generation === generation),
     progressDismissed: dismissed?.source === source && dismissed.generation === generation,
     sourceConfigured: source !== null,

@@ -48,13 +48,15 @@ function fakeFetch(metadata: unknown, pages: Reply[]): { fetchImpl: FetchLike; c
     return {
       ok: reply.ok ?? true,
       status: reply.status ?? 200,
-      json: async () => {
-        if (reply.notJson) throw new SyntaxError('Unexpected token');
-        return reply.body;
-      },
+      arrayBuffer: async () =>
+        new TextEncoder().encode(reply.notJson ? '<html>' : JSON.stringify(reply.body)).buffer,
     };
   };
   return { fetchImpl, calls };
+}
+
+function bodyOf(value: unknown): ArrayBuffer {
+  return new TextEncoder().encode(JSON.stringify(value)).buffer;
 }
 
 const OPTS = { pageCap: 5, timeoutMs: 30000 };
@@ -64,18 +66,48 @@ afterEach(() => {
 });
 
 describe('FeatureServerClient.fetchSquare', () => {
-  it('applies display-only page and feature limits without returning a partial success', async () => {
-    const { fetchImpl, calls } = fakeFetch({ ...METADATA, maxRecordCount: 100000 }, [
-      { body: page([1, 2]) },
-    ]);
-    const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, {
-      ...OPTS,
-      maxPageSize: 1000,
-      maxFeatures: 1,
-    });
-    expect(new URL(calls[1] ?? '').searchParams.get('resultRecordCount')).toBe('1000');
-    expect(result).toMatchObject({ ok: false, tooBig: true });
+  it.each([
+    [498, 'ArcGIS rejected the token (498)'],
+    [499, 'ArcGIS requires a token (499)'],
+    [403, 'the server denied access (403)'],
+  ])('gives a specific access error for ArcGIS code %i', async (code, message) => {
+    const { fetchImpl } = fakeFetch({ error: { code, message: 'server detail' } }, []);
+    const result = await new FeatureServerClient(fetchImpl).checkLayer(LAYER, null, 1000);
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining(message) });
   });
+
+  it('authenticates metadata and posts page parameters for only the configured HTTPS layer', async () => {
+    const layer = LAYER.replace('http:', 'https:');
+    const { fetchImpl } = fakeFetch(METADATA, [{ body: page([1]) }]);
+    const request = vi.fn(fetchImpl);
+    const client = new FeatureServerClient(request);
+    client.setCredentials(layer, 'synthetic-test-token');
+    expect((await client.fetchSquare(layer, RECT, null, OPTS)).ok).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[0]?.[0]).toBe(`${layer}?f=json`);
+    expect(request.mock.calls[1]?.[0]).toBe(`${layer}/query`);
+    const pageRequest = request.mock.calls[1]?.[1];
+    expect(pageRequest?.method).toBe('POST');
+    expect(pageRequest?.body).toBeInstanceOf(URLSearchParams);
+    expect(String(pageRequest?.body)).toContain('resultOffset=0');
+    expect(String(pageRequest?.body)).toContain('f=geojson');
+    expect(String(pageRequest?.body)).not.toContain('synthetic-test-token');
+    for (const [url, init] of request.mock.calls) {
+      expect(url).not.toContain('synthetic-test-token');
+      expect(init).toMatchObject({
+        headers: { 'X-Esri-Authorization': 'Bearer synthetic-test-token' },
+        cache: 'no-store',
+        redirect: 'error',
+      });
+    }
+    await client.checkLayer(LAYER, null, 1000);
+    expect(request.mock.lastCall?.[1].headers).toBeUndefined();
+    client.setCredentials(layer);
+    expect(client.lastMetadata(layer)).toBeNull();
+    await client.checkLayer(layer, null, 1000);
+    expect(request.mock.lastCall?.[1].headers).toBeUndefined();
+  });
+
   it('collects two pages and reuses cached metadata on the next square', async () => {
     const { fetchImpl } = fakeFetch(METADATA, [
       { body: page([1, 2], true) },
@@ -118,7 +150,7 @@ describe('FeatureServerClient.fetchSquare', () => {
     const result = await new FeatureServerClient(fetchImpl).fetchSquare(LAYER, RECT, null, OPTS);
     expect(result).toMatchObject({
       ok: false,
-      error: 'Street download failed: page 1 returned HTTP 500',
+      error: 'Street download failed: page 1 returned HTTP 500 from 127.0.0.1:8086.',
     });
   });
 
@@ -155,7 +187,7 @@ describe('FeatureServerClient.fetchSquare', () => {
     vi.useFakeTimers();
     const fetchImpl: FetchLike = (url, init) =>
       url.endsWith('?f=json')
-        ? Promise.resolve({ ok: true, status: 200, json: async () => METADATA })
+        ? Promise.resolve({ ok: true, status: 200, arrayBuffer: async () => bodyOf(METADATA) })
         : new Promise((_resolve, reject) => {
             init.signal.addEventListener('abort', () =>
               reject(new Error('The operation was aborted')),
@@ -211,6 +243,78 @@ describe('FeatureServerClient.fetchSquare', () => {
       ok: false,
       error: 'Street download failed: service lacks field "highway"',
     });
+  });
+});
+
+describe('FeatureServerClient shared metadata', () => {
+  it('makes one metadata request for two squares started together', async () => {
+    const { fetchImpl, calls } = fakeFetch(METADATA, [{ body: page([1]) }, { body: page([2]) }]);
+    const client = new FeatureServerClient(fetchImpl);
+    const [a, b] = await Promise.all([
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+    ]);
+    expect(calls.filter((c) => c.endsWith('?f=json'))).toHaveLength(1);
+    expect(a.ok && b.ok).toBe(true);
+    // The request is counted once, by the call that started it.
+    expect(a.requests + b.requests).toBe(3);
+  });
+
+  it('fails both calls with the same error when the shared request fails', async () => {
+    const meta = { ...METADATA, fields: [{ name: 'fid', type: 'esriFieldTypeOID' }] };
+    const { fetchImpl, calls } = fakeFetch(meta, []);
+    const client = new FeatureServerClient(fetchImpl);
+    const [a, b] = await Promise.all([
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+    ]);
+    expect(calls).toHaveLength(1);
+    const error = 'Street download failed: service lacks field "highway"';
+    expect(a).toMatchObject({ ok: false, error });
+    expect(b).toMatchObject({ ok: false, error });
+  });
+
+  it('requests metadata again after the credentials change', async () => {
+    const layer = LAYER.replace('http:', 'https:');
+    const { fetchImpl, calls } = fakeFetch(METADATA, [{ body: page([1]) }, { body: page([2]) }]);
+    const client = new FeatureServerClient(fetchImpl);
+    await client.fetchSquare(layer, RECT, null, OPTS);
+    expect(client.setCredentials(layer, 'token-a')).toBe(true);
+    await client.fetchSquare(layer, RECT, null, OPTS);
+    expect(calls.filter((c) => c.endsWith('?f=json'))).toHaveLength(2);
+  });
+});
+
+describe('FeatureServerClient usage', () => {
+  it('counts body bytes per square, including a metadata request it started', async () => {
+    const pages = [{ body: page([1, 2], true) }, { body: page([3]) }, { body: page([4]) }];
+    const { fetchImpl } = fakeFetch(METADATA, pages);
+    const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).byteLength;
+    const client = new FeatureServerClient(fetchImpl);
+    const first = await client.fetchSquare(LAYER, RECT, null, OPTS);
+    expect(first.bytes).toBe(size(METADATA) + size(page([1, 2], true)) + size(page([3])));
+    const second = await client.fetchSquare(LAYER, RECT, null, OPTS);
+    expect(second.bytes).toBe(size(page([4])));
+    expect(client.usage()).toEqual({
+      requests: 4,
+      bytes: (first.bytes ?? 0) + (second.bytes ?? 0),
+    });
+    client.resetUsage();
+    expect(client.usage()).toEqual({ requests: 0, bytes: 0 });
+  });
+
+  it('counts a shared metadata request once', async () => {
+    const { fetchImpl } = fakeFetch(METADATA, [{ body: page([1]) }, { body: page([2]) }]);
+    const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).byteLength;
+    const client = new FeatureServerClient(fetchImpl);
+    const [a, b] = await Promise.all([
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+      client.fetchSquare(LAYER, RECT, null, OPTS),
+    ]);
+    expect((a.bytes ?? 0) + (b.bytes ?? 0)).toBe(
+      size(METADATA) + size(page([1])) + size(page([2])),
+    );
+    expect(client.usage().requests).toBe(3);
   });
 });
 

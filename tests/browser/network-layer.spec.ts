@@ -1,5 +1,6 @@
 import { expect, type Page, type Request, test } from '@playwright/test';
 import { type FeatureServer, startFeatureServer } from './featureserver-server';
+import { importStation } from './station-fixture';
 import { stubServices } from './stubs';
 
 let server: FeatureServer | null = null;
@@ -16,10 +17,7 @@ function isDisplayQuery(request: Request): boolean {
   return !!bounds && Math.abs((bounds[2] ?? 0) - (bounds[0] ?? 0) - 0.01) > 0.000005;
 }
 async function addAtFixture(page: Page) {
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
-  await page.getByLabel('Latitude', { exact: true }).fill('40.0007');
-  await page.getByLabel('Longitude', { exact: true }).fill('-104.9993');
-  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  await importStation(page, 'Station 1', '40.0007', '-104.9993');
 }
 test.beforeEach(async ({ page }) => {
   server = await startFeatureServer();
@@ -178,7 +176,7 @@ test('keeps streets visible while panning and while a wider display request is p
   const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
   const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
   const zoom = () => page.getByTestId('map').getAttribute('data-zoom');
-  for (const target of ['16.00', '17.00', '18.00']) {
+  for (const target of ['17.00', '18.00']) {
     await zoomIn.click();
     await expect.poll(zoom).toBe(target);
   }
@@ -505,10 +503,7 @@ test('shows both station areas at the fitted station extent below zoom 13 withou
   });
   await page.goto('/');
   await addAtFixture(page);
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
-  await page.getByLabel('Latitude', { exact: true }).fill('39.0605');
-  await page.getByLabel('Longitude', { exact: true }).fill('-108.4995');
-  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  await importStation(page, 'Station 1', '39.0605', '-108.4995');
   await page.getByRole('button', { name: 'Fit map to stations', exact: true }).click();
   const zoom = Number(await page.getByTestId('map').getAttribute('data-zoom'));
   expect(zoom).toBeLessThan(13);
@@ -535,11 +530,7 @@ test('retains streets for both walksheds and returns to loaded areas without dis
   });
   await page.goto('/');
   await addAtFixture(page);
-  await page.getByRole('button', { name: 'Add by Coordinates' }).click();
-  await page.getByLabel('Name (optional)').fill('Far station');
-  await page.getByLabel('Latitude', { exact: true }).fill('39.0605');
-  await page.getByLabel('Longitude', { exact: true }).fill('-108.4995');
-  await page.getByRole('button', { name: 'Add station', exact: true }).click();
+  await importStation(page, 'Far station', '39.0605', '-108.4995');
   const first = page.locator('.location-row').first();
   await first.click();
   await page.getByRole('button', { name: 'Zoom to', exact: true }).click();

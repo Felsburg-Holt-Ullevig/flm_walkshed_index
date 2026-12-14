@@ -22,7 +22,11 @@ const feature = (fid: number) => ({
   },
 });
 const page = (...ids: number[]) => ({ type: 'FeatureCollection', features: ids.map(feature) });
-const response = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+const response = (body: unknown) => ({
+  ok: true,
+  status: 200,
+  arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(body)).buffer,
+});
 
 describe('independent viewport network loading', () => {
   it('reports actual page counts and loads separate areas atomically without querying their gap', async () => {
@@ -183,7 +187,7 @@ describe('independent viewport network loading', () => {
       loader.load(SOURCE, [-104, 40, -105, 41], new AbortController().signal),
     ).rejects.toThrow('extent');
     await expect(loader.load('invalid', BOUNDS, new AbortController().signal)).rejects.toThrow(
-      'layer address',
+      'layer URL',
     );
     expect(calls).toBe(0);
   });
@@ -252,7 +256,8 @@ describe('independent viewport network loading', () => {
     const loader = new DisplayNetworkLoader(async (url) => {
       if (url.endsWith('?f=json')) return response(METADATA);
       queries++;
-      if (queries === 3) return { ok: false, status: 503, json: async () => ({}) };
+      if (queries === 3)
+        return { ok: false, status: 503, arrayBuffer: async () => new ArrayBuffer(0) };
       return response(page(queries));
     });
     const first = await loader.load(SOURCE, BOUNDS, new AbortController().signal);

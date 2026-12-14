@@ -57,12 +57,15 @@ export function composeStyle(
       throw Error(`Overlay layer ID is reserved: ${layer.id}`);
 
   const baseLayers = (basemap?.layers ?? []).map((layer) => {
+    if (!quietBasemapTrails || layer.type !== 'line') return layer;
     if (
-      !quietBasemapTrails ||
-      layer.type !== 'line' ||
-      !layer['source-layer']?.startsWith('COTREX')
-    )
-      return layer;
+      /^(Local Roads|Major Roads|Highways for Large Scale|State Highways|US Highways|Interstates)$/.test(
+        layer['source-layer'] ?? '',
+      )
+    ) {
+      return { ...layer, paint: { ...layer.paint, 'line-opacity': 0.35 } };
+    }
+    if (!layer['source-layer']?.startsWith('COTREX')) return layer;
     return {
       ...layer,
       paint: {
@@ -84,9 +87,13 @@ export function composeStyle(
         type: 'background',
         paint: { 'background-color': BACKGROUND_COLOR },
       },
-      ...baseLayers.slice(0, split),
+      ...(quietBasemapTrails
+        ? baseLayers.filter((layer) => layer.type !== 'symbol')
+        : baseLayers.slice(0, split)),
       ...overlays.belowLabels,
-      ...baseLayers.slice(split),
+      ...(quietBasemapTrails
+        ? baseLayers.filter((layer) => layer.type === 'symbol')
+        : baseLayers.slice(split)),
       ...overlays.onTop,
     ],
   };

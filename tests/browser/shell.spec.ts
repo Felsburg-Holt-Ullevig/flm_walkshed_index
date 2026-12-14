@@ -42,7 +42,7 @@ test('walking legend identifies light-green trails and follows basemap visibilit
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  const basemap = page.getByRole('checkbox', { name: 'Colorado basemap', exact: true });
+  const basemap = page.getByRole('checkbox', { name: 'Basemap', exact: true });
   await basemap.uncheck();
   await expect(legend.locator('.legend-trail')).toHaveCount(0);
   await basemap.check();

@@ -66,6 +66,7 @@ function stateStyle(): BasemapStyle {
         'fill-opacity': 0.7,
         'fill-outline-color': '#779BAB',
       }),
+      { ...layer('intermediate-road', 'line', 'Major Roads', {}), minzoom: 10.53 },
       layer('rail', 'line', 'Rail Lines', { 'line-color': '#686868', 'line-width': 1.06667 }),
       layer(
         'rail-ties',
@@ -155,6 +156,7 @@ describe('styleVariant', () => {
       'water-label',
       'road',
       'state-park',
+      'intermediate-road',
       'road-label',
       'shield',
     ]);
@@ -225,7 +227,9 @@ describe('styleVariant', () => {
     const grey = (id: string) =>
       Number(String(byId(result, id)?.paint['line-color']).match(/\d+/)?.[0]);
     expect(grey('rail')).toBeGreaterThan(grey('road'));
-    expect(byId(result, 'rail-ties')?.paint['icon-opacity']).toBe(0.3);
+    expect(byId(result, 'rail-ties')?.paint['icon-opacity']).toBe(0.2);
+    expect(byId(result, 'rail')).toMatchObject({ minzoom: 10.53 });
+    expect(byId(result, 'rail-ties')).toMatchObject({ minzoom: 13.5894 });
     // Muted and other styles leave rail ties at full strength.
     expect(byId(styleVariant(stateStyle(), 'minimal'), 'rail-ties')).toBeUndefined();
     expect(
@@ -238,4 +242,27 @@ describe('styleVariant', () => {
     const [r, , b] = String(road).match(/\d+/g)?.map(Number) ?? [];
     expect(b).toBeGreaterThan(r ?? 255);
   });
+});
+
+it('removes only city dots while retaining labels and other circles in Walking focus', () => {
+  const style = stateStyle();
+  style.layers.push(
+    {
+      id: 'dot',
+      type: 'circle',
+      source: 'basemap-oit-vector',
+      'source-layer': 'Colorado City Point Locations',
+    },
+    {
+      id: 'city',
+      type: 'symbol',
+      source: 'basemap-oit-vector',
+      'source-layer': 'Colorado City Point Locations',
+    },
+    { id: 'other', type: 'circle', source: 'basemap-oit-vector', 'source-layer': 'Other' },
+  );
+  const ids = styleVariant(style, 'walking').layers.map((layer) => layer.id);
+  expect(ids).not.toContain('dot');
+  expect(ids).toContain('city');
+  expect(ids).toContain('other');
 });

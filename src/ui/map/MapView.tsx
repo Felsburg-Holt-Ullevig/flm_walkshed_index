@@ -244,7 +244,10 @@ export function MapView({
           animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         }),
       fitLocations: (items) => {
-        if (!items.length) return;
+        if (!items.length) {
+          mapRef.current?.fitBounds(INITIAL_BOUNDS, { padding: 28, animate: false });
+          return;
+        }
         mapRef.current?.fitBounds(
           [
             [

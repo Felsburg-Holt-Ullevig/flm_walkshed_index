@@ -1,17 +1,11 @@
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { MAX_DISTANCE_MILES, MIN_DISTANCE_MILES } from '../../domain/walkshed/settings';
+import type {
+  DeveloperSettingsProps as DeveloperProps,
+  DebugLocationRow as DeveloperRow,
+} from './DeveloperSettings';
 
-export interface DebugLocationRow {
-  id: string;
-  name: string;
+export interface DebugLocationRow extends DeveloperRow {
   status: string;
   detail: string;
   outdated: boolean;
@@ -27,13 +21,11 @@ export interface WalkshedPanelProps {
   crossingText: string;
   crossingError: string | null;
   onCrossingText: (text: string) => void;
-  autoUpdate: boolean;
-  onAutoUpdate: (on: boolean) => void;
-  developer?: boolean;
+
   sourceUrl: string | null;
   sourceCheck: { state: 'idle' | 'checking' | 'ok' | 'error'; text: string };
   /** Returns an error text, or null when the address was saved. */
-  onSaveSource: (url: string) => string | null;
+  onSaveSource: DeveloperProps['onSaveSource'];
   onUseLocalSource: (() => void) | null;
   minutesText: string;
   sliderMinutes: number;
@@ -56,24 +48,8 @@ export interface WalkshedPanelProps {
   networkStatus?: ReactNode;
   bufferAction?: { ids: readonly string[]; open: (id: string) => void };
   status: { kind: 'idle' | 'running' | 'done' | 'error'; text: string };
-  debug: {
-    showStreets: boolean;
-    onShowStreets: (on: boolean) => void;
-    showDownloaded: boolean;
-    onShowDownloaded: (on: boolean) => void;
-    canInspect: boolean;
-    onInspect: (fsId: number) => void;
-    timing: string | null;
-    sourceLines: readonly string[];
-    squaresLine: string;
-    locations: readonly DebugLocationRow[];
-    canDownload: boolean;
-    onDownload: () => void;
-  };
+  debug: Omit<DeveloperProps['debug'], 'locations'> & { locations: readonly DebugLocationRow[] };
 }
-
-const EXAMPLE_SOURCE =
-  'http://127.0.0.1:8086/arcgis/rest/services/CO_pedestrian_network_compact/FeatureServer/0';
 
 function AssumptionSlider({
   label,
@@ -99,7 +75,7 @@ function AssumptionSlider({
         type="range"
         min={min}
         max={max}
-        step="any"
+        step={increment === 1 ? 1 : 'any'}
         value={value}
         onChange={(event) =>
           change(Math.round(Number(event.currentTarget.value) / increment) * increment)
@@ -125,172 +101,12 @@ function AssumptionSlider({
 }
 
 export function WalkshedPanel(props: WalkshedPanelProps) {
-  const { sourceUrl, sourceCheck, status, debug } = props;
-  const [formOpen, setFormOpen] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const { status, debug } = props;
   const ids = useId();
-  const sourceErrorId = `${ids}-source-error`;
+  const [advanced, setAdvanced] = useState(true);
   const minutesErrorId = `${ids}-minutes-error`;
   const distanceErrorId = `${ids}-distance-error`;
   const speedErrorId = `${ids}-speed-error`;
-  const [inspectText, setInspectText] = useState('');
-  const inspectId = Number(inspectText.trim());
-  const inspectValid = inspectText.trim() !== '' && Number.isInteger(inspectId);
-  const submitInspect = (event: FormEvent) => {
-    event.preventDefault();
-    if (inspectValid && debug.canInspect) debug.onInspect(inspectId);
-  };
-
-  useEffect(() => {
-    if (formOpen) input.current?.focus();
-  }, [formOpen]);
-
-  const open = () => {
-    // Reopening starts from the saved value, never an abandoned edit.
-    setDraft(sourceUrl ?? EXAMPLE_SOURCE);
-    setFormError(null);
-    setFormOpen(true);
-  };
-  const close = () => {
-    setFormOpen(false);
-    setFormError(null);
-    toggle.current?.focus();
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const error = props.onSaveSource(draft);
-    if (error === null) close();
-    else setFormError(error);
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.stopPropagation();
-    close();
-  };
-
-  if (props.developer)
-    return (
-      <details className="developer-settings panel-options">
-        <summary>Developer Settings</summary>
-        <section className="walkshed panel-content" aria-label="Developer tools">
-          <p className="walkshed-source">Street source: {sourceUrl ?? 'not set'}</p>
-          {sourceCheck.state !== 'idle' && <p className="hint">{sourceCheck.text}</p>}
-          <div className="button-row">
-            <button
-              ref={toggle}
-              type="button"
-              aria-expanded={formOpen}
-              onClick={formOpen ? close : open}
-            >
-              Set street source…
-            </button>
-          </div>
-          {formOpen && (
-            <form
-              className="walkshed-source-form"
-              onSubmit={submit}
-              onKeyDown={onKeyDown}
-              noValidate
-            >
-              <label>
-                Street layer address
-                <input
-                  ref={input}
-                  type="url"
-                  value={draft}
-                  aria-describedby={formError ? sourceErrorId : undefined}
-                  onChange={(e) => setDraft(e.currentTarget.value)}
-                />
-              </label>
-              {formError && (
-                <p id={sourceErrorId} className="field-error" role="alert">
-                  {formError}
-                </p>
-              )}
-              <div className="button-row">
-                <button type="submit">Save</button>
-                <button type="button" onClick={close}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
-          <details className="walkshed-debug">
-            <summary>Debug</summary>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={debug.showStreets}
-                onChange={(e) => debug.onShowStreets(e.currentTarget.checked)}
-              />
-              Show reachable streets
-            </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={debug.showDownloaded}
-                onChange={(e) => debug.onShowDownloaded(e.currentTarget.checked)}
-              />
-              Show downloaded streets
-            </label>
-            <p>{debug.timing ?? 'No build yet.'}</p>
-            <ul>
-              {debug.sourceLines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-            <p>{debug.squaresLine}</p>
-            {debug.locations.length > 0 && (
-              <table>
-                <caption>Locations</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Location</th>
-                    <th scope="col">Result</th>
-                    <th scope="col">Detail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {debug.locations.map((row, index) => (
-                    // Names can repeat, so the position disambiguates.
-                    // biome-ignore lint/suspicious/noArrayIndexKey: rows are a static snapshot
-                    <tr key={`${index}-${row.name}`}>
-                      <td>{row.name}</td>
-                      <td>{row.status}</td>
-                      <td>{row.detail}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <div className="button-row">
-              <button type="button" disabled={!debug.canDownload} onClick={debug.onDownload}>
-                Download walksheds (GeoJSON)
-              </button>
-            </div>
-            <p className="hint">
-              After a build, click a street on the map, or enter its object id, to see its details.
-            </p>
-            <form className="walkshed-inspect" onSubmit={submitInspect}>
-              <label>
-                Street object id
-                <input
-                  inputMode="numeric"
-                  value={inspectText}
-                  onChange={(e) => setInspectText(e.currentTarget.value)}
-                />
-              </label>
-              <button type="submit" disabled={!debug.canInspect || !inspectValid}>
-                Inspect street
-              </button>
-            </form>
-          </details>
-        </section>
-      </details>
-    );
   const rejected = props.running
     ? []
     : debug.locations.filter((row) => row.status === 'Rejected' && !row.outdated);
@@ -335,9 +151,14 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             value={props.sliderMinutes}
             onChange={props.onMinutesText}
           />
-          <div className="slider-bounds" aria-hidden="true">
+          <div className="slider-bounds time-ticks" aria-hidden="true">
             <span>1 min</span>
-            <span>60 min</span>
+            {[15, 30, 45].map((minutes) => (
+              <span key={minutes} style={{ left: `${((minutes - 1) / 59) * 100}%` }}>
+                {minutes}
+              </span>
+            ))}
+            <span>60</span>
           </div>
           {props.minutesError && (
             <p id={minutesErrorId} className="field-error">
@@ -374,81 +195,102 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             </p>
           )}
         </div>
-        <details className="advanced-settings">
-          <summary>
-            <span className="advanced-settings-label">Advanced settings</span>
-          </summary>
-          {props.mode === 'time' && (
-            <>
-              <label className="walkshed-field">
-                <strong>Walking speed (mph)</strong>
-                <input
-                  inputMode="decimal"
-                  value={props.speedText}
-                  aria-invalid={props.speedError ? true : undefined}
-                  aria-describedby={props.speedError ? speedErrorId : undefined}
-                  onChange={(e) => props.onSpeedText(e.currentTarget.value)}
+
+        {props.mode === 'time' && (
+          <section className="advanced-settings">
+            <h3>
+              <button
+                type="button"
+                className="settings-toggle"
+                aria-expanded={advanced}
+                aria-controls={`${ids}-assumptions`}
+                onClick={() => setAdvanced(!advanced)}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="m5 3 5 5-5 5" />
+                </svg>
+                <span>
+                  Optional Settings:<small>Walking Speed and Crossing Delay</small>
+                </span>
+              </button>
+            </h3>
+            <div id={`${ids}-assumptions`} hidden={!advanced} className="advanced-fields">
+              <div className="assumption-group">
+                <label className="walkshed-field">
+                  <span>Walking speed (mph)</span>
+                  <input
+                    inputMode="decimal"
+                    value={props.speedText}
+                    aria-invalid={props.speedError ? true : undefined}
+                    aria-describedby={props.speedError ? speedErrorId : undefined}
+                    onChange={(e) => props.onSpeedText(e.currentTarget.value)}
+                  />
+                </label>
+                {props.speedError && (
+                  <p id={speedErrorId} className="field-error">
+                    {props.speedError}
+                  </p>
+                )}
+                <AssumptionSlider
+                  label="Walking speed slider"
+                  min={0.5}
+                  max={6}
+                  increment={0.1}
+                  value={props.sliderSpeed}
+                  onChange={props.onSpeedText}
                 />
-              </label>
-              {props.speedError && (
-                <p id={speedErrorId} className="field-error">
-                  {props.speedError}
-                </p>
-              )}
-              <AssumptionSlider
-                label="Walking speed slider"
-                min={0.5}
-                max={6}
-                increment={0.1}
-                value={props.sliderSpeed}
-                onChange={props.onSpeedText}
-              />
-              <div className="slider-bounds">
-                <span>0.5 mph</span>
-                <span>6 mph</span>
+                <div className="slider-bounds">
+                  <span>0.5 mph</span>
+                  <span>6 mph</span>
+                </div>
+                <p className="hint research-note">Walking speed research link coming soon.</p>
               </div>
-              <p className="hint research-note">Walking speed research link coming soon.</p>
-              <label className="walkshed-field">
-                <strong>Street-crossing delay (seconds)</strong>
-                <input
-                  inputMode="numeric"
-                  value={props.crossingText}
-                  aria-invalid={!!props.crossingError}
-                  onChange={(event) => props.onCrossingText(event.currentTarget.value)}
+              <div className="assumption-group">
+                <label className="walkshed-field">
+                  <span>Street crossing delay (seconds)</span>
+                  <input
+                    inputMode="numeric"
+                    value={props.crossingText}
+                    aria-invalid={!!props.crossingError}
+                    onChange={(event) => props.onCrossingText(event.currentTarget.value)}
+                  />
+                </label>
+                {props.crossingError && (
+                  <p role="alert" className="field-error">
+                    {props.crossingError}
+                  </p>
+                )}
+                <AssumptionSlider
+                  label="Street crossing delay slider"
+                  min={0}
+                  max={60}
+                  increment={1}
+                  value={props.sliderCrossing}
+                  onChange={props.onCrossingText}
                 />
-              </label>
-              {props.crossingError && (
-                <p role="alert" className="field-error">
-                  {props.crossingError}
+                <div className="slider-bounds">
+                  <span>0 sec</span>
+                  <span>60 sec</span>
+                </div>
+                <p className="hint research-note">
+                  Street crossing delay research link coming soon.
                 </p>
-              )}
-              <AssumptionSlider
-                label="Street-crossing delay slider"
-                min={0}
-                max={60}
-                increment={1}
-                value={props.sliderCrossing}
-                onChange={props.onCrossingText}
-              />
-              <div className="slider-bounds">
-                <span>0 sec</span>
-                <span>60 sec</span>
               </div>
-              <p className="hint research-note">Street-crossing delay research link coming soon.</p>
-            </>
-          )}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={props.autoUpdate}
-              onChange={(event) => props.onAutoUpdate(event.currentTarget.checked)}
-            />
-            Automatically Update Results
-          </label>
-          <button type="button" onClick={props.onReset}>
-            Reset defaults
-          </button>
-        </details>
+
+              <button type="button" onClick={props.onReset}>
+                Reset defaults
+              </button>
+            </div>
+          </section>
+        )}
         <div className="button-row">
           {props.running ? (
             <button type="button" onClick={props.onCancel}>
