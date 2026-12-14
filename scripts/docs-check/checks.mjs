@@ -19,7 +19,14 @@ const DECISION_RECORD = /^docs\/decisions\/(\d{4})-[a-z0-9-]+\.md$/;
 const ANY_DECISION_FILE = /^docs\/decisions\/\d{4}-.*\.md$/;
 const BRIEF_README = /^docs\/design\/briefs\/(\d{4})-[^/]+\/README\.md$/;
 
-const HEADER_EXEMPT = new Set(['README.md', 'SECURITY.md', 'docs/design/README.md']);
+const HEADER_EXEMPT = new Set([
+  'README.md',
+  'SECURITY.md',
+  'docs/design/README.md',
+  // Byte-pinned by pipeline/fixtures/routing-reference-acceptance-v1.json;
+  // any edit, a header included, fails the pipeline tests.
+  'pipeline/routing-reference-spec.md',
+]);
 
 /**
  * Whether a tracked Markdown file needs the standard header and an entry in
