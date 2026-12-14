@@ -36,6 +36,7 @@ import { mergeOverlays } from '../map/compose-style';
 import type { BasemapState, LocationInteraction, MapController, MapViewport } from '../map/MapView';
 import { NetworkDisplayStatus } from '../map/NetworkDisplayStatus';
 import { NETWORK_COLOR, networkOverlay } from '../map/network-overlay';
+import { StationSelectionBox } from '../map/StationSelectionBox';
 import { useNetworkLayer } from '../map/use-network-layer';
 import { ExportResults } from '../results/ExportResults';
 import { COMPARISON_SUB_INDICES } from '../results/illustrative-index';
@@ -115,6 +116,7 @@ export function AppShell() {
     network: true,
   });
   const [layersOpen, setLayersOpen] = useState(false);
+  const [boxSelecting, setBoxSelecting] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const [projectName, setProjectName] = useState(DEFAULT_PROJECT_NAME);
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
@@ -328,6 +330,7 @@ export function AppShell() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        setBoxSelecting(false);
         setAddMode(false);
         setMoving(null);
         return;
@@ -415,9 +418,13 @@ export function AppShell() {
         selectStation(id);
         return;
       }
-      setSelectedId(id);
+      const removing = concept.selected.includes(id) || selectedId === id;
+      setSelectedId(removing ? null : id);
       concept.setDetailId(null);
-      concept.setSelected((current) => (current.includes(id) ? current : [...current, id]));
+      concept.setSelected((current) =>
+        removing ? current.filter((item) => item !== id) : [...current, id],
+      );
+      if (removing && concept.selected.length <= 1) concept.setComparing(false);
       setResultsOpen(true);
       requestAnimationFrame(() => {
         resultsContent.current?.querySelector('tr[data-selected="true"]')?.scrollIntoView({
@@ -426,7 +433,16 @@ export function AppShell() {
         });
       });
     },
-    [analysisTab, hasIndex, selectStation, concept.setSelected, concept.setDetailId],
+    [
+      analysisTab,
+      hasIndex,
+      selectStation,
+      selectedId,
+      concept.selected,
+      concept.setComparing,
+      concept.setSelected,
+      concept.setDetailId,
+    ],
   );
   const interaction = useMemo<LocationInteraction>(
     () => ({
@@ -540,6 +556,7 @@ export function AppShell() {
     '--workspace-results-max': `${availableResultsHeight}px`,
   } as CSSProperties;
   const showAnalysisTab = (tab: AnalysisTab) => {
+    setBoxSelecting(false);
     setSidebarOpen(true);
     setAnalysisTab(tab);
     if (tab !== 'stations') setAddMode(false);
@@ -879,6 +896,31 @@ export function AppShell() {
                 }
               />
             </Suspense>
+            {analysisTab === 'index' && hasIndex && boxSelecting && (
+              <StationSelectionBox
+                onFinish={(box) => {
+                  setBoxSelecting(false);
+                  if (!box) return;
+                  const ids = locations
+                    .filter(({ lng, lat }) => {
+                      const pt = controller.current?.projectStation(lng, lat);
+                      return (
+                        pt &&
+                        pt.x >= box.left &&
+                        pt.x <= box.left + box.width &&
+                        pt.y >= box.top &&
+                        pt.y <= box.top + box.height
+                      );
+                    })
+                    .map((station) => station.id);
+                  if (!ids.length) return;
+                  setSelectedId(null);
+                  concept.setDetailId(null);
+                  concept.setSelected((current) => [...new Set([...current, ...ids])]);
+                  setResultsOpen(true);
+                }}
+              />
+            )}
             <div className="map-search">
               <PlaceSearch
                 places={searchable}
@@ -929,6 +971,30 @@ export function AppShell() {
               >
                 Layers
               </button>
+              {analysisTab === 'index' && hasIndex && !layersOpen && (
+                <div className="station-selection-tools">
+                  <button
+                    type="button"
+                    aria-pressed={boxSelecting}
+                    onClick={() => setBoxSelecting(!boxSelecting)}
+                  >
+                    {boxSelecting ? 'Cancel' : 'Box Select'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!concept.selected.length && !selectedId}
+                    onClick={() => {
+                      setBoxSelecting(false);
+                      setSelectedId(null);
+                      concept.setSelected([]);
+                      concept.setComparing(false);
+                      concept.setDetailId(null);
+                    }}
+                  >
+                    Clear Selection
+                  </button>
+                </div>
+              )}
               {layersOpen && (
                 <fieldset
                   className="workspace-layers"

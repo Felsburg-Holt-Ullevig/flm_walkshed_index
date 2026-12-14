@@ -380,6 +380,69 @@
 .workspace-map-controls > button {
   box-shadow: 0 2px 8px #0002;
 }
+.station-selection-tools {
+  position: absolute;
+  right: calc(100% + 0.45rem);
+  bottom: 0;
+  display: flex;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.station-selection-tools button {
+  box-shadow: 0 2px 8px #0002;
+}
+.station-selection-box {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  box-shadow: inset 0 0 0 2px var(--workspace-blue);
+}
+.station-selection-box > div {
+  position: absolute;
+  pointer-events: none;
+  border: 2px dashed #15558e;
+  background: rgb(46 134 194 / 18%);
+}
+.station-selection-box span {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  padding: 0.5rem;
+  background: white;
+  border-radius: 4px;
+  pointer-events: none;
+}
+:where(.station-selection-box) ~ .workspace-map-controls {
+  z-index: 7;
+  pointer-events: none;
+}
+.station-selection-box ~ .workspace-map-controls > :not(.station-selection-tools),
+.station-selection-box ~ .workspace-legend,
+.station-selection-box ~ .map-search,
+:where(
+  .station-selection-box ~ .workspace-map-controls .station-selection-tools button:last-child
+) {
+  visibility: hidden;
+}
+.station-selection-box ~ .workspace-map-controls .station-selection-tools {
+  top: 0;
+  right: 0;
+  bottom: auto;
+  flex-direction: column;
+  align-items: end;
+}
+.station-selection-tools button[aria-pressed="true"] {
+  pointer-events: auto;
+}
+@media (max-width: 23rem) {
+  .station-selection-tools {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+}
 .network-display-status button {
   margin-top: 0.4rem;
 }

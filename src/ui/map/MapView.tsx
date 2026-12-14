@@ -73,6 +73,7 @@ export interface LocationInteraction {
 }
 
 export interface MapController {
+  projectStation: (lng: number, lat: number) => { x: number; y: number } | undefined;
   restoreView: (bounds: readonly [number, number, number, number], zoom: number) => void;
   /** Pan only when a selected station is outside the visible map. */
   revealLocation: (lng: number, lat: number) => void;
@@ -221,6 +222,7 @@ export function MapView({
   useEffect(() => {
     if (!controller) return;
     controller.current = {
+      projectStation: (lng, lat) => mapRef.current?.project([lng, lat]),
       restoreView: (bounds, zoom) =>
         mapRef.current?.jumpTo({
           center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],

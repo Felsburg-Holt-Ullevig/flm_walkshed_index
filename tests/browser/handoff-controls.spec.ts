@@ -739,12 +739,15 @@ test('VAR05 choosing an overlapping walkshed selects its result without opening 
   if (west === undefined || south === undefined || east === undefined || north === undefined)
     throw Error('Invalid bounds');
   const mercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-  await page.locator('.maplibregl-canvas').click({
-    position: {
-      x: ((-105.004 - west) / (east - west)) * box.width,
-      y: ((mercator(north) - mercator(39.751)) / (mercator(north) - mercator(south))) * box.height,
-    },
-  });
+  const clickOverlap = () =>
+    page.locator('.maplibregl-canvas').click({
+      position: {
+        x: ((-105.004 - west) / (east - west)) * box.width,
+        y:
+          ((mercator(north) - mercator(39.751)) / (mercator(north) - mercator(south))) * box.height,
+      },
+    });
+  await clickOverlap();
   await expect(page.getByRole('dialog', { name: 'Choose a walkshed' })).toBeVisible();
   await page.screenshot({ path: `${evidence}/var05-overlap.png`, fullPage: true });
   await page.getByRole('dialog').getByRole('button', { name: 'Station A', exact: true }).click();
@@ -753,4 +756,34 @@ test('VAR05 choosing an overlapping walkshed selects its result without opening 
   await expect(page.locator('.comparison-table tr[data-selected="true"]')).toContainText(
     'Station A',
   );
+  await clickOverlap();
+  await page.getByRole('dialog').getByRole('button', { name: 'Station A', exact: true }).click();
+  await expect(page.getByLabel('Select Station A', { exact: true })).not.toBeChecked();
+});
+
+test('box selection adds stations, returns to pan and clears comparison', async ({ page }) => {
+  await stations(page);
+  await generate(page);
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  const select = page.getByRole('button', { name: 'Box Select' });
+  const clear = page.getByRole('button', { name: 'Clear Selection' });
+  await select.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(select).toHaveAttribute('aria-pressed', 'false');
+  await page.getByLabel('Select Station A', { exact: true }).check();
+  await select.click();
+  const area = await page.locator('.station-selection-box').boundingBox();
+  if (!area) throw new Error('Missing box selection area');
+  await page.mouse.move(area.x + area.width - 4, area.y + area.height - 4);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 4, area.y + 4, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('tbody input:checked')).toHaveCount(3);
+  await expect(select).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Compare selected' }).click();
+  await clear.click();
+  await expect(page.locator('tbody input:checked')).toHaveCount(0);
+  await expect(page.locator('.comparison-table tbody tr')).toHaveCount(3);
+  await expect(clear).toBeDisabled();
 });
