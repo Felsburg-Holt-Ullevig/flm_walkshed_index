@@ -180,9 +180,11 @@ test('adding a station keeps the existing walkshed eligible for export', async (
 test('map notices stay above the legend while panels and viewport shrink', async ({ page }) => {
   await builtOne(page);
   await page.getByLabel('Walk time (minutes)').fill('10');
+  await page.getByRole('tab', { name: '1 Add Stations' }).click();
   await page.getByRole('combobox', { name: 'Search places' }).fill('Boulder');
-  await expect(page.getByRole('option').first()).toBeVisible();
-  await page.getByRole('option').first().click();
+  await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible();
+  await page.getByRole('listbox').getByRole('option').first().click();
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   for (const [width, height] of [
     [1280, 800],
     [1024, 768],

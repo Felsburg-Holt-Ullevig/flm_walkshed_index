@@ -152,7 +152,7 @@
 .map-search {
   position: absolute;
   top: 1rem;
-  left: calc(80px + 1.5rem);
+  left: calc(120px + 1.5rem);
   width: min(18rem, calc(100% - 16rem));
   z-index: 4;
 }
@@ -381,6 +381,7 @@
   box-shadow: 0 2px 8px #0002;
 }
 .map-pointer-tools {
+  pointer-events: none;
   position: absolute;
   top: 1rem;
   left: 1rem;
@@ -389,6 +390,7 @@
   z-index: 7;
 }
 .station-selection-tools {
+  justify-self: start;
   display: flex;
   box-shadow: 0 2px 8px #0002;
 }
@@ -1196,12 +1198,15 @@
   }
   .workspace .map-search {
     top: 0.75rem;
-    left: calc(80px + 1.25rem);
-    width: calc(100% - 8rem);
+    left: calc(120px + 1.25rem);
+    width: calc(100% - 120px - 2rem);
   }
   .workspace-map-controls {
     top: 4rem;
     right: 0.75rem;
+  }
+  .map-search[hidden] + .workspace-map-controls {
+    top: 0.75rem;
   }
   .map-feedback {
     left: 0.75rem;
@@ -1598,6 +1603,7 @@
   margin: 0.25rem 0;
 }
 .workspace .map-pointer-tools :where(button) {
+  pointer-events: auto;
   display: grid;
   place-items: center;
   width: 40px;

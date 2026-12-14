@@ -117,7 +117,10 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   await expect(page.getByRole('button', { name: 'Configure Walksheds' })).toHaveCount(0);
   await page.locator('.location-list li').last().scrollIntoViewIfNeeded();
   await expect(tabs).toBeInViewport();
+  const searchPlaces = page.getByRole('combobox', { name: 'Search places' });
+  await expect(searchPlaces).toBeVisible();
   await stationTab.press('ArrowRight');
+  await expect(searchPlaces).toBeHidden();
   await expect(walkshedTab).toBeFocused();
   await expect(walkshedTab).toHaveAttribute('aria-selected', 'true');
   await expect(walkshedTab).toHaveCSS('border-bottom-color', 'rgb(52, 86, 109)');
@@ -130,10 +133,12 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   ).toBeHidden();
   await page.getByLabel('Walk time (minutes)').fill('17');
   await walkshedTab.press('End');
+  await expect(searchPlaces).toBeHidden();
   await expect(indexTab).toBeFocused();
   await expect(indexTab).toHaveCSS('border-bottom-color', 'rgb(52, 86, 109)');
   await expect(page.getByRole('tabpanel', { name: '3 Run Index Analysis' })).toBeVisible();
   await indexTab.press('Home');
+  await expect(searchPlaces).toBeVisible();
   await expect(stationTab).toBeFocused();
 
   const firstStation = page.locator('.location-list li').first();

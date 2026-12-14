@@ -922,7 +922,6 @@ export function AppShell() {
               />
             )}
             <div className="map-pointer-tools">
-              {' '}
               <div className="zoom-controls">
                 <button
                   type="button"
@@ -943,6 +942,31 @@ export function AppShell() {
                   }}
                 >
                   −
+                </button>
+                <button
+                  type="button"
+                  aria-label="Fit map to stations"
+                  title="Fit map to stations"
+                  disabled={!locations.length}
+                  onClick={() => {
+                    network.dismissInitialProgress();
+                    controller.current?.fitLocations(locations);
+                  }}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
+                    <circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none" />
+                  </svg>
                 </button>
               </div>
               {analysisTab === 'index' && hasIndex && (
@@ -995,8 +1019,8 @@ export function AppShell() {
                   </button>
                 </div>
               )}
-            </div>{' '}
-            <div className="map-search">
+            </div>
+            <div className="map-search" hidden={analysisTab !== 'stations'}>
               <PlaceSearch
                 places={searchable}
                 error={placesError}
@@ -1005,16 +1029,6 @@ export function AppShell() {
               />
             </div>
             <fieldset className="workspace-map-controls" aria-label="Map navigation">
-              <button
-                type="button"
-                disabled={!locations.length}
-                onClick={() => {
-                  network.dismissInitialProgress();
-                  controller.current?.fitLocations(locations);
-                }}
-              >
-                Fit map to stations
-              </button>
               <button
                 ref={layersTrigger}
                 type="button"
