@@ -41,9 +41,9 @@ export function locationsOverlay(
         source: LOCATIONS_SOURCE_ID,
         paint: {
           'circle-color': '#001970',
-          'circle-radius': ['case', ['get', 'selected'], 8, 6],
-          'circle-stroke-color': ['case', ['get', 'selected'], '#e57200', '#ffffff'],
-          'circle-stroke-width': ['case', ['get', 'selected'], 3, 2],
+          'circle-radius': 6,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2,
         },
       },
       {

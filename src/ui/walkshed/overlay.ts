@@ -102,20 +102,21 @@ export function walkshedOverlay(
         layout: {
           visibility: options.visible === false ? 'none' : 'visible',
           'line-join': 'round',
+          'line-sort-key': [
+            'case',
+            ['==', ['get', 'locationId'], options.selectedStationId ?? ''],
+            1,
+            0,
+          ],
         },
         paint: {
           'line-color': [
             'case',
             ['==', ['get', 'locationId'], options.selectedStationId ?? ''],
+            '#e57200',
             '#416984',
-            bandColorExpression(),
           ] as unknown as string,
-          'line-width': [
-            'case',
-            ['==', ['get', 'locationId'], options.selectedStationId ?? ''],
-            3,
-            2,
-          ],
+          'line-width': 2.5,
         },
       },
     ],
