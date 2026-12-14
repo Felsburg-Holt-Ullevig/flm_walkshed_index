@@ -1,9 +1,9 @@
 # Local polygon and allocation experiment
 
-Status: experimental implementation. The accepted spatial methods are in
-[spatial-allocation-spec.md](spatial-allocation-spec.md). This is a network
-corridor coverage experiment. It does not establish a pedestrian-accessible
-land boundary, complete network coverage, verified station access, or FLM scores.
+Purpose: Explains how to run the local polygon and allocation experiment.
+Status: Current. Experimental implementation. The accepted spatial methods are in [spatial-allocation-spec.md](spatial-allocation-spec.md). This is a network corridor coverage experiment. It does not establish a pedestrian-accessible land boundary, complete network coverage, verified station access, or FLM scores.
+Read when: Running or reading results of the spatial allocation experiment.
+Skip when: Working on methods; see spatial-allocation-spec.md.
 
 ## What it demonstrates
 

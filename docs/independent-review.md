@@ -1,5 +1,10 @@
 # Independent review guide
 
+Purpose: Guides an independent reviewer through checking source-to-result correctness, inputs, assumptions and reproducibility.
+Status: Current
+Read when: Performing an independent review of the pipeline, domain code or results.
+Skip when: Doing routine implementation or checking a single change.
+
 Review source-to-result correctness, input validation, numerical assumptions, reproducibility and clarity. Treat recorded successful runs as claims to verify. Report concrete findings with severity, file/line or artifact evidence, practical impact and proposed remedy. Separate checks you ran from historical evidence and checks not run. Start read-only and preserve unrelated work; do not regenerate expected values or change source pins to clear failures.
 
 ## Read first

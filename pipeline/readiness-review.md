@@ -1,5 +1,10 @@
 # Environment and source readiness review
 
+Purpose: Records the Task 1.4 readiness findings and the Gate 1 and Gate 2 dispositions.
+Status: Current
+Read when: Checking accepted gate dispositions and source limitations before regional work.
+Skip when: Working on code that does not depend on gate status.
+
 Date: November 2, 2026. Task 1.4. Disposition: review complete; Gate 1 accepted by the developer on November 2, 2026 for contract development with the documented limitations. This review does not approve source hashes, methodology, or redistribution.
 
 ## Evidence and results
@@ -71,7 +76,7 @@ Open technical findings require disposition before regional acceptance:
 
 An initial sandboxed focused test failed before assertions because the synthetic PBF could not be opened and scratch cleanup was denied. The full suite passed after rerunning with normal workspace access. No frontend or CI checks were run in this review. The local planning packet records named Denver search areas, exact fixture evidence, and defect dispositions. Complete actual source-object/map inspection and obtain developer Gate 2 acceptance before task 3.1.
 
-## Task 2.4b status â€” November 3, 2026
+## Task 2.4b status — November 3, 2026
 
 The `earth-export` adapter now produces separately labeled synthetic `topology` and `diagnostic` profiles. It reopens the KMZ, verifies KML structure and local assets, reconciles exact node/way/segment IDs, raw tags, ordered references, lengths and coordinates against companion source evidence, checks file hashes and limits, and promotes the package only after a supervised worker succeeds. Failed timeout and promotion checks leave no promoted package. The output directory contains a manifest, KMZ, JSONL evidence, case CSV, blank observation CSV, README and final run report. Synthetic packages are ignored local outputs.
 

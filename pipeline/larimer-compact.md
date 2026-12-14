@@ -1,5 +1,10 @@
 # Larimer compact export
 
+Purpose: Describes the Larimer compact walking-network export and its compaction rules.
+Status: Current
+Read when: Building or checking the compact Larimer GeoPackage.
+Skip when: Working on the default Denver-area pipeline.
+
 `tools/compact_larimer_network.py` consumes the verified inclusive Larimer
 GeoPackage and writes a separate `larimer_pedestrian_network_compact.gpkg`
 with `pedestrian_edges` and `pedestrian_nodes` layers. The input is never

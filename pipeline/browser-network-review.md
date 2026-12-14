@@ -1,6 +1,9 @@
 # Local browser network review
 
-
+Purpose: Describes how to open and review a network package in the local browser harness.
+Status: Current
+Read when: Running or evaluating the local browser reachability review for Gate 5A.
+Skip when: Working on offline pipeline code that does not produce or load a network package.
 
 The experimental harness loads a validated network package and computes source-node reachability in a dedicated worker. It does not establish regional coverage, station entrances, polygons, population or scores. Gate 5A requires developer review of an actual local result.
 

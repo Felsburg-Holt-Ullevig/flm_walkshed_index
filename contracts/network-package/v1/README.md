@@ -1,8 +1,10 @@
 # Experimental network package contract
 
 Version: `flm-package-1`; graph format `flm-directed-graph-1`.
-Status: experimental contract accepted; Python packaging and TypeScript browser loading implemented. Gate 5A developer acceptance remains pending.
-Gate 4 is accepted only for source-node diagnostic evidence and experimental package-contract development. No coverage, verified entrance, authoritative methodology, production use or redistribution approval follows.
+Purpose: Describes the experimental `flm-package-1` network package contract and schemas.
+Status: Current. Experimental contract accepted; Python packaging and TypeScript browser loading implemented. Gate 5A developer acceptance remains pending. Gate 4 is accepted only for source-node diagnostic evidence and experimental package-contract development. No coverage, verified entrance, authoritative methodology, production use or redistribution approval follows.
+Read when: Producing, validating or loading a network package.
+Skip when: Working on code that never reads or writes packages.
 
 ## Authority and files
 

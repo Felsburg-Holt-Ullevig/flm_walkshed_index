@@ -1,5 +1,10 @@
 # Provisional polygon and allocation experiments
 
+Purpose: Specifies the corridor polygon and Census allocation experiments.
+Status: Current
+Read when: Changing or reviewing polygon construction or allocation comparison methods.
+Skip when: Working on network extraction or routing that does not use polygons.
+
 Versions: `corridor-polygon-experiment-1` and `allocation-comparison-1`; status accepted for the local experiment, November 5, 2026. Reachability retains `experimental-reachability-1` and its accepted seconds/feet semantics. No authoritative population method or walkshed boundary is selected by this proposal.
 
 ## Polygon construction and barriers

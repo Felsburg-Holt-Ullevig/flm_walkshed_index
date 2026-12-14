@@ -1,7 +1,10 @@
 # Walkshed polygons from a FeatureServer street layer: implementation plan
 
-Status: **Implemented (phases 0–6), experimental.** Performance against a
-real street layer not yet measured (T6.3).
+Purpose: Records the plan and task cards for producing walkshed polygons from a FeatureServer street layer.
+Status: Implemented. Phases 0–6, experimental. Performance against a real street layer not yet measured (T6.3).
+Read when: Tracing why the walkshed engine is structured as it is.
+Skip when: Starting new work; use the [architecture overview](../../architecture_overview.md) and [decision 0017](../decisions/0017-experimental-browser-walkshed-polygons.md).
+
 Prepared: 2026-12-04. Approver: project lead (developer approval of the
 provisional settings below; see decision record 0017 to be written in T2.2).
 

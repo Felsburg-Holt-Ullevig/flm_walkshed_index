@@ -1,5 +1,10 @@
 # Experimental reference traversal
 
+Purpose: Documents the experimental reachability traversal API and its accepted semantics.
+Status: Current
+Read when: Changing or relying on `flm_pipeline.routing` or its reachability outputs.
+Skip when: Working on source extraction, Census data or the browser UI.
+
 Implemented November 4, 2026. Version: `experimental-reachability-1` (Python API,
 not a browser release schema). Accepted reference/spec/configuration hashes are
 unchanged. These are provisional general pedestrian references. Authoritative

@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "lint": "biome check .",
     "format": "biome check --write .",
+    "docs:check": "node scripts/docs-check.mjs",
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:featureserver": "node tools/featureserver/server-check.mjs",

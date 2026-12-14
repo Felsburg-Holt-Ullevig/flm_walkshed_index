@@ -1,5 +1,10 @@
 # Walkshed engine: reference code
 
+Purpose: Holds the JavaScript reference implementation of the walkshed engine and recorded outputs used as test expectations.
+Status: Historical record
+Read when: Porting or debugging a named function from the walkshed engine.
+Skip when: Any other task.
+
 Companion to [implementation-plan.md](implementation-plan.md). This file holds the
 JavaScript reference implementation that the TypeScript port must reproduce, plus
 recorded outputs used as test expectations. Agents implementing the plan have no

@@ -1,6 +1,9 @@
 # Source-network GIS review
 
-Status: review procedure for `source-network-1`. A completed synthetic check does not establish real regional coverage. The [readiness review](readiness-review.md) records the current gate disposition. This procedure supports source preservation review before pedestrian eligibility and routing are implemented.
+Purpose: Procedure for reviewing `source-network-1` GeoPackage exports in a GIS viewer.
+Status: Current. Review procedure for `source-network-1`. A completed synthetic check does not establish real regional coverage. The [readiness review](readiness-review.md) records the current gate disposition. This procedure supports source preservation review before pedestrian eligibility and routing are implemented.
+Read when: Performing or recording a GIS source-network inspection.
+Skip when: Working on code that does not need a manual GIS review.
 
 ArcGIS Pro is one viewer option. The proposed [Google Earth inspection specification](google-earth-inspection-spec.md) and [plain-language guide](google-earth-user-guide.md) describe an alternative local-file workflow. That adapter and its actual viewer trial are pending. Apply the same identity, case, reconciliation, and finding requirements with the viewer recorded; an ArcGIS Pro installation is not a Gate 2 requirement.
 

@@ -1,5 +1,10 @@
 # Basemap label fonts
 
+Purpose: Documents the bundled basemap label font glyph files and their license.
+Status: Current
+Read when: Changing basemap fonts or checking font licensing.
+Skip when: Working on non-map features.
+
 MapLibre glyph files (signed-distance-field PBF) for the basemap's labels, served with the
 application so label rendering does not wait on the tile service's slow font endpoint.
 

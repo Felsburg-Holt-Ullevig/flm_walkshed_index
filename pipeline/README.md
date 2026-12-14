@@ -1,5 +1,10 @@
 # Offline data preparation
 
+Purpose: Entry point and command guide for the offline Python data-preparation pipeline.
+Status: Current
+Read when: Running, resuming or extending any offline pipeline stage, or finding which pipeline document governs a stage.
+Skip when: Working only on browser/TypeScript code that does not touch prepared data.
+
 The [readiness review](readiness-review.md) records task 1.4 findings and the limitations accepted for Gate 1 and Gate 2. The developer accepted Gate 2 for the inspected regional source package on November 3, 2026. Task 2.2 implements regional extraction; the accepted local OSM source has a fresh inventory, extraction and GeoPackage export. Its hash is held in ignored run configuration; the shared discovery example remains unpinned.
 
 Offline preparation runs as a Python package under `pipeline/src/flm_pipeline/`. It provides strict TOML configuration checks, an environment doctor, a bounded source/GeoPackage smoke run, a full local source inventory, inventory-linked regional extraction, a GeoPackage exporter for GIS inspection, an experimental pedestrian policy classifier with audit outputs, a directed graph builder, and a bounded experimental regional traversal runner. The traversal results remain incomplete diagnostics; they are not approved complete walksheds.
@@ -176,23 +181,4 @@ sample. Lincoln examples are synthetic areas with no route claim.
 
 ## Local prototype readiness review (November 9, 2026)
 
-The local experiment supports cached Census ingestion, experimental 25/50-foot
-corridors and area/point allocation through pure TypeScript arithmetic. A separate
-locked-environment reproduction matched all four GIS layers exactly in CRS,
-geometry and attributes, and all allocation results. The earlier developer review
-passed nine inspection items, including limited Cherry Creek/railroad observations.
-The browser remains a synthetic source-node harness; it does not display Census
-allocations or establish regional capacity. Frozen routing stages were reused;
-a complete fresh source-to-release rebuild was not demonstrated in this pass.
-
-The inventory lineage was checked: the inventory run report and downstream
-extraction agree with the inventory file hash. A local handoff had mislabeled the
-report hash as the inventory hash; the labels were corrected without changing
-raw sources or generated artifacts. Gate 5B was accepted November 9, 2026 for the reproducible local experimental network and Census demonstration. Unknown
-network candidates, unsupported restrictions, unresolved relation members,
-unverified entrance, unestablished coverage, corridor spillover/gaps, missing
-household quartets and unquantified allocated uncertainty remain limitations.
-Task 5.7 recorded 473 Python, 16 TypeScript and eight Chromium tests passing,
-alongside schema/lint/build and package validation. The readiness review independently
-checked artifact hashes and exact GIS/allocation parity; it did not rerun all suites.
-No authoritative scores, production readiness or distribution approval follows.
+The dated local prototype readiness review is recorded in [validation records](../docs/validation-records.md#local-prototype-readiness-review-november-9-2026).

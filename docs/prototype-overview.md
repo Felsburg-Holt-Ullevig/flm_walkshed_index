@@ -1,5 +1,10 @@
 # Prototype overview
 
+Purpose: Summarizes in plain language what the offline prototype and browser experiments do and what their results mean.
+Status: Current
+Read when: Explaining the prototype to a reviewer or finding how to run and inspect it.
+Skip when: Implementing a change; use the architecture overview.
+
 The prototype turns a saved OpenStreetMap extract into a pedestrian network, follows that network from a test starting point, draws experimental bands around reached streets, and compares ways of assigning Census population to those bands.
 
 ## What works

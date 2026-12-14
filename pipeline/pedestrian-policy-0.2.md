@@ -1,7 +1,10 @@
 # Provisional pedestrian policy
 
 Version: `pedestrian-policy-0.2`. Scenario: `public-walk-experiment-0.2`.
-Status: accepted for experimental use by the developer, November 3, 2026, with imperial units required. No evaluator or routing graph is implemented by this document. Gate 2 source inspection is accepted with its documented limitations. This policy does not establish legal permission, safety, accessibility, or approved CDOT methodology.
+Purpose: Preserves the earlier pedestrian policy 0.2 rules.
+Status: Superseded by [pedestrian-policy.md](pedestrian-policy.md). Accepted for experimental use by the developer, November 3, 2026, with imperial units required. No evaluator or routing graph is implemented by this document. Gate 2 source inspection is accepted with its documented limitations. This policy does not establish legal permission, safety, accessibility, or approved CDOT methodology.
+Read when: Interpreting older outputs or configurations produced under policy 0.2.
+Skip when: Making current policy or classification changes.
 
 The companion [configuration](config/pedestrian-policy.example.toml) identifies the scenario and accepted experimental cost settings. This document is the rule authority; configuration must not introduce unreviewed overrides. A semantic rule change requires a new version and reviewed expectations. Existing source configuration, hashes, canonical data, and inspection products remain unchanged.
 
