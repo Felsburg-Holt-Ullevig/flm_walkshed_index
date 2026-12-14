@@ -179,8 +179,10 @@ test('public build loads all test examples and preserves custom stations', async
   await page.getByLabel('Latitude', { exact: true }).fill('39.75');
   await page.getByLabel('Longitude', { exact: true }).fill('-105');
   await page.getByRole('button', { name: 'Add station', exact: true }).click();
-  const examples = page.getByRole('combobox', { name: /App testing/ });
-  const load = page.getByRole('button', { name: 'Add Test Stations', exact: true });
+  const examples = page.getByRole('combobox', {
+    name: 'Use these example station locations for app testing',
+  });
+  const load = page.getByRole('button', { name: 'Add Example Stations', exact: true });
   await expect(examples.locator('option')).toHaveCount(3);
   await load.focus();
   await page.keyboard.press('Space');

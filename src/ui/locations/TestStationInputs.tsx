@@ -59,7 +59,7 @@ export function TestStationInputs({
     stations.every(({ id }) => loaded.some((station) => station.id === id));
   return (
     <div className="test-stations">
-      <h2 className="test-stations-heading">Beta Testing: Example Stations</h2>
+      <h2 className="test-stations-heading">Beta Testing: Add Example Stations</h2>
       <div className="station-entry-actions">
         <label>
           Use these example station locations for app testing
@@ -82,7 +82,7 @@ export function TestStationInputs({
           }
           onClick={() => onReplace(stations, presetIds)}
         >
-          Add Test Stations
+          Add Example Stations
         </button>
       </div>
     </div>
