@@ -21,6 +21,7 @@ export function useNetworkLayer(
   enabled: boolean,
   viewport: MapViewport | null,
   fills: readonly FillFeature[],
+  generation: number,
 ) {
   const loader = useRef<DisplayNetworkLoader | null>(null);
   const [ready, setReady] = useState<
@@ -28,7 +29,7 @@ export function useNetworkLayer(
   >(null);
   const [failure, setFailure] = useState<(DisplayRequest & { message: string }) | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [dismissed, setDismissed] = useState<{ source: string | null; scope: NetworkScope } | null>(
+  const [dismissed, setDismissed] = useState<{ source: string | null; generation: number } | null>(
     null,
   );
   const prepared = useMemo(() => {
@@ -46,11 +47,12 @@ export function useNetworkLayer(
   }, [fills]);
   const { scope, clipped } = prepared;
   const dismissInitialProgress = useCallback(() => {
-    if (scope)
-      setDismissed((current) =>
-        current?.source === source && current.scope === scope ? current : { source, scope },
-      );
-  }, [source, scope]);
+    setDismissed((current) =>
+      current?.source === source && current.generation === generation
+        ? current
+        : { source, generation },
+    );
+  }, [source, generation]);
   const views = scope && viewport ? scopeViews(viewport.bounds, scope) : [];
   const boundsKey = JSON.stringify(views);
   const eligible =
@@ -140,7 +142,9 @@ export function useNetworkLayer(
     initialLoading:
       loading &&
       !(ready?.source === source && ready.scope === scope) &&
-      !(dismissed?.source === source && dismissed.scope === scope),
+      !(dismissed?.source === source && dismissed.generation === generation),
+    progressDismissed: dismissed?.source === source && dismissed.generation === generation,
+    sourceConfigured: source !== null,
     dismissInitialProgress,
     retry: () => setAttempt((value) => value + 1),
   };

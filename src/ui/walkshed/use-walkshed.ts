@@ -137,6 +137,7 @@ export function useWalkshed(
     text: '',
   });
   const [state, setState] = useState<WalkshedState>('idle');
+  const [generation, setGeneration] = useState(0);
   const [timing, setTiming] = useState<string | null>(null);
   const [squaresLine, setSquaresLine] = useState('');
   const [drawn, setDrawn] = useState<{ runId: number; t0: number; reply: OkReply } | null>(null);
@@ -339,6 +340,7 @@ export function useWalkshed(
     )
       return;
     if (locations.length === 0) return;
+    setGeneration((value) => value + 1);
     sourceForResults.current = null;
     const runId = ++latestRun.current;
     const t0 = performance.now();
@@ -522,6 +524,7 @@ export function useWalkshed(
   }, [getClient, run]);
 
   const clear = useCallback(() => {
+    setGeneration((value) => value + 1);
     if (running) getClient().cancel(latestRun.current);
     latestRun.current++;
     setRunning(false);
@@ -794,6 +797,7 @@ export function useWalkshed(
       setStatus({ kind: 'done', text: 'Illustrative circular buffer generated.' });
     },
     fill,
+    generation,
     streets: showStreets ? streets : null,
     state,
     fillCount: fill.length,

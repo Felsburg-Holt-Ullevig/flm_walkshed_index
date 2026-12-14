@@ -138,6 +138,7 @@ test('canceling a rerun restores calculated walking settings and eligible geomet
   await build(page).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(status(page)).toHaveText('Build cancelled.');
+  await expect(page.locator('.network-load-status [role="progressbar"]')).toHaveCount(0);
   await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
   await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
   await expectGeometryExport(page, true);
@@ -149,11 +150,14 @@ test('initial processing shows status without opening a results panel', async ({
   server = await startFeatureServer({ extraArgs: ['--delay-ms', '1500'] });
   await open(page, [A], server.layerUrl);
   await build(page).click();
-  await expect(status(page)).toHaveAttribute('data-kind', 'running');
+  await expect(
+    page.getByRole('progressbar', { name: 'Developing pedestrian network' }),
+  ).toBeVisible();
   await expect(page.locator('#geometry-results')).toHaveCount(0);
   await expect(exportWalksheds(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(status(page)).toHaveText('Build cancelled.');
+  await expect(page.locator('.network-load-status [role="progressbar"]')).toHaveCount(0);
   await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
 });
 

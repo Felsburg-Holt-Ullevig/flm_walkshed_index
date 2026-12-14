@@ -119,10 +119,14 @@ overlapping envelopes against complete cached and planned rectangles. Commit the
 batch only after every part succeeds; cancellation, failure and cache limits
 retain the prior complete snapshot. Rendering remains clipped to actual polygons.
 
-Show network display status directly below Generate Walksheds. Use an accessible
-indeterminate progress bar with Developing pedestrian network for both retrieval
-and map preparation, followed by Walkshed pedestrian network ready. Its custom
-indicator has soft rounded ends and moves linearly from fully outside the left
+Show unified generation/display status directly below Generate Walksheds, starting
+as soon as generation runs. Use an accessible indeterminate progress bar with
+Developing pedestrian network for worker processing, retrieval and map preparation,
+followed by Walkshed pedestrian network ready. Without a configured source, use
+Developing walksheds rather than implying a pedestrian network is connected.
+Omit numeric worker progress from the ordinary panel; developer diagnostics and
+error messages retain their existing information. Its custom indicator is solid,
+has rounded ends and moves linearly from fully outside the left
 edge to fully outside the right edge. The reset happens offscreen, so the next
 pass smoothly enters from the left without reversing or visibly jumping.
 The bar disappears when ready, leaving the ready message. Reduced motion disables
@@ -135,8 +139,10 @@ or generated scope identities reset initial-load feedback; layer toggles do not.
 Obsolete work cannot change a newer load.
 Manual zoom controls, map gestures, keyboard navigation and Fit map also dismiss
 an initial indicator that has not finished yet. Keep dismissal keyed to the source
-and generated scope, separate from request cancellation and readiness. Retrieval
+and a generation token established when processing starts, separate from request
+cancellation and readiness. This keeps dismissal valid as new geometry arrives. Retrieval
 continues and the ready message appears only after successful data preparation.
-New geometry or source identities reset dismissal; additional navigation does not.
+New generations or source identities reset dismissal; geometry arriving later
+within the same generation and additional navigation do not.
 The analysis worker, walking rules, data release and request defaults are unchanged;
 its FeatureServer client has an optional page-observation callback only.

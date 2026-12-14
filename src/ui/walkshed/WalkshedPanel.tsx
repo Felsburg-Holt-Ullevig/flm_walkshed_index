@@ -478,13 +478,15 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             Export Walksheds
           </button>
         )}
-        <p
-          role="status"
-          className={`walkshed-status${status.kind === 'done' || status.kind === 'idle' ? ' visually-hidden' : ''}`}
-          data-kind={status.kind}
-        >
-          {status.text}
-        </p>
+        {(props.networkStatus === undefined || status.kind !== 'running') && (
+          <p
+            role="status"
+            className={`walkshed-status${status.kind === 'done' || status.kind === 'idle' ? ' visually-hidden' : ''}`}
+            data-kind={status.kind}
+          >
+            {status.text}
+          </p>
+        )}
         {rejected.length > 0 && (
           <ul className="walkshed-rejections" aria-label="Stations without walksheds">
             {rejected.map((row) => (

@@ -605,13 +605,7 @@
   width: 30%;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--workspace-blue) 25%,
-    var(--workspace-blue) 75%,
-    transparent
-  );
+  background: var(--workspace-blue);
   animation: network-progress-sweep 1.8s linear infinite normal;
 }
 @keyframes network-progress-sweep {

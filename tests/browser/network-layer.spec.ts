@@ -39,6 +39,68 @@ test.afterEach(async () => {
   server = null;
 });
 
+test('starts a solid status bar with generation and shows no numeric worker progress', async ({
+  page,
+}) => {
+  let releaseAnalysis: (() => void) | undefined;
+  let releaseDisplay: (() => void) | undefined;
+  const analysis = new Promise<void>((resolve) => {
+    releaseAnalysis = resolve;
+  });
+  const display = new Promise<void>((resolve) => {
+    releaseDisplay = resolve;
+  });
+  let analysisQueries = 0;
+  let displayQueries = 0;
+  await page.route(
+    (url) => url.pathname.endsWith('/FeatureServer/0/query'),
+    async (route) => {
+      if (isDisplayQuery(route.request())) {
+        displayQueries++;
+        await display;
+      } else {
+        analysisQueries++;
+        await analysis;
+      }
+      await route.continue().catch(() => {});
+    },
+  );
+  try {
+    await page.goto('/');
+    await addAtFixture(page);
+    await generate(page);
+    const status = page.locator('#analysis-panel-walksheds .network-load-status');
+    const progress = status.getByRole('progressbar', { name: 'Developing pedestrian network' });
+    await expect(progress).toBeVisible();
+    await expect.poll(() => analysisQueries).toBeGreaterThan(0);
+    await expect(area(page)).toHaveAttribute('data-walkshed-count', '0');
+    await expect(status).toHaveText('Developing pedestrian network');
+    await expect(
+      page.locator('#analysis-panel-walksheds .walkshed-status[data-kind="running"]'),
+    ).toHaveCount(0);
+    await expect(progress.locator('span')).toHaveCSS('background-image', 'none');
+    await expect(progress.locator('span')).toHaveCSS('background-color', 'rgb(65, 105, 132)');
+    const indicator = await progress.elementHandle();
+    await page.screenshot({ path: 'output/generation-progress-desktop.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await progress.scrollIntoViewIfNeeded();
+    await expect(progress).toBeVisible();
+    await page.screenshot({ path: 'output/generation-progress-narrow.png', fullPage: true });
+    releaseAnalysis?.();
+    await expect.poll(() => displayQueries).toBeGreaterThan(0);
+    await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+    await expect(progress).toBeVisible();
+    expect(await indicator?.evaluate((element) => element.isConnected)).toBe(true);
+    await expect(status).toHaveText('Developing pedestrian network');
+    releaseDisplay?.();
+    await expect(status).toHaveText('Walkshed pedestrian network ready');
+    await expect(progress).toHaveCount(0);
+  } finally {
+    releaseAnalysis?.();
+    releaseDisplay?.();
+  }
+});
+
 test('shows network only after generation with an independent keyboard layer toggle', async ({
   page,
 }) => {

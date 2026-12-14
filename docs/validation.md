@@ -316,6 +316,10 @@ Hold the first display response before any readiness, then exercise zoom buttons
 keyboard panning and pointer dragging. Navigation must dismiss the indicator
 without stopping requests, restarting the bar or prematurely claiming readiness;
 a new generation must reset dismissal. Reproduce the deployed build separately.
+Hold analysis requests before any geometry exists to verify the solid bar starts
+with Generate Walksheds and replaces ordinary numeric worker progress. Release
+analysis while holding display requests; the same indicator must remain present
+until network readiness. Check cancellation and automatic reruns as well.
 The fitted-station extent below zoom 13 must show both generated station areas
 without querying their gap. Inspect real example extents, desktop/narrow status
 placement and keyboard generation separately from synthetic checks.

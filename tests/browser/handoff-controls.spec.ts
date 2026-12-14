@@ -553,11 +553,11 @@ test('automatic updates run only initiated stages and initial index cancellation
   const summary = page.locator('.analysis-summary');
   const status = page.locator('.walkshed-status');
   await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
-  await expect(status).toHaveAttribute('data-kind', 'running');
+  await expect(page.locator('.network-load-status [role="progressbar"]')).toBeVisible();
   await expect(status).toContainText('Built 3');
   await page.getByRole('button', { name: 'Distance', exact: true }).click();
   await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
-  await expect(status).toHaveAttribute('data-kind', 'running');
+  await expect(page.locator('.network-load-status [role="progressbar"]')).toBeVisible();
   await expect(status).toContainText('Built 3');
   await expect(summary).toHaveCount(0);
   expect(await warnings.jsonValue()).toEqual([]);

@@ -247,6 +247,7 @@ export function AppShell() {
     layers.network,
     mapViewport,
     walkshed.fill,
+    walkshed.generation,
   );
   const showNetwork = network.collection !== null;
   useEffect(() => {
@@ -453,6 +454,10 @@ export function AppShell() {
   );
   const panelProps = {
     ...walkshed.panel,
+    onCancel: () => {
+      network.dismissInitialProgress();
+      walkshed.panel.onCancel();
+    },
     canBuild: walkshed.panel.canBuild && !moving,
     debug: {
       ...walkshed.panel.debug,
@@ -717,7 +722,9 @@ export function AppShell() {
             >
               <WalkshedPanel
                 {...panelProps}
-                networkStatus={<NetworkDisplayStatus network={network} />}
+                networkStatus={
+                  <NetworkDisplayStatus network={network} generating={walkshed.panel.running} />
+                }
                 exportAction={{
                   enabled: eligibleExportIds.length > 0,
                   open: () => setExportOpen('walksheds'),
