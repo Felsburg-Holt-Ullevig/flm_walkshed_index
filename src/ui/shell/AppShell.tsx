@@ -801,6 +801,7 @@ export function AppShell() {
                 onControllerReady={mapReady}
                 onBasemapState={setBasemapState}
                 onViewport={setMapViewport}
+                onNavigation={network.dismissInitialProgress}
                 locations={interaction}
                 controller={controller}
                 inspect={
@@ -823,14 +824,20 @@ export function AppShell() {
                 <button
                   type="button"
                   aria-label="Zoom in"
-                  onClick={() => controller.current?.zoomIn()}
+                  onClick={() => {
+                    network.dismissInitialProgress();
+                    controller.current?.zoomIn();
+                  }}
                 >
                   +
                 </button>
                 <button
                   type="button"
                   aria-label="Zoom out"
-                  onClick={() => controller.current?.zoomOut()}
+                  onClick={() => {
+                    network.dismissInitialProgress();
+                    controller.current?.zoomOut();
+                  }}
                 >
                   −
                 </button>
@@ -838,7 +845,10 @@ export function AppShell() {
               <button
                 type="button"
                 disabled={!locations.length}
-                onClick={() => controller.current?.fitLocations(locations)}
+                onClick={() => {
+                  network.dismissInitialProgress();
+                  controller.current?.fitLocations(locations);
+                }}
               >
                 Fit map to stations
               </button>

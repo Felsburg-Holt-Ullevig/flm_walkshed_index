@@ -46,6 +46,7 @@ interface MapViewProps {
   controller?: RefObject<MapController | null>;
   inspect?: FeatureInspection | undefined;
   onViewport?: (viewport: MapViewport) => void;
+  onNavigation?: () => void;
   onControllerReady?: () => void;
 }
 
@@ -120,6 +121,7 @@ export function MapView({
   controller,
   inspect,
   onViewport,
+  onNavigation,
   onControllerReady,
 }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -134,6 +136,10 @@ export function MapView({
     quietBasemapTrails: boolean;
   } | null>(null);
   const viewportReport = useRef(onViewport);
+  const navigationReport = useRef(onNavigation);
+  useEffect(() => {
+    navigationReport.current = onNavigation;
+  }, [onNavigation]);
   useEffect(() => {
     viewportReport.current = onViewport;
   }, [onViewport]);
@@ -194,6 +200,9 @@ export function MapView({
       });
     };
     map.on('moveend', recordView);
+    map.on('movestart', (event) => {
+      if ('originalEvent' in event && event.originalEvent) navigationReport.current?.();
+    });
     map.on('load', recordView);
     map.on('error', (event: MapEventType['error']) => {
       const sourceId = (event as { sourceId?: unknown }).sourceId;

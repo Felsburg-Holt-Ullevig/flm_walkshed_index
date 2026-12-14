@@ -133,5 +133,10 @@ map notices. After the first successful load for a source and generated scope,
 viewport refreshes retain the ready message and never restart the bar. New source
 or generated scope identities reset initial-load feedback; layer toggles do not.
 Obsolete work cannot change a newer load.
+Manual zoom controls, map gestures, keyboard navigation and Fit map also dismiss
+an initial indicator that has not finished yet. Keep dismissal keyed to the source
+and generated scope, separate from request cancellation and readiness. Retrieval
+continues and the ready message appears only after successful data preparation.
+New geometry or source identities reset dismissal; additional navigation does not.
 The analysis worker, walking rules, data release and request defaults are unchanged;
 its FeatureServer client has an optional page-observation callback only.

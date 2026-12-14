@@ -21,7 +21,9 @@ below Generate Walksheds shows Developing pedestrian network throughout retrieva
 and map preparation, followed by readiness. The indicator travels left to right,
 flowing fully off the right edge before re-entering from the left. It disappears
 after the first successful load for that source and generated walkshed scope;
-panning refreshes data silently without restarting the indicator. A new source or
+panning refreshes data silently without restarting the indicator. Manual map
+navigation also dismisses an unfinished initial indicator, while retrieval continues
+without claiming readiness. A new source or
 generated scope starts a new initial load. Reduced-motion users see a
 static indicator while developing. It has no counters or
 extra details. Error and empty-view messages remain in the map notice. The bar

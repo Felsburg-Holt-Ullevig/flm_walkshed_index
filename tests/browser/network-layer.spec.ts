@@ -182,6 +182,81 @@ test('keeps streets visible while panning and while a wider display request is p
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
 });
 
+for (const action of ['Zoom in', 'Zoom out', 'keyboard pan', 'drag pan']) {
+  test(`dismisses initial progress on ${action} even before the first display response`, async ({
+    page,
+  }) => {
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let queries = 0;
+    await page.route(
+      (url) => url.pathname.endsWith('/FeatureServer/0/query'),
+      async (route) => {
+        if (isDisplayQuery(route.request())) {
+          queries++;
+          await held;
+        }
+        await route.continue().catch(() => {});
+      },
+    );
+    try {
+      await page.goto('/');
+      await addAtFixture(page);
+      await generate(page);
+      const progress = page.getByRole('progressbar', { name: 'Developing pedestrian network' });
+      await expect(progress).toBeVisible();
+      if (action.startsWith('Zoom')) {
+        await page.getByRole('button', { name: action, exact: true }).click();
+      } else if (action === 'keyboard pan') {
+        await page.locator('.maplibregl-canvas').focus();
+        await page.keyboard.press('ArrowRight');
+      } else {
+        const box = await page.locator('.maplibregl-canvas').boundingBox();
+        if (!box) throw Error('Missing map');
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2 - 30, {
+          steps: 5,
+        });
+        await page.mouse.up();
+      }
+      await expect(progress).toHaveCount(0);
+      await expect(
+        page.getByText('Walkshed pedestrian network ready', { exact: true }),
+      ).toHaveCount(0);
+      const reappeared = await page.evaluateHandle(() => {
+        const appearances: string[] = [];
+        new MutationObserver(() => {
+          if (document.querySelector('.network-load-status [role="progressbar"]'))
+            appearances.push('shown');
+        }).observe(document.body, { subtree: true, childList: true });
+        return appearances;
+      });
+      await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+      await expect.poll(() => queries).toBeGreaterThan(0);
+      await expect(progress).toHaveCount(0);
+      release?.();
+      await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+      await expect(page.locator('.network-load-status')).toHaveText(
+        'Walkshed pedestrian network ready',
+      );
+      expect(await reappeared.jsonValue()).toEqual([]);
+      if (action === 'Zoom in') {
+        await page.getByRole('button', { name: 'Clear walksheds', exact: true }).click();
+        await generate(page);
+        await expect(progress).toBeVisible();
+        await expect(page.locator('.network-load-status')).toHaveText(
+          'Walkshed pedestrian network ready',
+        );
+      }
+    } finally {
+      release?.();
+    }
+  });
+}
+
 test('display retrieval failure does not block walkshed generation and has a working retry', async ({
   page,
 }) => {

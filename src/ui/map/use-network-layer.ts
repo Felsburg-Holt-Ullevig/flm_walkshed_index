@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DisplayNetworkLoader } from '../../adapters/featureserver/display-network';
 import type { StreetCollection } from '../../adapters/featureserver/layer';
 import {
@@ -28,6 +28,9 @@ export function useNetworkLayer(
   >(null);
   const [failure, setFailure] = useState<(DisplayRequest & { message: string }) | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [dismissed, setDismissed] = useState<{ source: string | null; scope: NetworkScope } | null>(
+    null,
+  );
   const prepared = useMemo(() => {
     // Reuse clipped data for cached queries. Weak keys follow the loader's cache lifetime.
     const clipped = new WeakMap<StreetCollection, StreetCollection>();
@@ -42,6 +45,12 @@ export function useNetworkLayer(
     }
   }, [fills]);
   const { scope, clipped } = prepared;
+  const dismissInitialProgress = useCallback(() => {
+    if (scope)
+      setDismissed((current) =>
+        current?.source === source && current.scope === scope ? current : { source, scope },
+      );
+  }, [source, scope]);
   const views = scope && viewport ? scopeViews(viewport.bounds, scope) : [];
   const boundsKey = JSON.stringify(views);
   const eligible =
@@ -128,7 +137,11 @@ export function useNetworkLayer(
     collection,
     message,
     loading,
-    initialLoading: loading && !(ready?.source === source && ready.scope === scope),
+    initialLoading:
+      loading &&
+      !(ready?.source === source && ready.scope === scope) &&
+      !(dismissed?.source === source && dismissed.scope === scope),
+    dismissInitialProgress,
     retry: () => setAttempt((value) => value + 1),
   };
 }

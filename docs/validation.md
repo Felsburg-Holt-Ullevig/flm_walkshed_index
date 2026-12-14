@@ -312,6 +312,10 @@ movement through the right edge and an offscreen left reset, reduced-motion beha
 and removal of the progress bar on readiness,
 completion, silent viewport refreshes after initial readiness, lifecycle reset
 for regenerated geometry, refreshes retaining streets and late cancellation.
+Hold the first display response before any readiness, then exercise zoom buttons,
+keyboard panning and pointer dragging. Navigation must dismiss the indicator
+without stopping requests, restarting the bar or prematurely claiming readiness;
+a new generation must reset dismissal. Reproduce the deployed build separately.
 The fitted-station extent below zoom 13 must show both generated station areas
 without querying their gap. Inspect real example extents, desktop/narrow status
 placement and keyboard generation separately from synthetic checks.

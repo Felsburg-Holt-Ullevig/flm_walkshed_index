@@ -181,6 +181,8 @@ Developing pedestrian network, then Walkshed pedestrian network ready. The
 developing stage includes retrieval and clipped map geometry preparation;
 its indicator flows fully out on the right and re-enters from the left.
 Once ready, the bar is removed and only the ready message remains.
+Manual pan/zoom/fit navigation also dismisses an unfinished initial bar without
+stopping retrieval or showing the ready message before data actually arrives.
 Panning and zooming load additional streets silently after that first success;
 only a new generated walkshed scope or source can start the initial indicator again.
 the bar has no counts or extra details. Errors and empty views remain distinct
