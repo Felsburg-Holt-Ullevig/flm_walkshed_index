@@ -353,7 +353,14 @@ export function AppShell() {
             layer.filter ?? true,
             ['==', ['get', 'locationId'], selectedId],
           ] as NonNullable<typeof layer.filter>;
-    return mergeOverlays(polygons, ...(showNetwork ? [networkOverlay()] : []), markers);
+    const boundaries = polygons.belowLabels.filter((layer) => layer.type === 'line');
+    polygons.belowLabels = polygons.belowLabels.filter((layer) => layer.type !== 'line');
+    return mergeOverlays(
+      polygons,
+      ...(showNetwork ? [networkOverlay()] : []),
+      { sources: {}, belowLabels: [], onTop: boundaries },
+      markers,
+    );
   }, [
     displayedLocations,
     selectedId,

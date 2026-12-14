@@ -114,7 +114,7 @@ export function walkshedOverlay(
             'case',
             ['==', ['get', 'locationId'], options.selectedStationId ?? ''],
             3,
-            1.5,
+            2,
           ],
         },
       },

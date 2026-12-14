@@ -146,3 +146,7 @@ New generations or source identities reset dismissal; geometry arriving later
 within the same generation and additional navigation do not.
 The analysis worker, walking rules, data release and request defaults are unchanged;
 its FeatureServer client has an optional page-observation callback only.
+
+## Overview map hierarchy (December 14, 2026)
+
+At zoom 13 and wider, pedestrian-network lines use 0.8 px width and 40% opacity; their white casing uses 1.5 px and 25% opacity. Both interpolate linearly to the existing close-up widths (1.35/2.9 px) and opacities (100%/90%) at zoom 15. Ordinary walkshed outlines increase from 1.5 to 2 px and draw above network lines, below station markers. Selected outlines retain 3 px. Fills, geometry, analytical settings and data are unchanged.

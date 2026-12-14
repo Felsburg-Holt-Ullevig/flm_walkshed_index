@@ -21,14 +21,22 @@ export function networkOverlay(): OverlayStyle {
         type: 'line',
         source: NETWORK_SOURCE_ID,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': 2.9, 'line-opacity': 0.9 },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 15, 2.9],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.25, 15, 0.9],
+        },
       },
       {
         id: NETWORK_LAYER_ID,
         type: 'line',
         source: NETWORK_SOURCE_ID,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': NETWORK_COLOR, 'line-width': 1.35 },
+        paint: {
+          'line-color': NETWORK_COLOR,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.8, 15, 1.35],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 15, 1],
+        },
       },
     ],
   };
