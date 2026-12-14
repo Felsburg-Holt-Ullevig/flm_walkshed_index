@@ -23,8 +23,8 @@ export function networkOverlay(): OverlayStyle {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#ffffff',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 15, 2.9],
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.25, 15, 0.9],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 14, 2.9],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.25, 14, 0.9],
         },
       },
       {
@@ -34,8 +34,8 @@ export function networkOverlay(): OverlayStyle {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': NETWORK_COLOR,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.8, 15, 1.35],
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 15, 1],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.95, 14, 1.35],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.6, 14, 1],
         },
       },
     ],
