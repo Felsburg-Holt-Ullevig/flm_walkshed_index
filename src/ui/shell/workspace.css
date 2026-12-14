@@ -573,6 +573,27 @@
 .station-history .danger {
   margin-left: auto;
 }
+.step-navigation {
+  padding: 0.7rem 0.75rem;
+}
+.workspace button.next-step {
+  position: relative;
+  width: 100%;
+  padding-inline: 2rem;
+  background: #287a50;
+  border-color: #287a50;
+  color: white;
+}
+.workspace button.next-step:hover:not(:disabled) {
+  background: #20613f;
+}
+.next-step span {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.1rem;
+}
 .test-stations {
   margin-top: 1rem;
   padding-top: 1rem;

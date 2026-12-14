@@ -206,7 +206,9 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   page,
 }) => {
   await stations(page);
-  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('button', { name: 'Next Step: Create Walksheds' }).press('Enter');
+  await expect(page.getByRole('tab', { name: '2 Create Walksheds' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Next Step: Run Index Analysis' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Distance', exact: true }).click();
   await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
   await page.locator('.advanced-settings > summary').click();
@@ -232,7 +234,8 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await page.screenshot({ path: `${evidence}/wf09-geometry.png`, fullPage: true });
   await page.keyboard.press('Escape');
   await expect(exportWalksheds).toBeFocused();
-  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await page.getByRole('button', { name: 'Next Step: Run Index Analysis' }).click();
+  await expect(page.getByRole('tab', { name: '3 Run Index Analysis' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Run Walkshed Index', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Overall Index Score', exact: true })).toHaveCount(
     0,

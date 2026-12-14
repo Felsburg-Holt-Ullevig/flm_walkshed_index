@@ -73,6 +73,17 @@ const analysisTabs = [
 ] as const;
 type AnalysisTab = (typeof analysisTabs)[number]['id'];
 
+function NextStep({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <div className="step-navigation">
+      <button type="button" className="next-step" onClick={onClick}>
+        Next Step: {label}
+        <span aria-hidden="true">→</span>
+      </button>
+    </div>
+  );
+}
+
 export function AppShell() {
   const [startOpen] = useState(() => !isNarrow());
   const [basemapId] = useState(() => basemapFromAddress(window.location.search));
@@ -148,6 +159,12 @@ export function AppShell() {
     walkshed.panel.autoUpdate,
   );
   const hasIndex = concept.index !== null;
+  const canRunIndex =
+    readyIds.length > 0 &&
+    !walkshed.panel.stale &&
+    !walkshed.panel.running &&
+    !concept.running &&
+    !moving;
   const getProject = (): WorkspaceDocument => ({
     format: 'flm-concept-project',
     version: 1,
@@ -720,6 +737,9 @@ export function AppShell() {
                   });
                 }}
               />
+              {locations.length > 0 && !moving && (
+                <NextStep label="Create Walksheds" onClick={() => revealAnalysisTab('walksheds')} />
+              )}
             </div>
             <div
               id="analysis-panel-walksheds"
@@ -738,6 +758,9 @@ export function AppShell() {
                 }}
                 bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
               />
+              {canRunIndex && (
+                <NextStep label="Run Index Analysis" onClick={() => revealAnalysisTab('index')} />
+              )}
             </div>
             <div
               id="analysis-panel-index"
@@ -754,13 +777,7 @@ export function AppShell() {
                 <button
                   type="button"
                   className="primary"
-                  disabled={
-                    !readyIds.length ||
-                    walkshed.panel.stale ||
-                    walkshed.panel.running ||
-                    concept.running ||
-                    !!moving
-                  }
+                  disabled={!canRunIndex}
                   onClick={() => {
                     if (!hasIndex) setResultsOpen(true);
                     void concept.run();
