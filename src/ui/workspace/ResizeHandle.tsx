@@ -23,6 +23,7 @@ export function ResizeHandle({
       className={`resize-handle resize-handle--${axis}`}
       tabIndex={0}
       aria-label={vertical ? 'Resize station controls' : 'Resize results panel'}
+      title={vertical ? 'Drag to resize station controls' : 'Drag up or down to resize results'}
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-controls={controls}
       aria-valuemin={min}

@@ -8,11 +8,23 @@ export const WALKSHED_OUTLINE_LAYER_ID = 'app/walkshed-outline';
 const BAND_COLORS = ['#475569', '#64748b', '#94a3b8'];
 const FILL_OPACITY = 0.18;
 const SCORE_FILL_OPACITY = 0.62;
-export const SCORE_COLORS = ['#91c5eb', '#5aaddd', '#2e86c2', '#15558e', '#081e51'];
+export const SCORE_COLORS = [
+  '#d4efff',
+  '#adddfa',
+  '#83c8ed',
+  '#5bb2df',
+  '#369aca',
+  '#2081b8',
+  '#1968a3',
+  '#104f8a',
+  '#103770',
+  '#081e51',
+];
+export const SCORE_BAND_SIZE = 100 / SCORE_COLORS.length;
 
 export function scoreColor(score: number | null | undefined) {
   if (score == null || !Number.isFinite(score)) return undefined;
-  const band = Math.max(0, Math.min(SCORE_COLORS.length - 1, Math.floor(score / 20)));
+  const band = Math.max(0, Math.min(SCORE_COLORS.length - 1, Math.floor(score / SCORE_BAND_SIZE)));
   return SCORE_COLORS[band];
 }
 

@@ -119,6 +119,14 @@ export function StationInputs(props: {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const list = useRef<HTMLOListElement>(null);
+  const listId = useId();
+  const [listHeight, setListHeight] = useState<number | null>(null);
+  const [listOverflows, setListOverflows] = useState(false);
+  const drag = useRef<{ y: number; height: number; limit: number; moved: boolean } | null>(null);
+  useEffect(() => {
+    if (!props.locations.length) setListHeight(null);
+  }, [props.locations.length]);
   const [confirmClear, setConfirmClear] = useState(false);
   const addTrigger = useRef<HTMLButtonElement>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
@@ -135,6 +143,16 @@ export function StationInputs(props: {
   const filtered = props.locations.filter((station) =>
     station.name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
   );
+  useEffect(() => {
+    const el = list.current;
+    if (!el || !filtered.length) return;
+    const measure = () => setListOverflows(el.scrollHeight > el.clientHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    for (const row of Array.from(el.children)) observer.observe(row);
+    measure();
+    return () => observer.disconnect();
+  }, [filtered.length]);
   return (
     <section className="locations" aria-label="Station inputs">
       <p className="hint step-instruction">
@@ -200,13 +218,13 @@ export function StationInputs(props: {
       {props.locations.length > 0 && (
         <>
           <div className="station-count">
-            {props.locations.length} {props.locations.length === 1 ? 'station' : 'stations'}
+            {props.locations.length} {props.locations.length === 1 ? 'station' : 'stations'} added
           </div>
           <label className="station-filter">
-            Filter stations
             <input
               type="search"
-              placeholder="Station name"
+              aria-label="Search station name"
+              placeholder="Search station name"
               value={filter}
               onChange={(event) => setFilter(event.currentTarget.value)}
             />
@@ -216,6 +234,9 @@ export function StationInputs(props: {
       {props.moving && (
         <div className="move-notice" role="status">
           <strong>Moving {props.moving.name}</strong>
+          <div className="location-coords">
+            {props.moving.lat.toFixed(5)}, {props.moving.lng.toFixed(5)}
+          </div>
           <p>
             Drag its marker or click the map. Save to apply, or cancel to keep its original
             position.
@@ -231,10 +252,14 @@ export function StationInputs(props: {
         </div>
       )}
       {props.locations.length > 0 && (
-        <ol className="location-list">
+        <ol
+          ref={list}
+          id={listId}
+          className="location-list"
+          style={listHeight === null ? undefined : { maxHeight: listHeight }}
+        >
           {filtered.map((station) => {
             const selected = station.id === props.selectedId;
-            const displayed = props.moving?.id === station.id ? props.moving : station;
             return (
               <li
                 key={station.id}
@@ -250,12 +275,7 @@ export function StationInputs(props: {
                   <span className="location-number" aria-hidden="true">
                     {props.locations.indexOf(station) + 1}
                   </span>
-                  <span>
-                    <span className="location-name">{station.name}</span>
-                    <span className="location-coords">
-                      {displayed.lat.toFixed(5)}, {displayed.lng.toFixed(5)}
-                    </span>
-                  </span>
+                  <span className="location-name">{station.name}</span>
                 </button>
                 {selected && editingId !== station.id && (
                   <div className="button-row location-actions">
@@ -310,6 +330,59 @@ export function StationInputs(props: {
             );
           })}
         </ol>
+      )}
+      {filtered.length > 0 && (listOverflows || listHeight !== null) && (
+        <button
+          type="button"
+          className="station-list-resize"
+          aria-controls={listId}
+          aria-expanded={listHeight !== null}
+          aria-label={listHeight === null ? 'Expand station list' : 'Restore compact station list'}
+          title="Drag to resize, click to expand or restore, or use the up and down arrows"
+          onPointerDown={(event) => {
+            const el = list.current;
+            if (!el || event.button !== 0) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drag.current = {
+              y: event.clientY,
+              height: el.offsetHeight,
+              limit: el.scrollHeight + 2,
+              moved: false,
+            };
+          }}
+          onPointerMove={(event) => {
+            const start = drag.current;
+            if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            const delta = event.clientY - start.y;
+            if (!start.moved && Math.abs(delta) < 4) return;
+            start.moved = true;
+            setListHeight(Math.max(72, Math.min(start.limit, start.height + delta)));
+          }}
+          onPointerCancel={() => {
+            drag.current = null;
+          }}
+          onClick={(event) => {
+            if (!event.detail || !drag.current?.moved) {
+              setListHeight(listHeight === null ? (list.current?.scrollHeight ?? 0) + 2 : null);
+            }
+            drag.current = null;
+          }}
+          onKeyDown={(event) => {
+            const el = list.current;
+            if (!el || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            const target = el.offsetHeight + (event.key === 'ArrowDown' ? 36 : -36);
+            setListHeight(
+              event.key === 'Home'
+                ? null
+                : event.key === 'End'
+                  ? el.scrollHeight + 2
+                  : Math.max(72, Math.min(el.scrollHeight + 2, target)),
+            );
+          }}
+        >
+          <span aria-hidden="true" />
+        </button>
       )}
       {props.locations.length > 0 && !filtered.length && (
         <p className="hint" role="status">

@@ -44,6 +44,7 @@ import { TransitInputs } from '../results/TransitInputs';
 import { useConceptResults } from '../results/use-concept-results';
 import { PlaceSearch } from '../search/PlaceSearch';
 import {
+  SCORE_BAND_SIZE,
   SCORE_COLORS,
   scoreColor,
   WALKSHED_INSPECT_LAYER_IDS,
@@ -102,6 +103,7 @@ export function AppShell() {
   const [resultsOpen, setResultsOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(304);
   const [resultsHeight, setResultsHeight] = useState(220);
+  const [detailResized, setDetailResized] = useState(false);
   const [viewport, setViewport] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -159,6 +161,18 @@ export function AppShell() {
     walkshed.panel.autoUpdate,
   );
   const hasIndex = concept.index !== null;
+  useEffect(() => {
+    if (!concept.detailId) setDetailResized(false);
+  }, [concept.detailId]);
+  useEffect(() => {
+    const content = resultsContent.current;
+    if (!content || !resultsOpen || !concept.detailId || detailResized) return;
+    const observer = new ResizeObserver(() => {
+      if (content.offsetHeight) setResultsHeight(Math.max(150, content.offsetHeight));
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [resultsOpen, concept.detailId, detailResized]);
   const canRunIndex =
     readyIds.length > 0 &&
     !walkshed.panel.stale &&
@@ -395,6 +409,25 @@ export function AppShell() {
     concept.selected,
     concept.mappedIndex,
   ]);
+  const selectFromMap = useCallback(
+    (id: string | null) => {
+      if (!id || !hasIndex || analysisTab !== 'index') {
+        selectStation(id);
+        return;
+      }
+      setSelectedId(id);
+      concept.setDetailId(null);
+      concept.setSelected((current) => (current.includes(id) ? current : [...current, id]));
+      setResultsOpen(true);
+      requestAnimationFrame(() => {
+        resultsContent.current?.querySelector('tr[data-selected="true"]')?.scrollIntoView({
+          block: 'nearest',
+          inline: 'nearest',
+        });
+      });
+    },
+    [analysisTab, hasIndex, selectStation, concept.setSelected, concept.setDetailId],
+  );
   const interaction = useMemo<LocationInteraction>(
     () => ({
       items: displayedLocations,
@@ -402,17 +435,17 @@ export function AppShell() {
       addMode,
       moveId: moving?.id ?? null,
       onAdd: add,
-      onSelect: selectStation,
+      onSelect: selectFromMap,
       onInspect: (ids) => {
         if (ids.length === 1 && ids[0]) {
-          selectStation(ids[0]);
+          selectFromMap(ids[0]);
           if (hasIndex) setResultsOpen(true);
         } else setOverlapIds(ids);
       },
       onMove: (id, lng, lat) =>
         setMoving((current) => (current?.id === id ? { ...current, lng, lat } : current)),
     }),
-    [displayedLocations, selectedId, addMode, moving, add, selectStation, hasIndex],
+    [displayedLocations, selectedId, addMode, moving, add, selectFromMap, hasIndex],
   );
   const [places, setPlaces] = useState<Place[]>([]);
   const [placesError, setPlacesError] = useState<string | null>(null);
@@ -762,7 +795,7 @@ export function AppShell() {
                 }}
                 bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
               />
-              {canRunIndex && (
+              {canRunIndex && network.kind === 'ready' && !!network.collection?.features.length && (
                 <NextStep label="Run Index Analysis" onClick={() => revealAnalysisTab('index')} />
               )}
             </div>
@@ -1040,7 +1073,7 @@ export function AppShell() {
                         <div key={color}>
                           <span className="score-swatch" style={{ background: color }} />
                           <small>
-                            {`${index * 20}\u2013${index === SCORE_COLORS.length - 1 ? 100 : index * 20 + 19}`}
+                            {`${index * SCORE_BAND_SIZE}\u2013${index === SCORE_COLORS.length - 1 ? 100 : (index + 1) * SCORE_BAND_SIZE - 1}`}
                           </small>
                         </div>
                       ))}
@@ -1089,9 +1122,12 @@ export function AppShell() {
                   axis="results"
                   controls="geometry-results"
                   min={150}
-                  max={resultsMax}
-                  value={Math.min(resultsHeight, resultsMax)}
-                  onChange={setResultsHeight}
+                  max={availableResultsHeight}
+                  value={Math.min(resultsHeight, availableResultsHeight)}
+                  onChange={(height) => {
+                    if (concept.detailId) setDetailResized(true);
+                    setResultsHeight(height);
+                  }}
                 />
               )}
               <header>
@@ -1149,6 +1185,7 @@ export function AppShell() {
                     </label>
                     <button
                       type="button"
+                      className="export-results"
                       onClick={() => setExportOpen('results')}
                       disabled={!walkshed.savedRun || walkshed.panel.running}
                     >
@@ -1157,7 +1194,12 @@ export function AppShell() {
                   </div>
                 )}
               </header>
-              <div ref={resultsContent} id="geometry-results" hidden={!resultsOpen}>
+              <div
+                ref={resultsContent}
+                id="geometry-results"
+                data-auto-size={!!concept.detailId && !detailResized}
+                hidden={!resultsOpen}
+              >
                 {walkshed.panel.hasResults || walkshed.panel.running ? (
                   <ResultsPanel
                     locations={locations}
@@ -1285,7 +1327,7 @@ export function AppShell() {
               type="button"
               key={id}
               onClick={() => {
-                selectStation(id);
+                selectFromMap(id);
                 if (hasIndex) setResultsOpen(true);
                 setOverlapIds([]);
               }}

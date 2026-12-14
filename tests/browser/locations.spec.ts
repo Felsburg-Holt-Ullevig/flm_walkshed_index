@@ -54,10 +54,10 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await addOnMap(page, canvas.width / 2, canvas.height / 2);
   const row = items(page).first();
   await expect(row).toHaveAttribute('data-selected', 'true');
-  const coords = row.locator('.location-coords');
-  const start = await coords.textContent();
-
+  await expect(row.locator('.location-coords')).toHaveCount(0);
   await page.getByRole('button', { name: 'Move', exact: true }).click();
+  const coords = page.locator('.move-notice .location-coords');
+  const start = await coords.textContent();
   // Drag the marker from where it was placed, the middle of the map.
   const cx = canvas.x + canvas.width / 2;
   const cy = canvas.y + canvas.height / 2;
@@ -76,9 +76,13 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(items(page)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Undo: move Station 1' })).toBeEnabled();
   await page.getByRole('button', { name: /^Undo/ }).click();
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).toHaveText(start ?? '');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Redo/ }).click();
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).not.toHaveText(start ?? '');
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
@@ -87,9 +91,10 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.getByLabel('Longitude').fill('-105.0002');
   await page.keyboard.press('Enter');
   await expect(row).toContainText('Union Station');
-  await expect(row).toContainText('39.75300, -105.00020');
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByLabel('Latitude')).toHaveValue('39.75300');
+  await expect(page.getByLabel('Longitude')).toHaveValue('-105.00020');
   await page.getByLabel('Latitude').fill('51.5');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('in or near Colorado');
@@ -117,7 +122,7 @@ test('clears all locations with an undo offer', async ({ page }) => {
   await expect(status).toContainText('Cleared 2 stations.');
   await status.getByRole('button', { name: 'Undo station removal' }).click();
   await expect(items(page)).toHaveCount(2);
-  await expect(page.locator('.station-count')).toHaveText('2 stations');
+  await expect(page.locator('.station-count')).toHaveText('2 stations added');
 });
 
 test('works from the keyboard and at phone width', async ({ page }) => {

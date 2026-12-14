@@ -55,6 +55,7 @@ export function locationsOverlay(
         layout: {
           'text-field': ['get', 'name'],
           'text-font': [LOCAL_FONT_REGULAR],
+          'text-max-width': 256,
           'text-size': 12,
           'text-anchor': 'left',
           'text-offset': [1, 0],
@@ -69,6 +70,7 @@ export function locationsOverlay(
         layout: {
           'text-field': ['get', 'name'],
           'text-font': [LOCAL_FONT_BOLD],
+          'text-max-width': 256,
           'text-size': 12,
           'text-anchor': 'left',
           'text-offset': [1, 0],

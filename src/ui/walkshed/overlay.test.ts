@@ -67,9 +67,10 @@ describe('walkshedOverlay', () => {
     ]);
   });
 
-  it('retains all five score ranges and distinguishes zero from missing', () => {
-    expect([0, 20, 40, 60, 80].map(scoreColor)).toEqual(SCORE_COLORS);
-    expect([19, 39, 59, 79, 100].map(scoreColor)).toEqual(SCORE_COLORS);
+  it('uses ten score ranges and distinguishes zero from missing', () => {
+    expect([0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map(scoreColor)).toEqual(SCORE_COLORS);
+    expect([9, 19, 29, 39, 49, 59, 69, 79, 89, 99].map(scoreColor)).toEqual(SCORE_COLORS);
+    expect(scoreColor(100)).toBe(SCORE_COLORS.at(-1));
     expect(scoreColor(null)).toBeUndefined();
     expect(scoreColor(undefined)).toBeUndefined();
   });

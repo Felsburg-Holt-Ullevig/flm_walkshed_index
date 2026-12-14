@@ -92,8 +92,11 @@ test('starts a solid status bar with generation and shows no numeric worker prog
     await expect(progress).toBeVisible();
     expect(await indicator?.evaluate((element) => element.isConnected)).toBe(true);
     await expect(status).toHaveText('Developing pedestrian network');
+    const next = page.getByRole('button', { name: 'Next Step: Run Index Analysis' });
+    await expect(next).toHaveCount(0);
     releaseDisplay?.();
     await expect(status).toHaveText('Walkshed pedestrian network ready');
+    await expect(next).toBeVisible();
     await expect(progress).toHaveCount(0);
   } finally {
     releaseAnalysis?.();

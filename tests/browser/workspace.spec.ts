@@ -74,12 +74,14 @@ test('a map move is a draft until saved and Escape restores the original positio
 }) => {
   await addStation(page);
   const coords = page.locator('.location-coords');
-  const original = await coords.textContent();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
+  const original = await coords.textContent();
   await page.locator('.maplibregl-canvas').click({ position: { x: 400, y: 250 } });
   await expect(coords).not.toHaveText(original ?? '');
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).toHaveText(original ?? '');
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Save move' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Undo:/ })).toHaveAttribute(
     'aria-label',
@@ -92,8 +94,8 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
 }) => {
   await addStation(page);
   await addStation(page, '40.1', '-105.2', 'North');
-  const filter = page.getByLabel('Filter stations');
-  await expect(filter).toHaveAttribute('placeholder', 'Station name');
+  const filter = page.getByLabel('Search station name');
+  await expect(filter).toHaveAttribute('placeholder', 'Search station name');
   await filter.fill('No matching station');
   await expect(page.getByText('No station names match.')).toBeVisible();
   await filter.fill('Union');
