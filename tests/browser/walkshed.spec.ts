@@ -177,7 +177,7 @@ test('adding a station keeps the existing walkshed eligible for export', async (
   await expect(page.getByRole('button', { name: 'Download Walksheds' })).toBeEnabled();
 });
 
-test('map notices stay above the legend while panels and viewport shrink', async ({ page }) => {
+test('map notices stay beside the legend while panels and viewport shrink', async ({ page }) => {
   await builtOne(page);
   await page.getByLabel('Walk time (minutes)').fill('10');
   await page.getByRole('tab', { name: '1 Add Stations' }).click();
@@ -197,7 +197,7 @@ test('map notices stay above the legend while panels and viewport shrink', async
         const feedback = await page.locator('.map-feedback').boundingBox();
         const legend = await page.locator('.workspace-legend').boundingBox();
         return (
-          !!feedback && !!legend && feedback.height > 0 && feedback.y + feedback.height <= legend.y
+          !!feedback && !!legend && feedback.height > 0 && feedback.x + feedback.width <= legend.x
         );
       })
       .toBe(true);

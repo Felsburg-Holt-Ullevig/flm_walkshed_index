@@ -379,16 +379,11 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(scores).toHaveText(originalScores);
   const scoreKey = page.locator('.score-ramp');
   await expect(scoreKey.locator('small')).toHaveText([
-    '0\u20139',
-    '10\u201319',
-    '20\u201329',
-    '30\u201339',
-    '40\u201349',
-    '50\u201359',
-    '60\u201369',
-    '70\u201379',
-    '80\u201389',
-    '90\u2013100',
+    '0\u201319',
+    '20\u201339',
+    '40\u201359',
+    '60\u201379',
+    '80\u2013100',
   ]);
   const aligned = await scoreKey.locator('div').evaluateAll((bands) =>
     bands.every((band) => {

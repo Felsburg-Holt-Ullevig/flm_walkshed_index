@@ -21,8 +21,14 @@ test('walking legend identifies light-green trails and follows basemap visibilit
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
   const legend = page.locator('.workspace-legend');
-  await legend.locator('summary').focus();
-  await page.keyboard.press('Enter');
+  await expect(legend.getByRole('heading', { name: 'Legend' })).toBeVisible();
+  const layers = page.getByRole('button', { name: 'Layers', exact: true });
+  const before = await legend.boundingBox();
+  expect(before?.width).toBe((await layers.boundingBox())?.width);
+  await layers.click();
+  await expect(layers).toHaveAttribute('aria-expanded', 'true');
+  expect((await legend.boundingBox())?.y).toBeGreaterThan(before?.y ?? 0);
+  await layers.click();
   await expect(legend.locator(':scope > div > p')).toHaveText([
     'Station',
     'Walkshed',
@@ -55,7 +61,7 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   await expect(page.getByRole('group', { name: 'Basemap style' })).toHaveCount(0);
   await expect(page.getByRole('radio')).toHaveCount(0);
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toHaveCount(0);
   const logo = page.getByRole('img', { name: 'Colorado Department of Transportation' });
   await expect(logo).toBeVisible();
   await expect
@@ -84,9 +90,7 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   await page.screenshot({ path: 'data/staging/prototype/shell-desktop.png' });
 });
 
-test('takes the basemap style from the address and records the label choice in it', async ({
-  page,
-}) => {
+test('retains basemap and label choices from shared addresses', async ({ page }) => {
   await stubServices(page);
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
@@ -105,7 +109,7 @@ test('takes the basemap style from the address and records the label choice in i
 
   await page.goto('/?basemap=dark');
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await page.getByRole('checkbox', { name: /Walkshed labels/ }).uncheck();
+  await page.goto('/?basemap=dark&labels=original');
   await expect(page).toHaveURL(/labels=original/);
   await expect(page).toHaveURL(/basemap=dark/);
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
@@ -114,7 +118,7 @@ test('takes the basemap style from the address and records the label choice in i
   await page.reload();
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-dark');
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toHaveCount(0);
 });
 
 test('loads the map engine and its worker from a subdirectory', async ({ page }) => {
@@ -148,7 +152,7 @@ test('reports basemap tiles that fail to load', async ({ page }) => {
   await expect(status(page)).toContainText('did not load');
 });
 
-test('supports keyboard use of the panel and label option', async ({ page }) => {
+test('supports keyboard use of the panel and station layer', async ({ page }) => {
   await stubServices(page);
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
@@ -161,9 +165,9 @@ test('supports keyboard use of the panel and label option', async ({ page }) => 
   await expect(page.locator('#panel')).toBeFocused();
 
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await page.getByRole('checkbox', { name: /Walkshed labels/ }).focus();
+  await page.getByRole('checkbox', { name: 'Stations', exact: true }).focus();
   await page.keyboard.press('Space');
-  await expect(page).toHaveURL(/labels=original/);
+  await expect(page.getByRole('checkbox', { name: 'Stations', exact: true })).not.toBeChecked();
 });
 
 test('reflows without horizontal scrolling at narrow widths', async ({ page }) => {
@@ -176,7 +180,7 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     // The options start collapsed on narrow screens so the map is visible without scrolling.
-    await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeHidden();
+    await expect(page.getByRole('checkbox', { name: 'Stations', exact: true })).toBeHidden();
     const box = await mapArea(page).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThan(300);
     const legend = await page.locator('.workspace-legend').boundingBox();
@@ -186,7 +190,7 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
     // The map follows the header, place search and Locations controls.
     expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(500);
     await page.getByRole('button', { name: 'Layers', exact: true }).click();
-    await expect(page.getByRole('checkbox', { name: /Walkshed labels/ })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Stations', exact: true })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);

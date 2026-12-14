@@ -87,9 +87,8 @@ function NextStep({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 export function AppShell() {
-  const [startOpen] = useState(() => !isNarrow());
   const [basemapId] = useState(() => basemapFromAddress(window.location.search));
-  const [labels, setLabels] = useState(() => labelsFromAddress(window.location.search));
+  const [labels] = useState(() => labelsFromAddress(window.location.search));
   useState(() => prefetchBasemap(basemapId));
   const [basemapState, setBasemapState] = useState<BasemapState>({ kind: 'loading' });
   const [history, dispatch] = useReducer(locationsReducer, undefined, () => initialState());
@@ -126,7 +125,7 @@ export function AppShell() {
   const sidebarRef = useRef<HTMLElement>(null);
   const resultsContent = useRef<HTMLDivElement>(null);
   const layersTrigger = useRef<HTMLButtonElement>(null);
-  const legendRef = useRef<HTMLDetailsElement>(null);
+
   const controller = useRef<MapController | null>(null);
   const pendingNavigation = useRef<((map: MapController) => void) | null>(null);
   const navigate = useCallback((action: (map: MapController) => void) => {
@@ -291,18 +290,6 @@ export function AppShell() {
   useEffect(() => {
     if (selectedId && !locations.some((station) => station.id === selectedId)) setSelectedId(null);
   }, [locations, selectedId]);
-  useEffect(() => {
-    const legend = legendRef.current;
-    if (!legend) return;
-    const observer = new ResizeObserver(() => {
-      legend.parentElement?.style.setProperty(
-        '--workspace-legend-height',
-        `${legend.getBoundingClientRect().height}px`,
-      );
-    });
-    observer.observe(legend);
-    return () => observer.disconnect();
-  }, []);
   const selectStation = useCallback(
     (id: string | null) => {
       setSelectedId(id);
@@ -1059,7 +1046,7 @@ export function AppShell() {
                 onChoose={choosePlace}
               />
             </div>
-            <fieldset className="workspace-map-controls" aria-label="Map navigation">
+            <div className="workspace-map-controls">
               <button
                 ref={layersTrigger}
                 type="button"
@@ -1067,7 +1054,7 @@ export function AppShell() {
                 aria-controls="workspace-layers"
                 onClick={() => setLayersOpen(!layersOpen)}
               >
-                Layers
+                Layers <span aria-hidden="true">{layersOpen ? '▴' : '▾'}</span>
               </button>
               {layersOpen && (
                 <fieldset
@@ -1082,7 +1069,6 @@ export function AppShell() {
                     }
                   }}
                 >
-                  <h2>Map layers</h2>
                   {(['basemap', 'stations', 'walksheds'] as const).map((layer) => (
                     <label className="check" key={layer}>
                       <input
@@ -1115,24 +1101,65 @@ export function AppShell() {
                       Open Help and expand Developer Settings to connect a street source.
                     </p>
                   )}
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={labels === 'walkshed'}
-                      onChange={(event) => {
-                        const next = event.currentTarget.checked;
-                        setLabels(next ? 'walkshed' : 'original');
-                        const url = new URL(window.location.href);
-                        if (next) url.searchParams.delete('labels');
-                        else url.searchParams.set('labels', 'original');
-                        window.history.replaceState(null, '', url);
-                      }}
-                    />
-                    Walkshed labels
-                  </label>
                 </fieldset>
               )}
-            </fieldset>
+              <section className="workspace-legend" aria-label="Legend">
+                <h2>Legend</h2>{' '}
+                <div>
+                  {concept.index && (
+                    <>
+                      <p className="results-kind">
+                        Walkshed Index Score
+                        {mappedSubIndex && ` \u00b7 ${mappedSubIndex.label}`}
+                        {concept.stale ? ' \u00b7 Out of date' : ''}
+                      </p>
+                      <div className="score-ramp">
+                        {SCORE_COLORS.map((color, index) => (
+                          <div key={color}>
+                            <span className="score-swatch" style={{ background: color }} />
+                            <small>
+                              {`${index * SCORE_BAND_SIZE}\u2013${index === SCORE_COLORS.length - 1 ? 100 : (index + 1) * SCORE_BAND_SIZE - 1}`}
+                            </small>
+                          </div>
+                        ))}
+                      </div>
+                      {concept.mappedIndex !== 'overall' && (
+                        <button type="button" onClick={() => concept.setMappedIndex('overall')}>
+                          Return to Overall Index
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {walkshed.fill.some(
+                    (f) => f.properties.geometryType === 'illustrative-buffer',
+                  ) && <p>Dashed: illustrative circular buffer</p>}
+                  <p>
+                    <span className="legend-station" />
+                    Station
+                  </p>
+                  <p>
+                    <span className="legend-walkshed" aria-hidden="true" />
+                    Walkshed
+                  </p>
+                  {layers.network && walkshed.panel.sourceUrl && (
+                    <p>
+                      <span className="legend-network" style={{ background: NETWORK_COLOR }} />
+                      Pedestrian network
+                    </p>
+                  )}
+                  {layers.basemap && basemapId === 'oit-vector-walking' && (
+                    <p>
+                      <span
+                        className="legend-trail"
+                        style={{ background: WALKING_TRAIL_COLOR }}
+                        aria-hidden="true"
+                      />
+                      Trails
+                    </p>
+                  )}
+                </div>
+              </section>
+            </div>{' '}
             <div className="map-feedback">
               {
                 <div
@@ -1194,66 +1221,6 @@ export function AppShell() {
                 />
               )}
             </div>
-            <details
-              ref={legendRef}
-              className="workspace-legend"
-              open={startOpen && walkshed.panel.hasResults}
-            >
-              <summary>Legend</summary>
-              <div>
-                {concept.index && (
-                  <>
-                    <p className="results-kind">
-                      Walkshed Index Score
-                      {mappedSubIndex && ` \u00b7 ${mappedSubIndex.label}`}
-                      {concept.stale ? ' \u00b7 Out of date' : ''}
-                    </p>
-                    <div className="score-ramp">
-                      {SCORE_COLORS.map((color, index) => (
-                        <div key={color}>
-                          <span className="score-swatch" style={{ background: color }} />
-                          <small>
-                            {`${index * SCORE_BAND_SIZE}\u2013${index === SCORE_COLORS.length - 1 ? 100 : (index + 1) * SCORE_BAND_SIZE - 1}`}
-                          </small>
-                        </div>
-                      ))}
-                    </div>
-                    {concept.mappedIndex !== 'overall' && (
-                      <button type="button" onClick={() => concept.setMappedIndex('overall')}>
-                        Return to Overall Index
-                      </button>
-                    )}
-                  </>
-                )}
-                {walkshed.fill.some((f) => f.properties.geometryType === 'illustrative-buffer') && (
-                  <p>Dashed: illustrative circular buffer</p>
-                )}
-                <p>
-                  <span className="legend-station" />
-                  Station
-                </p>
-                <p>
-                  <span className="legend-walkshed" aria-hidden="true" />
-                  Walkshed
-                </p>
-                {layers.network && walkshed.panel.sourceUrl && (
-                  <p>
-                    <span className="legend-network" style={{ background: NETWORK_COLOR }} />
-                    Pedestrian network
-                  </p>
-                )}
-                {layers.basemap && basemapId === 'oit-vector-walking' && (
-                  <p>
-                    <span
-                      className="legend-trail"
-                      style={{ background: WALKING_TRAIL_COLOR }}
-                      aria-hidden="true"
-                    />
-                    Trails
-                  </p>
-                )}
-              </div>
-            </details>
           </div>
           {hasIndex && (
             <section className="workspace-results" aria-labelledby="results-heading">

@@ -153,7 +153,7 @@
   position: absolute;
   top: 1rem;
   left: calc(120px + 1.5rem);
-  width: min(18rem, calc(100% - 16rem));
+  width: min(18rem, calc(100% - 24rem));
   z-index: 4;
 }
 .workspace-map-controls {
@@ -164,6 +164,10 @@
   flex-direction: column;
   align-items: stretch;
   gap: 0.45rem;
+  width: 13.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  max-height: calc(100% - var(--map-attribution-height, 50px) - 1.75rem);
   z-index: 5;
 }
 .zoom-controls {
@@ -173,28 +177,33 @@
   display: flex;
   align-self: flex-end;
 }
-.workspace-layers {
-  position: absolute;
+.workspace-map-controls > button {
+  position: sticky;
   top: 0;
-  right: calc(100% + 0.6rem);
-  width: 215px;
-  padding: 0.7rem;
-  background: white;
-  border: 1px solid #7a8797;
-  border-radius: 5px;
-  box-shadow: 0 3px 14px #0003;
+  z-index: 1;
+  flex: none;
 }
-@media (min-width: 48.01rem) {
-  .workspace-map-controls:has(~ .workspace-legend[open]) .workspace-layers {
-    right: 14rem;
-  }
+.workspace-map-controls > button :where(span) {
+  position: absolute;
+  right: 0.65rem;
+  font-size: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.workspace-layers {
+  flex: none;
+  padding: 0.25rem 0.5rem;
+  background: white;
+  border: 1px solid #9ba8b6;
+  border-radius: 5px;
+  box-shadow: 0 2px 8px #0002;
 }
 .map-feedback {
   position: absolute;
   top: 4rem;
   left: calc(120px + 1.5rem);
-  right: 8rem;
-  bottom: calc(var(--map-attribution-height, 50px) + var(--workspace-legend-height, 36px) + 1.5rem);
+  right: 15.5rem;
+  bottom: calc(var(--map-attribution-height, 50px) + 1rem);
   max-width: 34rem;
   display: flex;
   flex-direction: column;
@@ -230,19 +239,13 @@
   font-size: 0.8125rem;
 }
 .workspace-legend {
-  position: absolute;
-  bottom: calc(var(--map-attribution-height, 50px) + 12px);
-  right: 1rem;
-  padding: 0.45rem 0.65rem;
+  flex: none;
+  padding: 0.45rem 0.6rem;
   border: 1px solid #9ba8b6;
   border-radius: 5px;
   background: white;
   box-shadow: 0 2px 8px #0002;
-  z-index: 2;
   font-size: 0.75rem;
-  max-width: 13rem;
-  max-height: max(2rem, calc(100% - var(--map-attribution-height, 50px) - 155px));
-  overflow-y: auto;
 }
 .legend-station {
   border-radius: 50%;
@@ -424,7 +427,6 @@
   background: rgb(46 134 194 / 18%);
 }
 :where(.station-selection-box) ~ .workspace-map-controls,
-.station-selection-box ~ .workspace-legend,
 .station-selection-box ~ .map-search {
   visibility: hidden;
 }
@@ -435,17 +437,14 @@
   font-size: 1.2rem;
   width: 40px;
 }
-.workspace-layers h2 {
-  margin: 0 0 0.5rem;
-  font-size: 0.9rem;
+.workspace-legend h2 {
+  margin: 0;
+  font-size: 0.8125rem;
+  text-align: center;
 }
 .stale-banner button {
   display: block;
   margin-top: 0.4rem;
-}
-.workspace-legend summary {
-  cursor: pointer;
-  font-weight: bold;
 }
 .workspace-legend p {
   display: flex;
@@ -868,6 +867,7 @@
   min-height: 180px;
 }
 .workspace .place-search {
+  min-width: 0;
   width: 100%;
   margin: 0;
 }
@@ -1034,8 +1034,14 @@
   margin-top: 0;
 }
 .workspace .workspace-layers .check {
-  min-height: 36px;
+  min-height: 28px;
+  padding-block: 0.15rem;
+  align-items: center;
   font-size: 0.8125rem;
+}
+.workspace .workspace-layers .check input {
+  min-height: 0;
+  margin: 0;
 }
 .workspace .map-status[data-kind="ready"] {
   clip-path: inset(50%);
@@ -1205,22 +1211,20 @@
   .workspace-map-controls {
     top: 4rem;
     right: 0.75rem;
+    width: min(12.5rem, calc(100% - 9.5rem));
+    max-height: calc(100% - var(--map-attribution-height, 50px) - 5rem);
   }
   .map-search[hidden] + .workspace-map-controls {
     top: 0.75rem;
+    max-height: calc(100% - var(--map-attribution-height, 50px) - 1.5rem);
   }
   .map-feedback {
     top: 7rem;
     left: 0.75rem;
-    right: 7.5rem;
+    right: min(14rem, calc(100% - 8rem));
   }
   .map-pointer-tools:has(.map-selection-count) ~ .map-feedback {
     top: 10.5rem;
-  }
-  .workspace-layers {
-    right: 0;
-    top: 100%;
-    width: min(230px, calc(100vw - 2rem));
   }
   .workspace .stale-banner {
     left: 0.75rem;
@@ -1230,20 +1234,14 @@
     margin: 0.5rem 0.75rem;
   }
   .workspace-legend {
-    bottom: calc(var(--map-attribution-height, 50px) + 12px);
-    right: 0.75rem;
-    max-width: calc(100% - 8rem);
-    max-height: max(3rem, calc(100% - var(--map-attribution-height, 50px) - 180px));
+    padding: 0.35rem;
   }
-  .workspace-legend summary {
-    min-height: 30px;
+  .workspace-legend .score-ramp {
+    min-width: 0;
+    font-size: 0.675rem;
   }
-  .workspace-map-controls:has(.workspace-layers) ~ .workspace-legend {
-    visibility: hidden;
-  }
-  .workspace-layers {
-    max-height: 210px;
-    overflow-y: auto;
+  .workspace .workspace-layers .check {
+    font-size: 0.75rem;
   }
   .narrow-guidance {
     display: flex;
