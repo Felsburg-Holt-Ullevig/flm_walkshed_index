@@ -9,11 +9,28 @@ test('walking legend identifies light-green trails and follows basemap visibilit
   page,
 }) => {
   await stubServices(page);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'flm-walkshed-index:walkshed-source',
+      JSON.stringify({
+        version: 1,
+        url: 'http://127.0.0.1:8086/arcgis/rest/services/fixture/FeatureServer/0',
+      }),
+    ),
+  );
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
   const legend = page.locator('.workspace-legend');
   await legend.locator('summary').focus();
   await page.keyboard.press('Enter');
+  await expect(legend.locator(':scope > div > p')).toHaveText([
+    'Station',
+    'Walkshed',
+    'Pedestrian network',
+    'Trails',
+  ]);
+  await expect(legend.getByText('Selected station', { exact: true })).toHaveCount(0);
+  await legend.screenshot({ path: 'output/legend-order-desktop.png' });
   await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
   await expect(legend.locator('.legend-trail')).toHaveCSS('background-color', 'rgb(143, 199, 155)');
   await page.setViewportSize({ width: 390, height: 844 });

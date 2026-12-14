@@ -241,10 +241,10 @@
   border: 2px solid white;
   box-shadow: 0 0 0 1px #667085;
 }
-.legend-selected {
-  border-radius: 50%;
-  background: #001970;
-  border: 3px solid #e57200;
+.legend-walkshed {
+  border-radius: 2px;
+  background: rgb(71 85 105 / 18%);
+  border: 1.5px solid #475569;
 }
 .workspace-results {
   --check-column-width: 36px;

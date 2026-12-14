@@ -1015,9 +1015,15 @@ export function AppShell() {
                   Station
                 </p>
                 <p>
-                  <span className="legend-selected" />
-                  Selected station
+                  <span className="legend-walkshed" aria-hidden="true" />
+                  Walkshed
                 </p>
+                {layers.network && walkshed.panel.sourceUrl && (
+                  <p>
+                    <span className="legend-network" style={{ background: NETWORK_COLOR }} />
+                    Pedestrian network
+                  </p>
+                )}
                 {layers.basemap && basemapId === 'oit-vector-walking' && (
                   <p>
                     <span
@@ -1026,12 +1032,6 @@ export function AppShell() {
                       aria-hidden="true"
                     />
                     Trails
-                  </p>
-                )}
-                {layers.network && walkshed.panel.sourceUrl && (
-                  <p>
-                    <span className="legend-network" style={{ background: NETWORK_COLOR }} />
-                    Pedestrian network
                   </p>
                 )}
               </div>
