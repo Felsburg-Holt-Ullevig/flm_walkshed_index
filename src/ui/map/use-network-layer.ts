@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  DisplayNetworkLoader,
-  type NetworkLoadProgress,
-} from '../../adapters/featureserver/display-network';
+import { flushSync } from 'react-dom';
+import { DisplayNetworkLoader } from '../../adapters/featureserver/display-network';
 import type { StreetCollection } from '../../adapters/featureserver/layer';
 import {
   clipNetwork,
@@ -31,9 +29,7 @@ export function useNetworkLayer(
   >(null);
   const [failure, setFailure] = useState<(DisplayRequest & { message: string }) | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [progress, setProgress] = useState<
-    (NetworkLoadProgress & { key: string; scope: NetworkScope }) | null
-  >(null);
+  const [developing, setDeveloping] = useState<DisplayRequest | null>(null);
   const prepared = useMemo(() => {
     // Reuse clipped data for cached queries. Weak keys follow the loader's cache lifetime.
     const clipped = new WeakMap<StreetCollection, StreetCollection>();
@@ -59,15 +55,18 @@ export function useNetworkLayer(
     let active = true;
     // Debounce view changes during repeated zooming, panning and panel resizing.
     const timer = setTimeout(() => {
+      setDeveloping(null);
       loader.current ??= new DisplayNetworkLoader();
       loader.current
-        .loadViews(source, JSON.parse(boundsKey), controller.signal, (next) => {
-          if (active) setProgress({ ...next, key, scope });
-        })
-        .then((collection) => {
+        .loadViews(source, JSON.parse(boundsKey), controller.signal)
+        .then(async (collection) => {
           if (!active) return null;
           const cached = clipped.get(collection);
           if (cached) return cached;
+          // Commit this stage before synchronous geometry work can batch it with readiness.
+          flushSync(() => setDeveloping({ key, scope }));
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          if (!active) return null;
           const display = clipNetwork(collection, scope);
           clipped.set(collection, display);
           return display;
@@ -131,13 +130,12 @@ export function useNetworkLayer(
     eligible &&
     !currentError &&
     (ready?.key !== key || ready?.scope !== scope || ready?.source !== source);
-  const currentProgress = progress?.key === key && progress.scope === scope ? progress : null;
   return {
     kind,
     collection,
     message,
     loading,
-    progress: currentProgress,
+    developing: developing?.key === key && developing.scope === scope,
     retry: () => setAttempt((value) => value + 1),
   };
 }

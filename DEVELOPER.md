@@ -176,10 +176,11 @@ default. After generation, street lines are visible at the fitted station extent
 and other zoom levels, clipped to walkshed boundaries plus a 1,000-foot context
 margin. No network is drawn before generation or after clearing walksheds.
 Separate station areas are queried independently so wider views do not download
-the gaps between them. Below Generate Walksheds, a loading bar and downloaded
-record/page counts report display retrieval; completion, empty views and errors
-are distinct. The bar is indeterminate because the service does not provide a
-total record count. Panning/zooming loads and caches the visible portion of that bounded source network independently
+the gaps between them. Below Generate Walksheds, the status bar shows only
+Loading pedestrian network, Developing walkshed pedestrian network, and Walkshed
+pedestrian network ready. The developing stage prepares clipped map geometry;
+the bar has no counts or extra details. Errors and empty views remain distinct
+map notices. Panning/zooming loads and caches the visible portion of that bounded source network independently
 of walkshed calculations. Turning the layer off leaves analysis and existing
 polygons intact. If display retrieval fails, use **Retry network layer**; a display
 failure does not block analysis. A dense view may require zooming in further.

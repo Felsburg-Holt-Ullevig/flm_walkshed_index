@@ -594,9 +594,6 @@
   height: 0.6rem;
   accent-color: var(--workspace-blue);
 }
-.network-load-status .hint {
-  margin: 0.35rem 0 0;
-}
 .workspace .test-stations-heading {
   display: flex;
   align-items: center;

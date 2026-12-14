@@ -16,11 +16,11 @@ both development and production builds; switching examples preserves custom stat
 
 The pedestrian display has no minimum zoom after walkshed generation. Visible
 polygon envelopes are grouped where they overlap and queried separately to avoid downloading gaps between
-distant stations, with the existing shared page/feature/cache limits. Validated
-page counts flow from the FeatureServer adapter through the display loader and
-map hook to a status bar below Generate Walksheds. The indeterminate bar reports
-downloaded records/pages and distinguishes readiness, errors and retained-street
-refreshes; it does not estimate a percentage or affect analysis-worker progress.
+distant stations, with the existing shared page/feature/cache limits. A status bar
+below Generate Walksheds shows loading, developing the walkshed pedestrian network
+(clipping downloaded streets for the map), and readiness. It has no counters or
+extra details. Error and empty-view messages remain in the map notice. The bar
+does not estimate a percentage or affect analysis-worker progress.
 
 Time/Distance, crossing delay and automatic/manual updates feed the existing
 experimental geometry worker through validated settings. Without a configured

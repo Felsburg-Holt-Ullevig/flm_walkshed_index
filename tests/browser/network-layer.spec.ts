@@ -157,9 +157,9 @@ test('keeps streets visible while panning and while a wider display request is p
     await expect.poll(() => heldRequests).toBeGreaterThan(0);
     await expect(area(page)).toHaveAttribute('data-network-count', String(count));
     await expect(page.getByText('Loading pedestrian network…')).toHaveCount(0);
-    await expect(page.locator('.network-load-status')).toContainText('Updating pedestrian network');
+    await expect(page.locator('.network-load-status')).toHaveText('Loading pedestrian network');
     await expect(
-      page.getByRole('progressbar', { name: 'Pedestrian network loading' }),
+      page.getByRole('progressbar', { name: 'Loading pedestrian network' }),
     ).toBeVisible();
   } finally {
     release?.();
@@ -238,7 +238,7 @@ test('a delayed response cannot restore a layer that was turned off', async ({ p
   await expect(page.locator('.network-load-status')).toHaveCount(0);
 });
 
-test('shows loading and downloaded counts below generation until the network is complete', async ({
+test('shows only the three network status stages below generation without counts or extra details', async ({
   page,
 }) => {
   let releaseFirst: (() => void) | undefined;
@@ -271,9 +271,17 @@ test('shows loading and downloaded counts below generation until the network is 
   try {
     await page.goto('/');
     await addAtFixture(page);
+    const stages = await page.evaluateHandle(() => {
+      const stages: string[] = [];
+      new MutationObserver(() => {
+        const text = document.querySelector('.network-load-status p')?.textContent;
+        if (text && stages.at(-1) !== text) stages.push(text);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+      return stages;
+    });
     await generate(page);
     const status = page.locator('.network-load-status');
-    const progress = page.getByRole('progressbar', { name: 'Pedestrian network loading' });
+    const progress = page.getByRole('progressbar', { name: 'Loading pedestrian network' });
     await expect(progress).toBeVisible();
     await expect(progress).not.toHaveAttribute('value');
     await expect(status).toContainText('Loading pedestrian network');
@@ -283,7 +291,8 @@ test('shows loading and downloaded counts below generation until the network is 
     const box = await status.boundingBox();
     expect(box?.y).toBeGreaterThan((button?.y ?? 0) + (button?.height ?? 0));
     releaseFirst?.();
-    await expect(status).toContainText('Street records downloaded: 1 · Pages: 1');
+    await expect(status).toHaveText('Loading pedestrian network');
+    await expect(status.locator('p')).toHaveCount(1);
     await page.screenshot({ path: 'output/network-loading-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await progress.scrollIntoViewIfNeeded();
@@ -294,11 +303,16 @@ test('shows loading and downloaded counts below generation until the network is 
     await page.screenshot({ path: 'output/network-loading-narrow.png', fullPage: true });
     releaseSecond?.();
     await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
-    await expect(status).toContainText('Pedestrian network ready.');
+    await expect(status).toHaveText('Walkshed pedestrian network ready');
     await expect(
-      page.getByRole('progressbar', { name: 'Pedestrian network loaded' }),
+      page.getByRole('progressbar', { name: 'Walkshed pedestrian network ready' }),
     ).toHaveAttribute('value', '1');
     await expect(progress).toHaveCount(0);
+    expect(await stages.jsonValue()).toEqual([
+      'Loading pedestrian network',
+      'Developing walkshed pedestrian network',
+      'Walkshed pedestrian network ready',
+    ]);
   } finally {
     releaseFirst?.();
     releaseSecond?.();
@@ -332,7 +346,9 @@ test('shows both station areas at the fitted station extent below zoom 13 withou
     .toBeGreaterThan(1);
   expect(queries.length).toBeGreaterThanOrEqual(2);
   expect(queries.every((box) => (box[2] ?? Infinity) - (box[0] ?? 0) < 0.1)).toBe(true);
-  await expect(page.locator('.network-load-status')).toContainText('Pedestrian network ready.');
+  await expect(page.locator('.network-load-status')).toHaveText(
+    'Walkshed pedestrian network ready',
+  );
   await page.screenshot({ path: 'output/network-fitted-extent.png' });
 });
 
