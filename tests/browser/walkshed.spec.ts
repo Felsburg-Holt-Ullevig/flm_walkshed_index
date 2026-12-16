@@ -62,11 +62,15 @@ async function open(
 
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expect(
-    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+    page
+      .locator('summary:visible')
+      .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
   await expect(
-    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+    page
+      .locator('summary:visible')
+      .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true }),
   ).toBeVisible();
   await expect(page.locator('.location-list li')).toHaveCount(seeds.length);
 }
@@ -109,9 +113,14 @@ test('invalid drafts preserve the last valid slider, results and geometry export
   await expect(build(page)).toBeDisabled();
   await page.getByLabel('Walk time (minutes)').fill('10');
   await expect(
-    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+    page
+      .locator('summary:visible')
+      .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true }),
   ).toBeVisible();
-  await page.locator('summary:visible').getByText('Optional Settings', { exact: true }).click();
+  await page
+    .locator('summary:visible')
+    .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true })
+    .click();
   await page.getByLabel('Walking speed (mph)').fill('bad');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(page.locator('.stale-banner')).toHaveCount(0);

@@ -63,6 +63,10 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await addOnMap(page, canvas.width / 2, canvas.height / 2);
   const row = items(page).first();
   await expect(row).toHaveAttribute('data-selected', 'true');
+  await expect(row.locator('.location-number')).toHaveCSS(
+    'box-shadow',
+    'rgb(229, 114, 0) 0px 0px 0px 3px',
+  );
   await expect(row.locator('.location-coords')).toHaveCount(0);
   await page
     .locator('.location-list li[data-selected=true]:visible')

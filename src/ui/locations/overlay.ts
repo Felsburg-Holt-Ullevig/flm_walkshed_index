@@ -6,12 +6,22 @@ export const LOCATIONS_SOURCE_ID = 'app-locations';
 export const LOCATION_MARKER_LAYER_ID = 'app/location-marker';
 export const LOCATION_HIT_LAYER_ID = 'app/location-hit';
 
-export function locationsGeoJSON(locations: readonly Location[], selectedId: string | null) {
+export function locationsGeoJSON(
+  locations: readonly Location[],
+  selectedId: string | null,
+  checkedIds: readonly string[] = [],
+) {
+  const checked = new Set(checkedIds);
   return {
     type: 'FeatureCollection' as const,
     features: locations.map((location) => ({
       type: 'Feature' as const,
-      properties: { id: location.id, name: location.name, selected: location.id === selectedId },
+      properties: {
+        id: location.id,
+        name: location.name,
+        selected: location.id === selectedId,
+        highlighted: location.id === selectedId || checked.has(location.id),
+      },
       geometry: { type: 'Point' as const, coordinates: [location.lng, location.lat] },
     })),
   };
@@ -22,10 +32,14 @@ export function locationsOverlay(
   locations: readonly Location[],
   selectedId: string | null,
   glyphs: string,
+  checkedIds: readonly string[] = [],
 ): OverlayStyle {
   return {
     sources: {
-      [LOCATIONS_SOURCE_ID]: { type: 'geojson', data: locationsGeoJSON(locations, selectedId) },
+      [LOCATIONS_SOURCE_ID]: {
+        type: 'geojson',
+        data: locationsGeoJSON(locations, selectedId, checkedIds),
+      },
     },
     belowLabels: [],
     onTop: [
@@ -39,11 +53,12 @@ export function locationsOverlay(
         id: LOCATION_MARKER_LAYER_ID,
         type: 'circle',
         source: LOCATIONS_SOURCE_ID,
+        layout: { 'circle-sort-key': ['case', ['get', 'highlighted'], 1, 0] },
         paint: {
           'circle-color': '#001970',
           'circle-radius': 6,
-          'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': 2,
+          'circle-stroke-color': ['case', ['get', 'highlighted'], '#e57200', '#ffffff'],
+          'circle-stroke-width': ['case', ['get', 'highlighted'], 3, 2],
         },
       },
       {

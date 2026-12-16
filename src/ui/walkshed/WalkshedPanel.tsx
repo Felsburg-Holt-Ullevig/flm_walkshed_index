@@ -251,7 +251,7 @@ export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
   const speedErrorId = `${ids}-speed-error`;
   return (
     <details className="workflow-disclosure walkshed" hidden={props.mode !== 'time'}>
-      <summary>Optional Settings</summary>
+      <summary>Optional Settings: Walking Speed and Street Crossing Delay</summary>
       <div className="advanced-fields">
         <div className="assumption-group">
           <label className="walkshed-field">

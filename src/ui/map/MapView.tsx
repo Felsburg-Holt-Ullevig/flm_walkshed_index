@@ -64,6 +64,7 @@ export interface LocationInteraction {
   onInspect?: (ids: string[]) => void;
   items: readonly Location[];
   selectedId: string | null;
+  checkedIds?: readonly string[];
   addMode: boolean;
   /** Only this station can be moved; coordinates remain a draft until the UI saves. */
   moveId?: string | null;
@@ -386,7 +387,7 @@ export function MapView({
         item.id === dragging?.id ? { ...item, lng: event.lngLat.lng, lat: event.lngLat.lat } : item,
       );
       (map.getSource(LOCATIONS_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
-        locationsGeoJSON(items, dragging.id),
+        locationsGeoJSON(items, dragging.id, current.checkedIds),
       );
     };
     const end = (event: MapLayerMouseEvent | MapLayerTouchEvent) => {

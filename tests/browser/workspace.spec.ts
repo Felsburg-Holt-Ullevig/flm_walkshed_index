@@ -29,7 +29,11 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expect(page.getByRole('button', { name: 'Generate Walksheds' })).toBeDisabled();
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
-  await expect(page.getByRole('button', { name: 'Run Walkshed Index' })).toBeDisabled();
+  const runIndex = page.getByRole('button', { name: 'Run Walkshed Index' });
+  await expect(runIndex).toBeDisabled();
+  await expect(runIndex).toHaveAccessibleDescription(
+    'Create walksheds in Step 2 before running the index.',
+  );
   await page.getByRole('tab', { name: '1 Add Stops' }).click();
   const sidebar = page.getByRole('separator', { name: 'Resize stop controls' });
   await sidebar.focus();

@@ -364,7 +364,12 @@ export function AppShell() {
     [locations, moving],
   );
   const overlays = useMemo(() => {
-    const markers = locationsOverlay(displayedLocations, selectedId, localGlyphsUrl());
+    const markers = locationsOverlay(
+      displayedLocations,
+      selectedId,
+      localGlyphsUrl(),
+      concept.selected,
+    );
     if (!layers.stations)
       for (const layer of markers.onTop)
         if ('filter' in layer || layer.type === 'circle' || layer.type === 'symbol')
@@ -461,6 +466,7 @@ export function AppShell() {
     () => ({
       items: displayedLocations,
       selectedId,
+      checkedIds: concept.selected,
       addMode: addMode && locations.length < MAX_LOCATIONS,
       moveId: moving?.id ?? null,
       onAdd: add,
@@ -852,17 +858,6 @@ export function AppShell() {
                   }
                   bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
                 />
-                {canRunIndex &&
-                  network.kind === 'ready' &&
-                  !!network.collection?.features.length && (
-                    <NextStep
-                      label="Run Index Analysis"
-                      onClick={() => revealAnalysisTab('index')}
-                    />
-                  )}
-              </div>
-              <div className="workflow-footer">
-                <WalkshedOptionalSettings {...panelProps} />
                 {analysisTab === 'walksheds' && locations.length > 0 && (
                   <details className="workflow-disclosure">
                     <summary>Edit Stops</summary>
@@ -877,6 +872,17 @@ export function AppShell() {
                     />
                   </details>
                 )}
+                {canRunIndex &&
+                  network.kind === 'ready' &&
+                  !!network.collection?.features.length && (
+                    <NextStep
+                      label="Run Index Analysis"
+                      onClick={() => revealAnalysisTab('index')}
+                    />
+                  )}
+              </div>
+              <div className="workflow-footer">
+                <WalkshedOptionalSettings {...panelProps} />
               </div>
             </div>
             <div
@@ -887,16 +893,22 @@ export function AppShell() {
               className="workflow-step"
             >
               <div className="step-content workflow-body">
-                <p className="hint step-instruction">
+                <p id="index-run-guidance" className="hint step-instruction">
                   {sampleIndex
-                    ? 'After creating walksheds in the prior step, run the index analysis to see scoring results.'
+                    ? readyIds.length === 0
+                      ? 'Create walksheds in Step 2 before running the index.'
+                      : walkshed.panel.stale
+                        ? 'Update the walksheds in Step 2 before running the index.'
+                        : 'Run the index to see stop scores.'
                     : 'Enable Use Sample Index Values in Developer Settings to run the sample analysis.'}
                 </p>
                 <button
                   type="button"
                   className="primary"
                   disabled={!canRunIndex}
+                  aria-describedby="index-run-guidance"
                   onClick={() => {
+                    if (!canRunIndex) return;
                     if (!hasIndex) setResultsOpen(true);
                     void concept.run();
                   }}

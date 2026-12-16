@@ -121,7 +121,9 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
   await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
   await expect(
-    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+    page
+      .locator('summary:visible')
+      .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('tabpanel', { name: '2 Create Walksheds' })).toBeVisible();
   await expect(
@@ -231,7 +233,9 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await page.getByRole('button', { name: 'Distance', exact: true }).click();
   await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
   await expect(
-    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+    page
+      .locator('summary:visible')
+      .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true }),
   ).toHaveCount(0);
   await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toBeHidden();
   await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toBeHidden();
@@ -241,7 +245,9 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await page.getByRole('button', { name: 'Time', exact: true }).click();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
   await expect(
-    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+    page
+      .locator('summary:visible')
+      .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
@@ -559,7 +565,9 @@ test('automatic updates and invalid project protect current workspace', async ({
   await stations(page);
   await generate(page);
   await expect(
-    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+    page
+      .locator('summary:visible')
+      .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
   await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
@@ -664,7 +672,9 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
   await page.getByLabel('Walk time (minutes)', { exact: true }).fill('17');
   await expect(time).toHaveValue('17');
   await expect(
-    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+    page
+      .locator('summary:visible')
+      .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true }),
   ).toBeVisible();
   await expect(page.locator('.slider-bounds').first().locator('span')).toHaveText([
     '1 min',
@@ -673,7 +683,9 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
     '45',
     '60',
   ]);
-  const settings = page.locator('summary:visible').getByText('Optional Settings', { exact: true });
+  const settings = page
+    .locator('summary:visible')
+    .getByText('Optional Settings: Walking Speed and Street Crossing Delay', { exact: true });
   await expect(settings.locator('..')).not.toHaveAttribute('open', '');
   await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toBeHidden();
   await settings.press('Space');
@@ -911,8 +923,11 @@ test('keeps workflow settings at the sidebar footer and exposes actions on unsel
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expectFooterAboveDeveloper('#analysis-panel-walksheds .workflow-footer');
   await expect(page.getByRole('region', { name: 'Edit Stops' })).toBeHidden();
-  const summaries = page.locator('#analysis-panel-walksheds .workflow-footer summary');
-  await expect(summaries).toHaveText(['Optional Settings', 'Edit Stops']);
+  const summaries = page.locator('#analysis-panel-walksheds summary:visible');
+  await expect(summaries).toHaveText([
+    'Edit Stops',
+    'Optional Settings: Walking Speed and Street Crossing Delay',
+  ]);
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
   await expectFooterAboveDeveloper('#analysis-panel-index .workflow-footer');
   const advanced = page.locator('.optional-transit > summary');
