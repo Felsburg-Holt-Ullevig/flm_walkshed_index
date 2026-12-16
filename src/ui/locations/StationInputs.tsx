@@ -102,6 +102,7 @@ type StopEditingProps = {
   onEdit: (id: string, name: string, lng: number, lat: number) => void;
   onStartMove: (location: Location) => void;
   onFinishMove: (save: boolean) => void;
+  walkshedDeletion?: { ids: readonly string[]; remove: (id: string) => void };
 };
 
 type StopEntryProps = {
@@ -369,6 +370,19 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                     >
                       Move
                     </button>
+                    {props.walkshedDeletion?.ids.includes(station.id) && (
+                      <button
+                        type="button"
+                        disabled={!!props.moving}
+                        onClick={() => {
+                          setActionsId(null);
+                          props.walkshedDeletion?.remove(station.id);
+                          focusActions(station.id);
+                        }}
+                      >
+                        Delete
+                      </button>
+                    )}
                     {onRemove && (
                       <button
                         type="button"

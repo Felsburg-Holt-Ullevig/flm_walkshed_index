@@ -80,12 +80,16 @@ const requestFields = {
   flattenOverlaps: { type: 'boolean' },
 };
 const run = object({
-  record: object({
-    runId: numeric,
-    entries: array(
-      object({ locationId: id, signature: text, status: { enum: ['ok', 'rejected'] } }),
-    ),
-  }),
+  record: object(
+    {
+      runId: numeric,
+      entries: array(
+        object({ locationId: id, signature: text, status: { enum: ['ok', 'rejected'] } }),
+      ),
+      excludedIds: array(id),
+    },
+    ['runId', 'entries'],
+  ),
   request: object({ ...requestFields, mode: budgetMode }, Object.keys(requestFields)),
   sourceUrl: text,
   illustrative: { type: 'boolean' },
@@ -209,13 +213,18 @@ export function parseProject(text: string): WorkspaceDocument {
     if (saved.sourceUrl !== 'concept:illustrative' && !parseLayerUrl(saved.sourceUrl).ok)
       throw Error('Invalid source identity in saved geometry.');
     const ids = new Set(saved.request.locations.map((row) => row.id));
+    const excluded = new Set(saved.record.excludedIds);
     if (
       !unique(saved.request.locations.map((row) => row.id)) ||
       !unique(saved.record.entries.map((row) => row.locationId)) ||
+      excluded.size !== (saved.record.excludedIds?.length ?? 0) ||
+      saved.record.entries.some((row) => excluded.has(row.locationId)) ||
       saved.reply.runId !== saved.record.runId ||
-      saved.reply.entries.some((row) => !ids.has(row.locationId)) ||
+      saved.reply.entries.some((row) => !ids.has(row.locationId) || excluded.has(row.locationId)) ||
       saved.reply.fill.some(
-        (row) => row.properties.locationId !== null && !ids.has(row.properties.locationId),
+        (row) =>
+          row.properties.locationId !== null &&
+          (!ids.has(row.properties.locationId) || excluded.has(row.properties.locationId)),
       )
     )
       throw Error('Saved geometry does not match its station identities.');
@@ -278,6 +287,7 @@ export function projectFingerprint(
     data.locations,
     data.settings,
     data.run?.record.runId ?? null,
+    data.run?.record.excludedIds ?? [],
     data.index,
     data.transit,
   ]);

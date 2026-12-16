@@ -37,6 +37,20 @@ describe('resultView', () => {
     expect(resultView(run, [B], input)).toEqual({ shownIds: [], stale: false });
   });
 
+  it('keeps a stop with a deleted walkshed out of the automatic rebuild', () => {
+    const partial = {
+      ...run,
+      entries: run.entries.filter((entry) => entry.locationId !== A.id),
+      excludedIds: [A.id],
+    };
+    expect(resultView(partial, [A, B], input)).toEqual({ shownIds: [], stale: false });
+    expect(resultView(partial, [{ ...A, lng: -104.8 }, B], input)).toEqual({
+      shownIds: [],
+      stale: false,
+    });
+    expect(resultView(partial, [A, B, C], input)).toEqual({ shownIds: [], stale: true });
+  });
+
   it('marks the view stale when a location is added, keeping the others shown', () => {
     expect(resultView(run, [A, B, C], input)).toEqual({ shownIds: ['A'], stale: true });
   });

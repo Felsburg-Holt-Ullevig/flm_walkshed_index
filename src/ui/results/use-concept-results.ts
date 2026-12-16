@@ -119,6 +119,17 @@ export function useConceptResults(
     setSortDirection,
     detailId,
     setDetailId,
+    deleteScore: (id: string) => {
+      sequence.current++;
+      setRunning(false);
+      setIndex(
+        (current) =>
+          current && {
+            ...current,
+            rows: current.rows.filter((row) => row.stationId !== id),
+          },
+      );
+    },
     reset,
     restore: (document: WorkspaceDocument) => {
       sequence.current++;

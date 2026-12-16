@@ -11,6 +11,7 @@ export interface RunEntry {
 export interface RunRecord {
   runId: number;
   entries: RunEntry[];
+  excludedIds?: string[];
 }
 
 export interface ResultView {
@@ -36,7 +37,9 @@ export function resultView(
     .map((entry) => entry.locationId);
 
   const entryById = new Map(run.entries.map((entry) => [entry.locationId, entry]));
+  const excluded = new Set(run.excludedIds);
   const stale = locations.some((location) => {
+    if (excluded.has(location.id)) return false;
     const entry = entryById.get(location.id);
     return entry === undefined || entry.signature !== locationSignature(location, input);
   });

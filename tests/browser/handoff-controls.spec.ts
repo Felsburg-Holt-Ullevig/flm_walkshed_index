@@ -853,6 +853,77 @@ test('box selection adds stations, returns to pan and clears comparison', async 
   await expect(clear).toBeHidden();
 });
 
+test('deletes one walkshed without deleting its stop and keeps the deletion across a save', async ({
+  page,
+}) => {
+  await stations(page);
+  await generate(page);
+  const map = page.locator('.map-area');
+  await expect(map).toHaveAttribute('data-walkshed-count', '3');
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  const results = page.locator('.workspace-results');
+  await expect(results.locator('tbody tr')).toHaveCount(3);
+
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.locator('summary').getByText('Edit Existing Stops', { exact: true }).press('Enter');
+  const editor = page.getByRole('region', { name: 'Edit Existing Stops' });
+  const firstActions = editor.getByRole('button', { name: 'Actions for Station A' });
+  const menu = editor.getByRole('group', { name: 'Stop actions' });
+  await firstActions.press('Enter');
+  await menu.getByRole('button', { name: 'Delete', exact: true }).press('Enter');
+  await expect(firstActions).toBeFocused();
+  await expect(editor.locator('.location-list li')).toHaveCount(3);
+  await expect(map).toHaveAttribute('data-walkshed-count', '2');
+  await firstActions.press('Enter');
+  await expect(menu.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Edit', exact: true }).press('Escape');
+
+  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('6');
+  await expect(page.locator('.walkshed-status')).toContainText('Built 2');
+  await expect(map).toHaveAttribute('data-walkshed-count', '2');
+
+  const project = page.getByRole('button', { name: 'Project', exact: true });
+  await project.click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const path = await (await download).path();
+  if (!path) throw new Error('Saved project download is missing');
+  const data = await readFile(path);
+  const saved = JSON.parse(data.toString());
+  const deleted = saved.locations.locations.find(
+    (stop: { name: string }) => stop.name === 'Station A',
+  );
+  expect(saved.locations.locations).toHaveLength(3);
+  expect(saved.run.record.excludedIds).toEqual([deleted.id]);
+  expect(saved.run.record.entries).toHaveLength(2);
+  expect(
+    saved.run.reply.fill.some(
+      (feature: { properties: { locationId: string } }) =>
+        feature.properties.locationId === deleted.id,
+    ),
+  ).toBe(false);
+  expect(
+    saved.index.rows.find((row: { stationId: string }) => row.stationId === deleted.id)?.overall ??
+      null,
+  ).toBeNull();
+
+  await project.click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const open = page.getByRole('dialog', { name: 'Open' });
+  await open.getByLabel('Choose project JSON').setInputFiles({
+    name: 'partial.flm.json',
+    mimeType: 'application/json',
+    buffer: data,
+  });
+  await open.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(map).toHaveAttribute('data-walkshed-count', '2');
+  await expect(page.locator('.location-list li:visible')).toHaveCount(3);
+
+  await generate(page);
+  await expect(map).toHaveAttribute('data-walkshed-count', '3');
+});
+
 test('map tools and station selection carry through all analysis tabs', async ({ page }) => {
   await stations(page);
   const tools = page.locator('.map-pointer-tools');

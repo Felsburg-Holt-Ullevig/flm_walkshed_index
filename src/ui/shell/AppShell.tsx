@@ -867,6 +867,12 @@ export function AppShell() {
                           selectedId={selectedId}
                           moving={moving}
                           onSelect={selectStation}
+                          walkshedDeletion={{
+                            ids: walkshed.panel.running ? [] : readyIds,
+                            remove: (id) => {
+                              if (walkshed.deleteWalkshed(id)) concept.deleteScore(id);
+                            },
+                          }}
                           {...stopEditing}
                         />
                       </details>

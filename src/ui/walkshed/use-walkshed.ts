@@ -130,6 +130,11 @@ export function useWalkshed(
   const [run, setRun] = useState<Run | null>(null);
   const [fill, setFill] = useState<FillFeature[]>([]);
   const [fillIds, setFillIds] = useState<string[]>([]);
+  const shownFill = useMemo(() => {
+    if (!run?.record.excludedIds?.length) return fill;
+    const excluded = new Set(run.record.excludedIds);
+    return fill.filter(({ properties }) => !excluded.has(properties.locationId ?? ''));
+  }, [fill, run]);
   const [showSnapConnections, setShowSnapConnections] = useState(false);
   const [usageLine, setUsageLine] = useState('');
   const [basemapLine, setBasemapLine] = useState(() => basemapUsageLine(basemapMeasurement()));
@@ -243,14 +248,18 @@ export function useWalkshed(
       setFillIds(ids);
       return;
     }
+    let active = true;
     getClient()
       .display(runId, ids)
       .then((next) => {
-        if (latestRun.current !== runId) return;
+        if (!active || latestRun.current !== runId) return;
         setFill(next);
         setFillIds(ids);
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [getClient, run, view.shownIds, fillIds]);
 
   useEffect(() => {
@@ -262,14 +271,18 @@ export function useWalkshed(
     if (streetIds !== null && sameIds(view.shownIds, streetIds)) return;
     const runId = run.record.runId;
     const ids = view.shownIds;
+    let active = true;
     getClient()
       .streets(runId, ids)
       .then((next) => {
-        if (latestRun.current !== runId) return;
+        if (!active || latestRun.current !== runId) return;
         setStreets(next);
         setStreetIds(ids);
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [getClient, showStreets, run, view.shownIds, streetIds]);
 
   const downloadedRunId = downloaded?.runId ?? null;
@@ -347,134 +360,144 @@ export function useWalkshed(
     };
   }, [drawn, controller]);
 
-  const build = useCallback(async () => {
-    if (
-      (mode === 'time' && (!minutes.ok || !speed.ok || crossingError)) ||
-      (mode === 'distance' && distanceError)
-    )
-      return;
-    if (locations.length === 0) return;
-    setGeneration((value) => value + 1);
-    sourceForResults.current = null;
-    const runId = ++latestRun.current;
-    const t0 = performance.now();
-    const request: BuildRequest = {
-      mode,
-      locations: locations.map((l) => ({ id: l.id, name: l.name, lng: l.lng, lat: l.lat })),
-      visibleMinutes,
-      hiddenMinutes: WALKSHED_DEFAULTS.hiddenMinutes,
-      walkSpeedMph: speedMph,
-      shape: { ...WALKSHED_DEFAULTS.shape },
-      crossing: { ...budget.crossing },
-      flattenOverlaps: WALKSHED_DEFAULTS.flattenOverlaps,
-    };
-    const runSource = sourceUrl ?? 'concept:illustrative';
-    const input = signatureInput(runSource, visibleMinutes, speedMph);
-    const signatures = new Map(locations.map((l) => [l.id, locationSignature(l, input)]));
-    setRunning(true);
-    buildingKey.current = JSON.stringify([
-      locations.map(({ id, lng, lat }) => [id, lng, lat]),
-      input,
-    ]);
-    setState('running');
-    setStatus({ kind: 'running', text: 'Building walksheds…' });
-    let reply: BuildReply;
-    try {
-      reply = sourceUrl
-        ? await getClient().build(runId, request)
-        : await new Promise<BuildReply>((resolve) =>
-            setTimeout(() => resolve(illustrativeReply(runId, request)), 650),
-          );
-    } catch (error) {
+  const build = useCallback(
+    async (automatic = false) => {
+      if (
+        (mode === 'time' && (!minutes.ok || !speed.ok || crossingError)) ||
+        (mode === 'distance' && distanceError)
+      )
+        return;
+      const excluded = new Set(
+        automatic
+          ? run?.record.excludedIds?.filter((id) => locations.some((stop) => stop.id === id))
+          : undefined,
+      );
+      const buildLocations = locations.filter(({ id }) => !excluded.has(id));
+      if (!buildLocations.length) return;
+      setGeneration((value) => value + 1);
+      sourceForResults.current = null;
+      const runId = ++latestRun.current;
+      const t0 = performance.now();
+      const request: BuildRequest = {
+        mode,
+        locations: buildLocations.map((l) => ({ id: l.id, name: l.name, lng: l.lng, lat: l.lat })),
+        visibleMinutes,
+        hiddenMinutes: WALKSHED_DEFAULTS.hiddenMinutes,
+        walkSpeedMph: speedMph,
+        shape: { ...WALKSHED_DEFAULTS.shape },
+        crossing: { ...budget.crossing },
+        flattenOverlaps: WALKSHED_DEFAULTS.flattenOverlaps,
+      };
+      const runSource = sourceUrl ?? 'concept:illustrative';
+      const input = signatureInput(runSource, visibleMinutes, speedMph);
+      const signatures = new Map(locations.map((l) => [l.id, locationSignature(l, input)]));
+      setRunning(true);
+      buildingKey.current = JSON.stringify([
+        locations.map(({ id, lng, lat }) => [id, lng, lat]),
+        input,
+      ]);
+      setState('running');
+      setStatus({ kind: 'running', text: 'Building walksheds…' });
+      let reply: BuildReply;
+      try {
+        reply = sourceUrl
+          ? await getClient().build(runId, request)
+          : await new Promise<BuildReply>((resolve) =>
+              setTimeout(() => resolve(illustrativeReply(runId, request)), 650),
+            );
+      } catch (error) {
+        if (latestRun.current !== runId) return;
+        setRunning(false);
+        setState('error');
+        setStatus({
+          kind: 'error',
+          text: `${error instanceof Error ? error.message : String(error)} Try Create Walksheds again; existing inputs and results are retained.`,
+        });
+        return;
+      }
       if (latestRun.current !== runId) return;
       setRunning(false);
-      setState('error');
-      setStatus({
-        kind: 'error',
-        text: `${error instanceof Error ? error.message : String(error)} Try Create Walksheds again; existing inputs and results are retained.`,
+      // A completed empty query establishes absent coverage. Retrieval failures do not.
+      if (!reply.ok && !reply.cancelled && reply.error === 'No streets found in this area.') {
+        const empty = illustrativeReply(runId, request);
+        reply = {
+          ...empty,
+          fill: [],
+          entries: empty.entries.map((entry) => ({
+            ...entry,
+            status: 'rejected' as const,
+            reason: 'No walkable street within 500 ft.',
+          })),
+        };
+      }
+      if (!reply.ok) {
+        setState(reply.cancelled ? 'idle' : 'error');
+        setStatus({
+          kind: reply.cancelled ? 'idle' : 'error',
+          text: reply.cancelled
+            ? reply.error
+            : `${reply.error} Try Create Walksheds again; existing inputs and results are retained.`,
+        });
+        return;
+      }
+      const entries = reply.entries.map((e) => ({
+        locationId: e.locationId,
+        signature: signatures.get(e.locationId) ?? '',
+        status: e.status,
+      }));
+      const built = reply.entries.filter((e) => e.status === 'ok').length;
+      const rejected = reply.entries.length - built;
+      sourceForResults.current = null;
+      restored.current = false;
+      setRun({
+        record: { runId, entries, ...(excluded.size ? { excludedIds: [...excluded] } : {}) },
+        reply,
+        request,
+        sourceUrl: runSource,
+        illustrative: sourceUrl === null,
+        settings,
       });
-      return;
-    }
-    if (latestRun.current !== runId) return;
-    setRunning(false);
-    // A completed empty query establishes absent coverage. Retrieval failures do not.
-    if (!reply.ok && !reply.cancelled && reply.error === 'No streets found in this area.') {
-      const empty = illustrativeReply(runId, request);
-      reply = {
-        ...empty,
-        fill: [],
-        entries: empty.entries.map((entry) => ({
-          ...entry,
-          status: 'rejected' as const,
-          reason: 'No walkable street within 500 ft.',
-        })),
-      };
-    }
-    if (!reply.ok) {
-      setState(reply.cancelled ? 'idle' : 'error');
-      setStatus({
-        kind: reply.cancelled ? 'idle' : 'error',
-        text: reply.cancelled
-          ? reply.error
-          : `${reply.error} Try Create Walksheds again; existing inputs and results are retained.`,
-      });
-      return;
-    }
-    const entries = reply.entries.map((e) => ({
-      locationId: e.locationId,
-      signature: signatures.get(e.locationId) ?? '',
-      status: e.status,
-    }));
-    const built = reply.entries.filter((e) => e.status === 'ok').length;
-    const rejected = reply.entries.length - built;
-    sourceForResults.current = null;
-    restored.current = false;
-    setRun({
-      record: { runId, entries },
-      reply,
-      request,
-      sourceUrl: runSource,
-      illustrative: sourceUrl === null,
+      // Details describe one run, so a new run closes them.
+      closeInspection();
+      setFill(reply.fill);
+      setFillIds(reply.entries.filter((e) => e.status === 'ok').map((e) => e.locationId));
+      setStreetIds(null);
+      if (built === 0) {
+        setStatus({
+          kind: 'error',
+          text: `No walksheds built. Review the ${plural(rejected, 'station')} in the summary.`,
+        });
+      } else {
+        setStatus({
+          kind: 'done',
+          text:
+            `Built ${plural(built, 'walkshed')}.` +
+            (rejected > 0 ? ` ${plural(rejected, 'location')} rejected.` : ''),
+        });
+      }
+      console.table(
+        reply.entries.map((e) => ({ location: e.locationId, status: e.status, ...e.timings })),
+      );
+      setDrawn({ runId, t0, reply });
+    },
+    [
+      getClient,
+      locations,
+      run,
+      signatureInput,
+      sourceUrl,
+      visibleMinutes,
+      speedMph,
+      closeInspection,
+      mode,
+      minutes.ok,
+      speed.ok,
+      crossingError,
+      distanceError,
+      budget.crossing,
       settings,
-    });
-    // Details describe one run, so a new run closes them.
-    closeInspection();
-    setFill(reply.fill);
-    setFillIds(reply.entries.filter((e) => e.status === 'ok').map((e) => e.locationId));
-    setStreetIds(null);
-    if (built === 0) {
-      setStatus({
-        kind: 'error',
-        text: `No walksheds built. Review the ${plural(rejected, 'station')} in the summary.`,
-      });
-    } else {
-      setStatus({
-        kind: 'done',
-        text:
-          `Built ${plural(built, 'walkshed')}.` +
-          (rejected > 0 ? ` ${plural(rejected, 'location')} rejected.` : ''),
-      });
-    }
-    console.table(
-      reply.entries.map((e) => ({ location: e.locationId, status: e.status, ...e.timings })),
-    );
-    setDrawn({ runId, t0, reply });
-  }, [
-    getClient,
-    locations,
-    signatureInput,
-    sourceUrl,
-    visibleMinutes,
-    speedMph,
-    closeInspection,
-    mode,
-    minutes.ok,
-    speed.ok,
-    crossingError,
-    distanceError,
-    budget.crossing,
-    settings,
-  ]);
+    ],
+  );
 
   const buildRef = useRef(build);
   buildRef.current = build;
@@ -499,7 +522,7 @@ export function useWalkshed(
     )
       return;
     const timer = setTimeout(() => {
-      void buildRef.current();
+      void buildRef.current(true);
     }, 450);
     return () => clearTimeout(timer);
   }, [
@@ -811,6 +834,34 @@ export function useWalkshed(
 
   return {
     panel,
+    deleteWalkshed: (id: string): boolean => {
+      if (!run || running || !view.shownIds.includes(id)) return false;
+      const keepFeature = (feature: FillFeature) => feature.properties.locationId !== id;
+      setRun({
+        ...run,
+        record: {
+          ...run.record,
+          entries: run.record.entries.filter((entry) => entry.locationId !== id),
+          excludedIds: [
+            ...(run.record.excludedIds ?? []).filter((excludedId) =>
+              locations.some((stop) => stop.id === excludedId),
+            ),
+            id,
+          ],
+        },
+        reply: {
+          ...run.reply,
+          entries: run.reply.entries.filter((entry) => entry.locationId !== id),
+          fill: run.reply.fill.filter(keepFeature),
+        },
+      });
+      setFill((current) => current.filter(keepFeature));
+      setFillIds((current) => current.filter((item) => item !== id));
+      setStreets(null);
+      setStreetIds(null);
+      closeInspection();
+      return true;
+    },
     bufferEligibleIds,
     buffer: (id: string) => {
       if (!run || !bufferEligibleIds.includes(id)) return;
@@ -862,12 +913,12 @@ export function useWalkshed(
       );
       setStatus({ kind: 'done', text: 'Illustrative circular buffer generated.' });
     },
-    fill,
+    fill: shownFill,
     generation,
     snapConnections,
     streets: showStreets ? streets : null,
     state,
-    fillCount: fill.length,
+    fillCount: shownFill.length,
     settings,
     sourceToken: sourceToken.current,
     savedRun: run,
