@@ -53,6 +53,16 @@ Rules:
 - Never invent test counts or cite an empty or unrelated suite as evidence.
 - Never regenerate expected values just to clear a failure. Explain the difference and get the methodology or data owner's approval.
 
+### Before pushing
+
+- A request to push includes running the applicable local checks below before `git push`. Review the full change being pushed and use `docs/validation.md` to identify any additional evidence it requires.
+- For app, map, or demo changes, run `pnpm lint`, `pnpm docs:check`, `pnpm schema:check`, `pnpm test`, `pnpm build`, then `pnpm test:browser`. The build includes `pnpm typecheck`. If Playwright Chromium is missing, run `pnpm exec playwright install chromium` before the browser suite.
+- For UI changes, also inspect the running app at desktop width and at 390 and 320 CSS pixels. Verify keyboard access to the affected controls and report the widths and behavior checked.
+- For offline pipeline, network package, or schema changes, additionally run `python -m pytest pipeline/tests pipeline/tools/tests -q` in the locked Windows Python environment. Before the browser suite, refresh its synthetic network fixture for those changes. For other changes, generate it if missing. Use `python pipeline/tools/package_network.py build-synthetic --release-id synthetic-f01-task52-20261104-e`.
+- For documentation-only changes, run `pnpm docs:check`. When the PR base is known, set `DOCS_CHECK_BASE` for that command to the up-to-date base ref, such as `origin/main`, to exercise the same comparison as PR CI.
+- Fix in-scope failures and rerun the affected checks before pushing. If an applicable check still fails or cannot run, report the blocker and get explicit authorization before proceeding with the push. Report any skipped tests separately.
+- When a PR exists, including a draft PR, verify **Verify foundation** and **Verify offline pipeline** for the latest pushed revision. Report GitHub CI separately from local checks and deployment.
+
 ## Git and publication
 
 - Use a descriptive feature branch for meaningful work. Concurrent tasks need separate checkouts or worktrees with clear ownership.
