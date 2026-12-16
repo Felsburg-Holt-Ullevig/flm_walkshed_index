@@ -102,7 +102,7 @@ type StopEditingProps = {
   onEdit: (id: string, name: string, lng: number, lat: number) => void;
   onStartMove: (location: Location) => void;
   onFinishMove: (save: boolean) => void;
-  walkshedDeletion?: { ids: readonly string[]; remove: (id: string) => void };
+  onRemove: (id: string) => void;
 };
 
 type StopEntryProps = {
@@ -111,7 +111,6 @@ type StopEntryProps = {
   addMode: boolean;
   onToggleAddMode: () => void;
   onImport: (stations: Location[], mode: 'append' | 'replace') => void;
-  onRemove: (id: string) => void;
   onUndo: () => void;
   onClear: () => void;
 };
@@ -127,24 +126,29 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
     const trigger = document.getElementById(`${actionsControl}-trigger-${actionsId}`);
     if (!menu || !trigger) return;
     menu.showPopover();
-    const anchor = trigger.getBoundingClientRect();
-    const { width, height } = menu.getBoundingClientRect();
-    const viewport = document.documentElement;
-    const gap = 4;
-    menu.style.left = `${Math.max(gap, Math.min(anchor.right - width, viewport.clientWidth - width - gap))}px`;
-    const maxTop = viewport.clientHeight - height - gap;
-    const preferredTop =
-      anchor.bottom + gap <= maxTop ? anchor.bottom + gap : anchor.top - height - gap;
-    menu.style.top = `${Math.max(gap, Math.min(preferredTop, maxTop))}px`;
-    menu.querySelector('button')?.focus({ preventScroll: true });
-    const close = (event: Event) => {
-      if (event.target !== menu) menu.hidePopover();
+    const position = (event?: Event) => {
+      if (event?.target === menu || !menu.matches(':popover-open')) return;
+      const anchor = trigger.getBoundingClientRect();
+      const { width, height } = menu.getBoundingClientRect();
+      const viewport = document.documentElement;
+      if (event && (anchor.bottom <= 0 || anchor.top >= viewport.clientHeight)) {
+        menu.hidePopover();
+        return;
+      }
+      const gap = 4;
+      menu.style.left = `${Math.max(gap, Math.min(anchor.right - width, viewport.clientWidth - width - gap))}px`;
+      const maxTop = viewport.clientHeight - height - gap;
+      const preferredTop =
+        anchor.bottom + gap <= maxTop ? anchor.bottom + gap : anchor.top - height - gap;
+      menu.style.top = `${Math.max(gap, Math.min(preferredTop, maxTop))}px`;
     };
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
+    position();
+    menu.querySelector('button')?.focus({ preventScroll: true });
+    window.addEventListener('scroll', position, true);
+    window.addEventListener('resize', position);
     return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', position, true);
+      window.removeEventListener('resize', position);
     };
   }, [actionsControl, actionsId]);
   const focusActions = (id: string) =>
@@ -163,7 +167,6 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
   const undoClearButton = useRef<HTMLButtonElement>(null);
   const addTrigger = useRef<HTMLButtonElement>(null);
   const selectedRow = useRef<HTMLLIElement>(null);
-  const onRemove = props.editOnly ? undefined : props.onRemove;
   const full = props.locations.length >= MAX_LOCATIONS;
   useEffect(() => {
     if (props.selectedId) selectedRow.current?.scrollIntoView({ block: 'nearest' });
@@ -286,7 +289,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
           className="location-list"
           style={listHeight === null ? undefined : { maxHeight: listHeight }}
         >
-          {filtered.map((station) => {
+          {filtered.map((station, index) => {
             const selected = station.id === props.selectedId;
             return (
               <li
@@ -371,32 +374,32 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                     >
                       Move
                     </button>
-                    {props.walkshedDeletion?.ids.includes(station.id) && (
-                      <button
-                        type="button"
-                        disabled={!!props.moving}
-                        onClick={() => {
-                          setActionsId(null);
-                          props.walkshedDeletion?.remove(station.id);
-                          focusActions(station.id);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    )}
-                    {onRemove && (
-                      <button
-                        type="button"
-                        disabled={!!props.moving}
-                        onClick={() => {
-                          setActionsId(null);
-                          onRemove(station.id);
+                    <button
+                      type="button"
+                      disabled={!!props.moving}
+                      onClick={(event) => {
+                        setActionsId(null);
+                        props.onRemove(station.id);
+                        if (!props.editOnly) {
                           addTrigger.current?.focus();
-                        }}
-                      >
-                        Delete
-                      </button>
-                    )}
+                          return;
+                        }
+                        const neighbor = filtered[index + 1] ?? filtered[index - 1];
+                        const summary = event.currentTarget
+                          .closest('details')
+                          ?.querySelector('summary');
+                        requestAnimationFrame(() => {
+                          if (neighbor) focusActions(neighbor.id);
+                          else if (summary?.isConnected) summary.focus();
+                          else
+                            document
+                              .querySelector<HTMLElement>('.analysis-tabs [aria-selected="true"]')
+                              ?.focus();
+                        });
+                      }}
+                    >
+                      Delete
+                    </button>
                   </fieldset>
                 )}
                 {editingId === station.id && (

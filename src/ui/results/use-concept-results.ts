@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TransitDataset, WorkspaceDocument } from '../../application/workspace-document';
 import type { Location } from '../../domain/locations';
 import { illustrativeIndexRows } from './illustrative-index';
@@ -12,6 +12,12 @@ export function useConceptResults(
   auto: boolean,
 ) {
   const [index, setIndex] = useState<WorkspaceDocument['index']>(null);
+  const visibleIndex = useMemo(() => {
+    if (!index) return null;
+    const currentIds = new Set(locations.map(({ id }) => id));
+    const rows = index.rows.filter(({ stationId }) => currentIds.has(stationId));
+    return rows.length === index.rows.length ? index : { ...index, rows };
+  }, [index, locations]);
   const [transit, setTransit] = useState<WorkspaceDocument['transit']>({
     existing: null,
     forecast: null,
@@ -94,7 +100,7 @@ export function useConceptResults(
     setDetailId(null);
   };
   return {
-    index,
+    index: visibleIndex,
     transit,
     setTransit: (kind: 'existing' | 'forecast', file: TransitDataset | null) =>
       setTransit((current) => ({ ...current, [kind]: file })),
@@ -119,17 +125,6 @@ export function useConceptResults(
     setSortDirection,
     detailId,
     setDetailId,
-    deleteScore: (id: string) => {
-      sequence.current++;
-      setRunning(false);
-      setIndex(
-        (current) =>
-          current && {
-            ...current,
-            rows: current.rows.filter((row) => row.stationId !== id),
-          },
-      );
-    },
     reset,
     restore: (document: WorkspaceDocument) => {
       sequence.current++;

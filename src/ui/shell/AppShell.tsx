@@ -630,6 +630,7 @@ export function AppShell() {
     onZoomTo: (stop: Location) => controller.current?.flyTo(stop.lng, stop.lat, undefined, true),
     onEdit: (id: string, name: string, lng: number, lat: number) =>
       dispatch({ type: 'edit', id, name, lng, lat }),
+    onRemove: (id: string) => dispatch({ type: 'remove', id }),
     onStartMove: (stop: Location) => {
       setBoxSelecting(false);
       setAddMode(false);
@@ -815,7 +816,6 @@ export function AppShell() {
                   }}
                   onSelect={selectStation}
                   {...stopEditing}
-                  onRemove={(id) => dispatch({ type: 'remove', id })}
                   onUndo={undo}
                   clearedCount={clearedStopSet?.locations.length ?? 0}
                   onClear={() => {
@@ -867,12 +867,6 @@ export function AppShell() {
                           selectedId={selectedId}
                           moving={moving}
                           onSelect={selectStation}
-                          walkshedDeletion={{
-                            ids: walkshed.panel.running ? [] : readyIds,
-                            remove: (id) => {
-                              if (walkshed.deleteWalkshed(id)) concept.deleteScore(id);
-                            },
-                          }}
                           {...stopEditing}
                         />
                       </details>

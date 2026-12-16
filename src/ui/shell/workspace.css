@@ -865,6 +865,7 @@
 }
 .workspace .clear-stops-controls > button {
   width: 100%;
+  font-size: 0.75rem;
 }
 .workspace .location-list:has(+ .station-list-resize) {
   margin-bottom: 0;
@@ -896,6 +897,9 @@
 }
 .step-navigation {
   padding: 0.7rem 0.75rem;
+}
+.locations + .step-navigation {
+  padding-block-start: 1.05rem;
 }
 .workspace button.next-step {
   position: relative;
@@ -1282,11 +1286,6 @@
   flex: 1;
   border-radius: 0;
 }
-.workspace .budget-mode button[aria-pressed="true"] {
-  background: var(--workspace-blue);
-  color: white;
-  border-color: var(--workspace-blue);
-}
 .workspace .walkshed label {
   font-size: 0.8125rem;
 }
@@ -1615,8 +1614,9 @@
 .budget-mode :where(button) {
   flex: 1;
 }
-.budget-mode :where([aria-pressed="true"]) {
+.workspace .budget-mode button[aria-pressed="true"] {
   background: var(--workspace-heading);
+  color: var(--workspace-ink);
   border-color: var(--workspace-blue);
   font-weight: bold;
 }

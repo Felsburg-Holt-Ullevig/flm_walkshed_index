@@ -36,9 +36,9 @@ explicit illustrative-result metadata. Project validation is implemented in
 `src/adapters/project-file.ts`; unsupported versions fail without modifying the
 workspace. Saved source URLs are identity metadata, not automatic access grants.
 Distance-mode settings and saved runs accept 0.25 to 5 miles. New run requests
-record their budget mode. A run record can also include optional `excludedIds` for stops
-whose walksheds the user deleted. These IDs are absent from saved result entries
-and geometry. Automatic updates skip them until the user explicitly creates walksheds again.
+record their budget mode. Earlier prototype files may include optional `excludedIds`
+for stops whose walksheds were deleted. The reader preserves these exclusions
+through automatic updates until the user explicitly creates walksheds again.
 Readers also accept earlier version-1 requests without
 that field and restore the mode from the saved settings.
 These files are independent of versioned routing packages and do not establish

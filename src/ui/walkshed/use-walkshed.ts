@@ -131,10 +131,13 @@ export function useWalkshed(
   const [fill, setFill] = useState<FillFeature[]>([]);
   const [fillIds, setFillIds] = useState<string[]>([]);
   const shownFill = useMemo(() => {
-    if (!run?.record.excludedIds?.length) return fill;
-    const excluded = new Set(run.record.excludedIds);
-    return fill.filter(({ properties }) => !excluded.has(properties.locationId ?? ''));
-  }, [fill, run]);
+    const currentIds = new Set(locations.map(({ id }) => id));
+    const excluded = new Set(run?.record.excludedIds);
+    return fill.filter(
+      ({ properties: { locationId } }) =>
+        locationId === null || (currentIds.has(locationId) && !excluded.has(locationId)),
+    );
+  }, [fill, locations, run]);
   const [showSnapConnections, setShowSnapConnections] = useState(false);
   const [usageLine, setUsageLine] = useState('');
   const [basemapLine, setBasemapLine] = useState(() => basemapUsageLine(basemapMeasurement()));
@@ -834,34 +837,6 @@ export function useWalkshed(
 
   return {
     panel,
-    deleteWalkshed: (id: string): boolean => {
-      if (!run || running || !view.shownIds.includes(id)) return false;
-      const keepFeature = (feature: FillFeature) => feature.properties.locationId !== id;
-      setRun({
-        ...run,
-        record: {
-          ...run.record,
-          entries: run.record.entries.filter((entry) => entry.locationId !== id),
-          excludedIds: [
-            ...(run.record.excludedIds ?? []).filter((excludedId) =>
-              locations.some((stop) => stop.id === excludedId),
-            ),
-            id,
-          ],
-        },
-        reply: {
-          ...run.reply,
-          entries: run.reply.entries.filter((entry) => entry.locationId !== id),
-          fill: run.reply.fill.filter(keepFeature),
-        },
-      });
-      setFill((current) => current.filter(keepFeature));
-      setFillIds((current) => current.filter((item) => item !== id));
-      setStreets(null);
-      setStreetIds(null);
-      closeInspection();
-      return true;
-    },
     bufferEligibleIds,
     buffer: (id: string) => {
       if (!run || !bufferEligibleIds.includes(id)) return;
