@@ -1508,7 +1508,8 @@
   .map-feedback {
     top: 7rem;
     left: 0.75rem;
-    right: min(14rem, calc(100% - 8rem));
+    /* Clear the map controls column: its right offset, width and a 0.5rem gap. */
+    right: calc(50px + 0.5rem + min(12.5rem, calc(100% - 9.5rem)) + 0.5rem);
   }
   .map-pointer-tools:has(.map-selection-count) ~ .map-feedback {
     top: 10.5rem;

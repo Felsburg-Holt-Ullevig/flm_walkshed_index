@@ -44,6 +44,8 @@ function localPedestrianNetwork(file: string, python: string): Plugin {
 }
 
 export default defineConfig(({ command, mode, isPreview }) => {
+  // Only production builds default to the public layer. `pnpm build:browser-test` builds in
+  // another mode, so the browser tests use stubbed or local sources instead of the live service.
   const publicSource =
     process.env.FLM_PUBLIC_NETWORK_URL ||
     (command === 'build' && mode === 'production' ? defaultPrototypeNetworkUrl : null);

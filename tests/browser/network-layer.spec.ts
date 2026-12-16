@@ -163,7 +163,7 @@ test('shows network only after generation with an independent keyboard layer tog
   await page.keyboard.press('Space');
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   expect(queries).toBe(count);
-  await expect(page.locator('.station-count')).toContainText('1 station');
+  await expect(page.getByLabel('Stop inputs').locator('.station-count')).toHaveText('1 stop added');
   await page.screenshot({ path: 'data/staging/prototype/network-layer-desktop.png' });
   await page.getByRole('button', { name: 'Clear walksheds', exact: true }).click();
   await expect(area(page)).toHaveAttribute('data-network-state', 'walkshed');

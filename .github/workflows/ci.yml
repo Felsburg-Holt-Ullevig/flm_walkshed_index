@@ -63,7 +63,7 @@ jobs:
           python pipeline/tools/package_network.py build-synthetic --release-id synthetic-f01-task52-20261104-e
           pnpm schema:check
           pnpm test
-          pnpm build
+          pnpm build:browser-test
           pnpm exec playwright install chromium
           pnpm test:browser
 

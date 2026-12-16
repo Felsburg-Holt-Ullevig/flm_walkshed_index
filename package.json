@@ -12,6 +12,7 @@
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p tsconfig.domain.json && tsc -p tsconfig.tests.json",
     "build": "pnpm typecheck && vite build",
+    "build:browser-test": "pnpm typecheck && vite build --mode browser-test",
     "preview": "vite preview",
     "lint": "biome check .",
     "format": "biome check --write .",

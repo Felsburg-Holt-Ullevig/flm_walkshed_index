@@ -27,10 +27,11 @@ test('walking legend identifies light-green trails and follows basemap visibilit
   expect(before?.width).toBe((await layers.boundingBox())?.width);
   await layers.click();
   await expect(layers).toHaveAttribute('aria-expanded', 'true');
-  expect((await legend.boundingBox())?.y).toBeGreaterThan(before?.y ?? 0);
+  // The legend stays in place above Layers; the layer options open below the button.
+  expect((await legend.boundingBox())?.y).toBeCloseTo(before?.y ?? Number.NaN, 0);
   await layers.click();
   await expect(legend.locator(':scope > div > p')).toHaveText([
-    'Station',
+    'Stop',
     'Walkshed',
     'Pedestrian network',
     'Trails',
