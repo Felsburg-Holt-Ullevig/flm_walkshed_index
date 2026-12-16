@@ -3,7 +3,6 @@ import { parseCoordinates } from '../../domain/coordinates';
 import { type Location, MAX_LOCATIONS } from '../../domain/locations';
 import { Modal } from '../workspace/Modal';
 import { StationUpload } from './StationUpload';
-import { TestStationInputs } from './TestStationInputs';
 
 function StationForm({
   location,
@@ -114,7 +113,6 @@ type StopEntryProps = {
   redoChange: string | undefined;
   onToggleAddMode: () => void;
   onImport: (stations: Location[], mode: 'append' | 'replace') => void;
-  onReplaceTestStations: (stations: readonly Location[], presetIds: ReadonlySet<string>) => void;
   onRemove: (id: string) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -125,6 +123,8 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
   const [uploadOpen, setUploadOpen] = useState(false);
   const [actionsId, setActionsId] = useState<string | null>(null);
   const actionsControl = useId();
+  const focusActions = (id: string) =>
+    document.getElementById(`${actionsControl}-trigger-${id}`)?.focus();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const list = useRef<HTMLOListElement>(null);
@@ -137,7 +137,6 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
   }, [props.locations.length]);
   const [confirmClear, setConfirmClear] = useState(false);
   const addTrigger = useRef<HTMLButtonElement>(null);
-  const editTrigger = useRef<HTMLButtonElement>(null);
   const selectedRow = useRef<HTMLLIElement>(null);
   const onRemove = props.editOnly ? undefined : props.onRemove;
   const full = props.locations.length >= MAX_LOCATIONS;
@@ -161,9 +160,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
   }, [filtered.length]);
   return (
     <section className="locations" aria-label={props.editOnly ? 'Edit stops' : 'Stop inputs'}>
-      {props.editOnly ? (
-        <h3>Edit stops</h3>
-      ) : (
+      {!props.editOnly && (
         <>
           <p className="hint step-instruction">
             Add stops on the map, upload a file, or load a test example.
@@ -270,93 +267,102 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                 data-selected={selected || undefined}
                 data-checked={props.checkedIds.includes(station.id) || undefined}
               >
-                <button
-                  type="button"
-                  className="location-row"
-                  aria-pressed={selected}
-                  onClick={() => props.onSelect(selected ? null : station.id)}
-                >
-                  <span className="location-number" aria-hidden="true">
-                    {props.locations.indexOf(station) + 1}
-                  </span>
-                  <span className="location-name">{station.name}</span>
-                </button>
-                {selected && editingId !== station.id && (
-                  <div className="button-row location-actions">
-                    <button type="button" onClick={() => props.onZoomTo(station)}>
+                <div className="stop-row">
+                  <button
+                    type="button"
+                    className="location-row"
+                    aria-pressed={selected}
+                    onClick={() => props.onSelect(selected ? null : station.id)}
+                  >
+                    <span className="location-number" aria-hidden="true">
+                      {props.locations.indexOf(station) + 1}
+                    </span>
+                    <span className="location-name">{station.name}</span>
+                  </button>
+                  <button
+                    id={`${actionsControl}-trigger-${station.id}`}
+                    className="stop-action-trigger"
+                    type="button"
+                    aria-label={`Actions for ${station.name}`}
+                    aria-expanded={actionsId === station.id}
+                    aria-controls={actionsId === station.id ? actionsControl : undefined}
+                    onClick={() => {
+                      setEditingId(null);
+                      setActionsId(actionsId === station.id ? null : station.id);
+                    }}
+                  >
+                    <span aria-hidden="true">⋯</span>
+                  </button>
+                </div>
+                {actionsId === station.id && (
+                  <fieldset
+                    id={actionsControl}
+                    aria-label="Stop actions"
+                    className="button-row location-actions stop-action-options"
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Escape') return;
+                      event.stopPropagation();
+                      setActionsId(null);
+                      focusActions(station.id);
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionsId(null);
+                        props.onZoomTo(station);
+                        focusActions(station.id);
+                      }}
+                    >
                       Zoom to
                     </button>
                     <button
-                      ref={editTrigger}
                       type="button"
-                      aria-label={`Actions for ${station.name}`}
-                      aria-expanded={actionsId === station.id}
-                      aria-controls={actionsId === station.id ? actionsControl : undefined}
-                      onClick={() => setActionsId(actionsId === station.id ? null : station.id)}
+                      disabled={!!props.moving}
+                      onClick={() => {
+                        setActionsId(null);
+                        setEditingId(station.id);
+                      }}
                     >
-                      <span aria-hidden="true">⋯</span>
+                      Edit
                     </button>
-                    {actionsId === station.id && (
-                      <fieldset
-                        id={actionsControl}
-                        aria-label="Stop actions"
-                        className="button-row stop-action-options"
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') {
-                            event.stopPropagation();
-                            setActionsId(null);
-                            editTrigger.current?.focus();
-                          }
+                    <button
+                      type="button"
+                      disabled={!!props.moving}
+                      onClick={() => {
+                        setActionsId(null);
+                        props.onStartMove(station);
+                        focusActions(station.id);
+                      }}
+                    >
+                      Move
+                    </button>
+                    {onRemove && (
+                      <button
+                        type="button"
+                        disabled={!!props.moving}
+                        onClick={() => {
+                          setActionsId(null);
+                          onRemove(station.id);
+                          addTrigger.current?.focus();
                         }}
                       >
-                        <button
-                          type="button"
-                          disabled={!!props.moving}
-                          onClick={() => {
-                            setActionsId(null);
-                            setEditingId(station.id);
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!!props.moving}
-                          onClick={() => {
-                            setActionsId(null);
-                            props.onStartMove(station);
-                          }}
-                        >
-                          Move
-                        </button>
-                        {onRemove && (
-                          <button
-                            type="button"
-                            disabled={!!props.moving}
-                            onClick={() => {
-                              setActionsId(null);
-                              onRemove(station.id);
-                              addTrigger.current?.focus();
-                            }}
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </fieldset>
+                        Delete
+                      </button>
                     )}
-                  </div>
+                  </fieldset>
                 )}
-                {selected && editingId === station.id && (
+                {editingId === station.id && (
                   <StationForm
                     location={station}
                     onSave={(name, lng, lat) => {
                       props.onEdit(station.id, name, lng, lat);
                       setEditingId(null);
-                      requestAnimationFrame(() => editTrigger.current?.focus());
+                      focusActions(station.id);
                     }}
                     onCancel={() => {
                       setEditingId(null);
-                      requestAnimationFrame(() => editTrigger.current?.focus());
+                      focusActions(station.id);
                     }}
                   />
                 )}
@@ -483,14 +489,6 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
               </div>
             </Modal>
           )}
-          <TestStationInputs
-            locations={props.locations}
-            moving={!!props.moving}
-            onReplace={(stations, presetIds) => {
-              setFilter('');
-              props.onReplaceTestStations(stations, presetIds);
-            }}
-          />
         </>
       )}
     </section>

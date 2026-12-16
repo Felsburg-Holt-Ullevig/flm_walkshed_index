@@ -283,14 +283,20 @@ test('editing, deleting and undoing a location updates the results', async ({ pa
   await builtOne(page);
   await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await page.locator('.location-row').first().click();
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const lat = page.getByLabel('Latitude');
   await lat.fill(String(A.lat + 0.0001));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.stale-banner')).toHaveCount(0);
 
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
   await page.getByRole('button', { name: /^Undo/ }).click();
@@ -400,6 +406,10 @@ async function clickStreet(page: Page, dx: number, dy: number) {
   await expect(async () => {
     // A missed click clears the selection, which hides Zoom to, so select again each time.
     await page.locator('.location-row').first().click();
+    await page
+      .locator('.location-list li[data-selected=true]:visible')
+      .getByRole('button', { name: /^Actions for / })
+      .click();
     await page.getByRole('button', { name: 'Zoom to' }).click();
     await page.waitForTimeout(3500);
     const box = await page.getByTestId('map').boundingBox();

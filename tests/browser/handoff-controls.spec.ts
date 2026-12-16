@@ -139,7 +139,10 @@ test('workflow bar labels each panel and preserves station edits and settings', 
 
   const firstStation = page.locator('.location-list li:visible').first();
   await firstStation.locator('.location-row').click();
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await firstStation.getByRole('button', { name: 'Edit', exact: true }).click();
   await firstStation.getByLabel('Name', { exact: true }).fill('Updated station');
   await firstStation.getByRole('button', { name: 'Save', exact: true }).click();
@@ -418,8 +421,14 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   ).toHaveCount(0);
   await expect(page.locator('.score-ramp span').last()).toHaveCSS(
     'background-color',
-    'rgb(40, 70, 121)',
+    'rgb(166, 54, 3)',
   );
+  await scoreSelector.selectOption('component-0');
+  await expect(scoreKey.locator('span').last()).toHaveCSS('background-color', 'rgb(8, 81, 156)');
+  await scoreSelector.selectOption('component-2');
+  await expect(scoreKey.locator('span').last()).toHaveCSS('background-color', 'rgb(84, 39, 143)');
+  await scoreSelector.selectOption('component-1');
+  await expect(scores).toHaveText(originalScores);
   await page.screenshot({ path: `${evidence}/wf07.png`, fullPage: true });
   const stationB = page.locator('.comparison-table tbody tr').filter({ hasText: 'Station B' });
   const stationBScore = await stationB.locator('td.score-overall').textContent();
@@ -574,6 +583,7 @@ test('automatic updates and invalid project protect current workspace', async ({
   });
   await expect(page.getByRole('dialog')).toContainText('incompatible');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator('summary').getByText('Edit stops', { exact: true }).press('Enter');
   await expect(page.locator('.location-list li:visible')).toHaveCount(3);
 });
 test('narrow layout and upload dialog remain usable without page overflow', async ({ page }) => {
@@ -857,9 +867,12 @@ test('edits an existing stop from Create Walksheds without enabling bulk import'
 }) => {
   await stations(page);
   await generate(page);
+  const editSummary = page.locator('summary').getByText('Edit stops', { exact: true });
   const editStops = page.getByRole('region', { name: 'Edit stops', exact: true });
+  await expect(editStops).toBeHidden();
+  await editSummary.press('Enter');
   await expect(editStops.getByRole('button', { name: 'Upload File' })).toHaveCount(0);
-  await editStops.getByRole('button', { name: 'Station A', exact: true }).click();
+  await expect(editStops.getByRole('button', { name: 'Actions for Station A' })).toBeVisible();
   await editStops.getByRole('button', { name: 'Actions for Station A' }).press('Enter');
   await editStops.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
   await editStops.getByLabel('Name', { exact: true }).fill('Revised stop');
@@ -872,4 +885,42 @@ test('edits an existing stop from Create Walksheds without enabling bulk import'
   await page.locator('.maplibregl-canvas').click({ position: { x: 450, y: 300 } });
   await editStops.getByRole('button', { name: 'Cancel move' }).press('Enter');
   await expect(editStops.getByRole('button', { name: 'Revised stop', exact: true })).toBeVisible();
+});
+
+test('keeps workflow settings at the sidebar footer and exposes actions on unselected stops', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1043, height: 751 });
+  await stations(page);
+  const developer = page.locator('.dev-settings > summary');
+  const expectFooterAboveDeveloper = async (selector: string) => {
+    const [footer, settings] = await Promise.all([
+      page.locator(selector).boundingBox(),
+      developer.boundingBox(),
+    ]);
+    if (!footer || !settings) throw Error('Missing sidebar footer');
+    expect(Math.abs(footer.y + footer.height - settings.y)).toBeLessThanOrEqual(2);
+  };
+  await expectFooterAboveDeveloper('.examples-footer');
+  const first = page.locator('#analysis-panel-stations .location-list li').first();
+  await expect(first.locator('.location-row')).toHaveAttribute('aria-pressed', 'false');
+  await first.getByRole('button', { name: 'Actions for Station A' }).press('Enter');
+  await expect(first.getByRole('group', { name: 'Stop actions' }).getByRole('button')).toHaveText([
+    'Zoom to',
+    'Edit',
+    'Move',
+    'Delete',
+  ]);
+  await first.getByRole('button', { name: 'Edit', exact: true }).press('Escape');
+  await expect(first.getByRole('button', { name: 'Actions for Station A' })).toBeFocused();
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await expectFooterAboveDeveloper('#analysis-panel-walksheds .workflow-footer');
+  await expect(page.getByRole('region', { name: 'Edit stops' })).toBeHidden();
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await expectFooterAboveDeveloper('#analysis-panel-index .workflow-footer');
+  const advanced = page.locator('.optional-transit > summary');
+  await expect(advanced).toHaveCSS(
+    'font-weight',
+    await developer.evaluate((el) => getComputedStyle(el).fontWeight),
+  );
 });

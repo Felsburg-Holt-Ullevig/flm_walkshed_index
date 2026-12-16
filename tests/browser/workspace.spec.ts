@@ -59,7 +59,10 @@ test('edits with keyboard, rejects invalid coordinates and preserves stations on
   page,
 }) => {
   await addStation(page, '39.7', '-105', 'Station 1');
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
   await page.getByLabel('Latitude', { exact: true }).fill('39.7');
@@ -80,13 +83,19 @@ test('a map move is a draft until saved and Escape restores the original positio
 }) => {
   await addStation(page);
   const coords = page.locator('.location-coords');
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   const original = await coords.textContent();
   await page.locator('.maplibregl-canvas').click({ position: { x: 400, y: 250 } });
   await expect(coords).not.toHaveText(original ?? '');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).toHaveText(original ?? '');
   await page.keyboard.press('Escape');
@@ -209,6 +218,10 @@ test('Help returns focus and the workspace reflows at zoom-equivalent widths', a
 test('selecting an offscreen station pans to it without changing the zoom', async ({ page }) => {
   await addStation(page);
   await addStation(page, '40.1', '-105.2', 'North');
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
   await expect
     .poll(async () => {

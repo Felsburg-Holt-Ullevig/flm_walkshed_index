@@ -4,6 +4,7 @@ import {
   bandColorExpression,
   SCORE_COLORS,
   scoreColor,
+  scorePalette,
   WALKSHED_DOWNLOADED_LAYER_ID,
   WALKSHED_DOWNLOADED_SOURCE_ID,
   WALKSHED_FILL_LAYER_ID,
@@ -68,11 +69,22 @@ describe('walkshedOverlay', () => {
   });
 
   it('uses five score ranges and distinguishes zero from missing', () => {
-    expect([0, 20, 40, 60, 80].map(scoreColor)).toEqual(SCORE_COLORS);
-    expect([19, 39, 59, 79, 99].map(scoreColor)).toEqual(SCORE_COLORS);
+    expect([0, 20, 40, 60, 80].map((score) => scoreColor(score))).toEqual(SCORE_COLORS);
+    expect([19, 39, 59, 79, 99].map((score) => scoreColor(score))).toEqual(SCORE_COLORS);
     expect(scoreColor(100)).toBe(SCORE_COLORS.at(-1));
     expect(scoreColor(null)).toBeUndefined();
     expect(scoreColor(undefined)).toBeUndefined();
+  });
+
+  it('uses ascending five-class ColorBrewer palettes for the individual sub-indices', () => {
+    const names = ['component-0', 'component-1', 'component-2'];
+    expect(new Set(names.map((name) => scorePalette(name).at(-1))).size).toBe(3);
+    for (const name of names) {
+      const palette = scorePalette(name);
+      expect([0, 20, 40, 60, 100].map((score) => scoreColor(score, palette))).toEqual(palette);
+      expect(palette).toHaveLength(5);
+    }
+    expect(scorePalette('overall')).toEqual(SCORE_COLORS);
   });
 
   it('draws cased street layers above the basemap and outlines the inspected street', () => {

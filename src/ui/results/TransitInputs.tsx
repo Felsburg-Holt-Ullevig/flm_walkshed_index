@@ -21,10 +21,8 @@ export function TransitInputs({
     }
   };
   return (
-    <details className="optional-transit">
-      <summary>
-        <span className="advanced-settings-label">Advanced settings</span>
-      </summary>
+    <details className="optional-transit workflow-disclosure">
+      <summary>Advanced settings</summary>
       <h3>Optional Transit Data</h3>
       {(['existing', 'forecast'] as const).map((kind) => {
         const file = state.transit[kind];

@@ -10,12 +10,27 @@ const BAND_COLORS = ['#475569', '#64748b', '#94a3b8'];
 const FILL_OPACITY = 0.18;
 const SCORE_FILL_OPACITY = 0.62;
 export const SCORE_COLORS = ['#91c5eb', '#5aaddd', '#2e86c2', '#15558e', '#284679'];
+// ColorBrewer five-class sequential palettes by Cynthia Brewer, Mark Harrower,
+// and the Pennsylvania State University: https://colorbrewer2.org/
+const SUB_INDEX_PALETTES: Readonly<Record<string, readonly string[]>> = {
+  'component-0': ['#eff3ff', '#bdd7e7', '#6baed6', '#3182bd', '#08519c'],
+  'component-1': ['#feedde', '#fdbe85', '#fd8d3c', '#e6550d', '#a63603'],
+  'component-2': ['#f2f0f7', '#cbc9e2', '#9e9ac8', '#756bb1', '#54278f'],
+};
+
+export function scorePalette(index: string): readonly string[] {
+  return SUB_INDEX_PALETTES[index] ?? SCORE_COLORS;
+}
+
 export const SCORE_BAND_SIZE = 100 / SCORE_COLORS.length;
 
-export function scoreColor(score: number | null | undefined) {
+export function scoreColor(
+  score: number | null | undefined,
+  palette: readonly string[] = SCORE_COLORS,
+) {
   if (score == null || !Number.isFinite(score)) return undefined;
   const band = Math.max(0, Math.min(SCORE_COLORS.length - 1, Math.floor(score / SCORE_BAND_SIZE)));
-  return SCORE_COLORS[band];
+  return palette[band];
 }
 
 export const WALKSHED_STREETS_SOURCE_ID = 'app-walkshed-streets';

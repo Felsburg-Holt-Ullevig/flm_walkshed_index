@@ -402,12 +402,10 @@
   left: 3px;
 }
 .resize-handle--results::after {
-  width: 52px;
-  height: 6px;
-  left: calc(50% - 26px);
-  top: calc(50% - 3px);
-  background: transparent;
-  border-block: 2px solid var(--workspace-blue);
+  width: 36px;
+  height: 2px;
+  left: calc(50% - 18px);
+  top: calc(50% - 1px);
 }
 .workspace-map-controls > button {
   box-shadow: 0 2px 8px #0002;
@@ -584,36 +582,46 @@
   padding: 0.55rem 0.75rem 0.7rem;
 }
 @media (min-width: 48.01rem) {
-  #sidebar-content {
-    height: calc(100% - 43px);
-    overflow-y: auto;
-  }
-  .workspace .panel:has(.dev-settings[open]) #sidebar-content {
-    height: auto;
-  }
-  #analysis-panel-stations {
-    height: 100%;
-  }
-  #analysis-panel-stations .locations:not(:has(.station-list-resize[aria-expanded="true"])) {
+  .workspace .panel {
     display: flex;
     flex-direction: column;
-    max-height: calc(100% - 32px - 1.5rem);
+  }
+  #sidebar-content {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
   }
-  #analysis-panel-stations .locations > :not(.location-list) {
+  #sidebar-content > [role="tabpanel"]:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .workflow-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .workflow-footer {
     flex-shrink: 0;
+    max-height: 48%;
+    overflow-y: auto;
+  }
+  .developer-footer {
+    flex-shrink: 0;
+    max-height: 43%;
+    overflow-y: auto;
   }
   #analysis-panel-stations .location-list {
     min-height: 4.5rem;
   }
 }
-.dev-settings {
+:is(.dev-settings, .workflow-disclosure) {
   border-top: 1px solid var(--workspace-line);
   background: var(--workspace-soft);
   overflow-wrap: anywhere;
   font-size: 0.8125rem;
 }
-.dev-settings > summary {
+:is(.dev-settings, .workflow-disclosure) > summary {
   cursor: pointer;
   padding: 10px 12px;
   font-weight: 600;
@@ -1017,7 +1025,7 @@
   border: 1px solid var(--workspace-line);
   border-radius: 4px;
 }
-:is(.advanced-settings, .optional-transit) > summary {
+:is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure))) > summary {
   display: grid;
   align-items: center;
   min-height: 44px;
@@ -1027,10 +1035,11 @@
   cursor: pointer;
   border-radius: 3px;
 }
-:is(.advanced-settings, .optional-transit) > summary::-webkit-details-marker {
+:is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure)))
+  > summary::-webkit-details-marker {
   display: none;
 }
-:is(.advanced-settings, .optional-transit) > summary::before {
+:is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure))) > summary::before {
   content: "";
   position: absolute;
   left: 0.7rem;
@@ -1041,23 +1050,25 @@
   border-bottom: 2px solid currentColor;
   transform: translateY(-50%) rotate(-45deg);
 }
-:is(.advanced-settings, .optional-transit)[open] > summary::before {
+:is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure)))[open]
+  > summary::before {
   transform: translateY(-65%) rotate(45deg);
 }
-:is(.advanced-settings, .optional-transit) > summary:hover {
+:is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure))) > summary:hover {
   background: var(--workspace-soft);
 }
-:is(.advanced-settings, .optional-transit) > summary:focus-visible {
+:is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure)))
+  > summary:focus-visible {
   outline-offset: -3px;
 }
 .advanced-settings-label {
   font-size: 0.8125rem;
   font-weight: 600;
 }
-:is(.advanced-settings, .optional-transit)[open] {
+:is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure)))[open] {
   padding-bottom: 0.45rem;
 }
-:is(.advanced-settings, .optional-transit) > :not(summary) {
+:is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure))) > :not(summary) {
   margin-inline: 0.55rem;
 }
 .workspace .time-slider {
@@ -1898,13 +1909,51 @@
   padding: 0;
   border: 0;
 }
-@media (min-width: 48.01rem) {
-  #sidebar-content {
-    height: calc(100% - 82px);
-  }
-}
 @media (max-width: 48rem) {
   .map-feedback {
     left: 4.25rem;
   }
+}
+
+.workspace .examples-footer {
+  padding: 0.55rem 0.75rem 0.7rem;
+}
+.workspace .examples-footer .test-stations {
+  margin-top: 0;
+}
+.workspace .workflow-disclosure.optional-transit {
+  margin: 0;
+  border-radius: 0;
+  border-inline: 0;
+  border-bottom: 0;
+}
+.workflow-disclosure > :not(summary) {
+  margin-inline: 0.75rem;
+}
+.workflow-disclosure > .locations {
+  margin-inline: 0;
+}
+.walkshed-settings-footer .advanced-settings {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+}
+.stop-row {
+  display: flex;
+  align-items: stretch;
+}
+.workspace .stop-row .location-row {
+  min-width: 0;
+  flex: 1;
+}
+.workspace .stop-row .stop-action-trigger {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.workspace .stop-row .stop-action-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--workspace-soft);
 }

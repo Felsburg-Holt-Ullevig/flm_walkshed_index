@@ -64,7 +64,10 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   const row = items(page).first();
   await expect(row).toHaveAttribute('data-selected', 'true');
   await expect(row.locator('.location-coords')).toHaveCount(0);
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   const coords = page.locator('.move-notice .location-coords');
   const start = await coords.textContent();
@@ -86,17 +89,26 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(items(page)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Undo: move Stop 1' })).toBeEnabled();
   await page.getByRole('button', { name: /^Undo/ }).click();
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).toHaveText(start ?? '');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Redo/ }).click();
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).not.toHaveText(start ?? '');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
   await page.getByLabel('Name', { exact: true }).fill('Union Station');
@@ -105,7 +117,10 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(row).toContainText('Union Station');
 
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel('Latitude')).toHaveValue('39.75300');
   await expect(page.getByLabel('Longitude')).toHaveValue('-105.00020');
@@ -114,7 +129,10 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('in or near Colorado');
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(items(page)).toHaveCount(0);
   await page.locator('body').press('Control+z');

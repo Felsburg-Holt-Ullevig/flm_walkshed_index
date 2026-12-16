@@ -533,6 +533,10 @@ test('retains streets for both walksheds and returns to loaded areas without dis
   await importStation(page, 'Far station', '39.0605', '-108.4995');
   const first = page.locator('.location-row').first();
   await first.click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
   await generate(page);
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '2');
@@ -542,6 +546,10 @@ test('retains streets for both walksheds and returns to loaded areas without dis
   await page.getByRole('tab', { name: '1 Add Stops' }).click();
   const far = page.locator('.location-row').filter({ hasText: 'Far station' });
   await far.click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
   await expect
     .poll(async () => Number(await area(page).getAttribute('data-network-count')))
@@ -549,12 +557,20 @@ test('retains streets for both walksheds and returns to loaded areas without dis
   const combined = await area(page).getAttribute('data-network-count');
   const loadedQueries = queries;
   await first.click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
   // Let the documented viewport debounce expire; returning must not issue a request.
   await page.waitForTimeout(650);
   await expect(area(page)).toHaveAttribute('data-network-count', combined ?? '');
   expect(queries).toBe(loadedQueries);
   await far.click();
+  await page
+    .locator('.location-list li[data-selected=true]:visible')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
   await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
   await page.waitForTimeout(650);
   expect(queries).toBe(loadedQueries);

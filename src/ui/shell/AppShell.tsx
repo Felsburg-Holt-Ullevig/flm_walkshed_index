@@ -33,6 +33,7 @@ import { type Place, zoomFor } from '../../domain/place-search';
 import { DEFAULT_WORKSPACE_SETTINGS } from '../../domain/walkshed/input-mode';
 import { locationsOverlay } from '../locations/overlay';
 import { StationInputs } from '../locations/StationInputs';
+import { TestStationInputs } from '../locations/TestStationInputs';
 import { mergeOverlays } from '../map/compose-style';
 import type { BasemapState, LocationInteraction, MapController, MapViewport } from '../map/MapView';
 import { NetworkDisplayStatus } from '../map/NetworkDisplayStatus';
@@ -48,14 +49,14 @@ import { PlaceSearch } from '../search/PlaceSearch';
 import { DeveloperSettings } from '../walkshed/DeveloperSettings';
 import {
   SCORE_BAND_SIZE,
-  SCORE_COLORS,
   scoreColor,
+  scorePalette,
   WALKSHED_INSPECT_LAYER_IDS,
   walkshedOverlay,
 } from '../walkshed/overlay';
 import { StreetInspector } from '../walkshed/StreetInspector';
 import { useWalkshed } from '../walkshed/use-walkshed';
-import { WalkshedPanel } from '../walkshed/WalkshedPanel';
+import { WalkshedOptionalSettings, WalkshedPanel } from '../walkshed/WalkshedPanel';
 import { Modal } from '../workspace/Modal';
 import { ProjectMenu } from '../workspace/ProjectMenu';
 import { ResizeHandle } from '../workspace/ResizeHandle';
@@ -126,6 +127,7 @@ export function AppShell() {
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState<'walksheds' | 'results' | null>(null);
   const [bufferId, setBufferId] = useState<string | null>(null);
+  const [exampleRevision, setExampleRevision] = useState(0);
   const [clearedStops, setClearedStops] = useState<number | null>(null);
   const resultsToggle = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -234,6 +236,9 @@ export function AppShell() {
     setLayers(document.view.layers);
     setSidebarOpen(document.view.sidebarOpen);
     setAnalysisTab('stations');
+    sidebarRef.current?.querySelectorAll('.workflow-body').forEach((body) => {
+      body.scrollTo({ top: 0 });
+    });
     sidebarRef.current?.scrollTo({ top: 0 });
     setResultsOpen(document.view.resultsOpen);
     setSidebarWidth(document.view.sidebarWidth);
@@ -378,7 +383,7 @@ export function AppShell() {
           concept.mappedIndex === 'overall'
             ? row.overall
             : row.components[Number(concept.mappedIndex.split('-')[1])];
-        const color = scoreColor(score);
+        const color = scoreColor(score, scorePalette(concept.mappedIndex));
         return color ? [{ id: row.stationId, color }] : [];
       }),
     });
@@ -555,6 +560,7 @@ export function AppShell() {
       : walkshed.panel.stale || concept.stale
         ? 'Out of date'
         : '';
+  const mappedPalette = scorePalette(concept.mappedIndex);
   const mappedSubIndex = COMPARISON_SUB_INDICES.find(({ key }) => key === concept.mappedIndex);
   const selectedCount = resultsOpen ? concept.selected.length : 0;
   const extentLabel =
@@ -599,6 +605,9 @@ export function AppShell() {
     setAnalysisTab(tab);
     if (tab !== 'stations') setAddMode(false);
     setMoving(null);
+    sidebarRef.current?.querySelectorAll('.workflow-body').forEach((body) => {
+      body.scrollTo({ top: 0 });
+    });
     sidebarRef.current?.scrollTo({ top: 0 });
   };
   const stopEditing = {
@@ -759,62 +768,75 @@ export function AppShell() {
               hidden={analysisTab !== 'stations'}
               className="workflow-step"
             >
-              <StationInputs
-                locations={locations}
-                checkedIds={concept.selected}
-                selectedId={selectedId}
-                addMode={addMode}
-                moving={moving}
-                undoChange={undoChange(history)}
-                redoChange={redoChange(history)}
-                onToggleAddMode={() => {
-                  setBoxSelecting(false);
-                  setLayers((current) => ({ ...current, stations: true }));
-                  setAddMode(!addMode);
-                  if (!addMode && isNarrow())
-                    document.querySelector('.map-area')?.scrollIntoView({ block: 'nearest' });
-                }}
-                onImport={(stations, mode) => {
-                  dispatch({ type: 'import', locations: stations, mode });
-                  if (mode === 'replace') {
+              <div className="workflow-body">
+                <StationInputs
+                  key={exampleRevision}
+                  locations={locations}
+                  checkedIds={concept.selected}
+                  selectedId={selectedId}
+                  addMode={addMode}
+                  moving={moving}
+                  undoChange={undoChange(history)}
+                  redoChange={redoChange(history)}
+                  onToggleAddMode={() => {
+                    setBoxSelecting(false);
+                    setLayers((current) => ({ ...current, stations: true }));
+                    setAddMode(!addMode);
+                    if (!addMode && isNarrow())
+                      document.querySelector('.map-area')?.scrollIntoView({ block: 'nearest' });
+                  }}
+                  onImport={(stations, mode) => {
+                    dispatch({ type: 'import', locations: stations, mode });
+                    if (mode === 'replace') {
+                      walkshed.panel.onClear();
+                      concept.reset();
+                    }
+                    setSelectedId(null);
+                    setAddMode(false);
+                    setMoving(null);
+                    setLayers((current) => ({ ...current, stations: true }));
+                    navigate((map) =>
+                      map.fitLocations(mode === 'append' ? [...locations, ...stations] : stations),
+                    );
+                  }}
+                  onSelect={selectStation}
+                  {...stopEditing}
+                  onRemove={(id) => dispatch({ type: 'remove', id })}
+                  onUndo={undo}
+                  onRedo={redo}
+                  clearNotice={clearedStops === null ? null : { count: clearedStops, undo }}
+                  onClear={() => {
+                    const count = locations.length;
+                    dispatch({ type: 'clear' });
                     walkshed.panel.onClear();
                     concept.reset();
-                  }
-                  setSelectedId(null);
-                  setAddMode(false);
-                  setMoving(null);
-                  setLayers((current) => ({ ...current, stations: true }));
-                  navigate((map) =>
-                    map.fitLocations(mode === 'append' ? [...locations, ...stations] : stations),
-                  );
-                }}
-                onReplaceTestStations={(stations, presetIds) => {
-                  dispatch({ type: 'replace-test-stations', locations: stations, presetIds });
-                  setSelectedId(null);
-                  setAddMode(false);
-                  setLayers((current) => ({ ...current, stations: true }));
-                  navigate((map) => map.fitLocations(stations));
-                }}
-                onSelect={selectStation}
-                {...stopEditing}
-                onRemove={(id) => dispatch({ type: 'remove', id })}
-                onUndo={undo}
-                onRedo={redo}
-                clearNotice={clearedStops === null ? null : { count: clearedStops, undo }}
-                onClear={() => {
-                  const count = locations.length;
-                  dispatch({ type: 'clear' });
-                  walkshed.panel.onClear();
-                  concept.reset();
-                  setAddMode(false);
-                  setSelectedId(null);
-                  setNotice(null);
-                  setClearedStops(count);
-                }}
-              />
-              {locations.length > 0 && !moving && (
-                <NextStep label="Create Walksheds" onClick={() => revealAnalysisTab('walksheds')} />
-              )}
+                    setAddMode(false);
+                    setSelectedId(null);
+                    setNotice(null);
+                    setClearedStops(count);
+                  }}
+                />
+                {locations.length > 0 && !moving && (
+                  <NextStep
+                    label="Create Walksheds"
+                    onClick={() => revealAnalysisTab('walksheds')}
+                  />
+                )}
+              </div>
+              <div className="workflow-footer examples-footer">
+                <TestStationInputs
+                  locations={locations}
+                  moving={!!moving}
+                  onReplace={(stations, presetIds) => {
+                    dispatch({ type: 'replace-test-stations', locations: stations, presetIds });
+                    setExampleRevision((revision) => revision + 1);
+                    setSelectedId(null);
+                    setAddMode(false);
+                    setLayers((current) => ({ ...current, stations: true }));
+                    navigate((map) => map.fitLocations(stations));
+                  }}
+                />
+              </div>
             </div>
             <div
               id="analysis-panel-walksheds"
@@ -822,31 +844,44 @@ export function AppShell() {
               aria-labelledby="analysis-tab-walksheds"
               hidden={analysisTab !== 'walksheds'}
             >
-              <WalkshedPanel
-                {...panelProps}
-                networkStatus={
-                  <NetworkDisplayStatus network={network} generating={walkshed.panel.running} />
-                }
-                exportAction={{
-                  enabled: eligibleExportIds.length > 0,
-                  open: () => setExportOpen('walksheds'),
-                }}
-                bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
-              />
-              {analysisTab === 'walksheds' && locations.length > 0 && (
-                <StationInputs
-                  editOnly
-                  locations={locations}
-                  checkedIds={concept.selected}
-                  selectedId={selectedId}
-                  moving={moving}
-                  onSelect={selectStation}
-                  {...stopEditing}
+              <div className="workflow-body">
+                <WalkshedPanel
+                  {...panelProps}
+                  networkStatus={
+                    <NetworkDisplayStatus network={network} generating={walkshed.panel.running} />
+                  }
+                  exportAction={{
+                    enabled: eligibleExportIds.length > 0,
+                    open: () => setExportOpen('walksheds'),
+                  }}
+                  bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
                 />
-              )}
-              {canRunIndex && network.kind === 'ready' && !!network.collection?.features.length && (
-                <NextStep label="Run Index Analysis" onClick={() => revealAnalysisTab('index')} />
-              )}
+                {canRunIndex &&
+                  network.kind === 'ready' &&
+                  !!network.collection?.features.length && (
+                    <NextStep
+                      label="Run Index Analysis"
+                      onClick={() => revealAnalysisTab('index')}
+                    />
+                  )}
+              </div>
+              <div className="workflow-footer">
+                {analysisTab === 'walksheds' && locations.length > 0 && (
+                  <details className="workflow-disclosure">
+                    <summary>Edit stops</summary>
+                    <StationInputs
+                      editOnly
+                      locations={locations}
+                      checkedIds={concept.selected}
+                      selectedId={selectedId}
+                      moving={moving}
+                      onSelect={selectStation}
+                      {...stopEditing}
+                    />
+                  </details>
+                )}
+                <WalkshedOptionalSettings {...panelProps} />
+              </div>
             </div>
             <div
               id="analysis-panel-index"
@@ -855,7 +890,7 @@ export function AppShell() {
               hidden={analysisTab !== 'index'}
               className="workflow-step"
             >
-              <div className="step-content">
+              <div className="step-content workflow-body">
                 <p className="hint step-instruction">
                   {sampleIndex
                     ? 'After generating walksheds, select Run Walkshed Index to compare sample scores across stops.'
@@ -880,11 +915,13 @@ export function AppShell() {
                     </button>
                   </p>
                 )}
+              </div>
+              <div className="workflow-footer">
                 <TransitInputs state={concept} locations={locations} />
               </div>
             </div>
           </div>
-          <div hidden={!sidebarOpen}>
+          <div className="developer-footer" hidden={!sidebarOpen}>
             <DeveloperSettings
               {...panelProps}
               sampleIndex={sampleIndex}
@@ -1179,11 +1216,11 @@ export function AppShell() {
                         {concept.stale ? ' \u00b7 Out of date' : ''}
                       </p>
                       <div className="score-ramp">
-                        {SCORE_COLORS.map((color, index) => (
+                        {mappedPalette.map((color, index) => (
                           <div key={color}>
                             <span className="score-swatch" style={{ background: color }} />
                             <small>
-                              {`${index * SCORE_BAND_SIZE}\u2013${index === SCORE_COLORS.length - 1 ? 100 : (index + 1) * SCORE_BAND_SIZE - 1}`}
+                              {`${index * SCORE_BAND_SIZE}\u2013${index === mappedPalette.length - 1 ? 100 : (index + 1) * SCORE_BAND_SIZE - 1}`}
                             </small>
                           </div>
                         ))}
@@ -1465,6 +1502,11 @@ export function AppShell() {
           </p>
 
           <p>Build {__APP_COMMIT__}</p>
+          <p>
+            This product includes color specifications and designs developed by Cynthia Brewer (
+            <a href="https://colorbrewer.org/">colorbrewer.org</a>).{' '}
+            <a href={`${import.meta.env.BASE_URL}colorbrewer-license.txt`}>Palette license</a>
+          </p>
         </Modal>
       )}
       {exportOpen && (
