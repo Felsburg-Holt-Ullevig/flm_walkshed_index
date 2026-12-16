@@ -4,6 +4,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useReducer,
   useRef,
@@ -24,10 +25,11 @@ import type { WorkspaceDocument } from '../../application/workspace-document';
 import {
   initialState,
   type Location,
+  type LocationSet,
   locationsReducer,
   MAX_LOCATIONS,
-  redoChange,
-  undoChange,
+  stopsBeforeClear,
+  willRedoClearStops,
 } from '../../domain/locations';
 import { type Place, zoomFor } from '../../domain/place-search';
 import { DEFAULT_WORKSPACE_SETTINGS } from '../../domain/walkshed/input-mode';
@@ -98,6 +100,8 @@ export function AppShell() {
   const [basemapState, setBasemapState] = useState<BasemapState>({ kind: 'loading' });
   const [history, dispatch] = useReducer(locationsReducer, undefined, () => initialState());
   const locations = history.present.locations;
+  const clearedStopSet = stopsBeforeClear(history);
+  const clearedProjects = useRef(new WeakMap<LocationSet, WorkspaceDocument>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
   const [moving, setMoving] = useState<Location | null>(null);
@@ -129,7 +133,6 @@ export function AppShell() {
   const [exportOpen, setExportOpen] = useState(false);
   const [bufferId, setBufferId] = useState<string | null>(null);
   const [exampleRevision, setExampleRevision] = useState(0);
-  const [clearedStops, setClearedStops] = useState<number | null>(null);
   const resultsToggle = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const resultsContent = useRef<HTMLDivElement>(null);
@@ -249,7 +252,6 @@ export function AppShell() {
     setMoving(null);
     setAddMode(false);
     setNotice(null);
-    setClearedStops(null);
     setSavedFingerprint(projectFingerprint(document));
     requestAnimationFrame(() => {
       navigate((map) => map.restoreView(document.view.bounds, document.view.zoom));
@@ -282,7 +284,6 @@ export function AppShell() {
     setMoving(null);
     setAddMode(false);
     setNotice(null);
-    setClearedStops(null);
     setSavedFingerprint(projectFingerprint(fresh));
     requestAnimationFrame(() =>
       controller.current?.fitLocations([
@@ -320,48 +321,60 @@ export function AppShell() {
   const add = useCallback((lng: number, lat: number, name?: string) => {
     const id = crypto.randomUUID();
     dispatch({ type: 'add', id, lng, lat, ...(name ? { name } : {}) });
-    setClearedStops(null);
     setSelectedId(id);
     setLayers((current) => ({ ...current, stations: true }));
     setNotice(null);
   }, []);
-  const undo = useCallback(() => {
-    dispatch({ type: 'undo' });
-    setClearedStops(null);
+  const clearStopAnalysis = () => {
+    clearedProjects.current.set(history.present, getProject());
+    walkshed.panel.onClear();
+    concept.reset();
+    setAddMode(false);
+    setSelectedId(null);
     setNotice(null);
-  }, []);
-  const redo = useCallback(() => {
+  };
+  const undo = () => {
+    const cleared = clearedStopSet && clearedProjects.current.get(clearedStopSet);
+    if (cleared) {
+      walkshed.restore(walkshed.settings, cleared.run);
+      concept.restore(cleared);
+      setSelectedId(cleared.view.selectedId);
+      setResultsOpen(cleared.view.resultsOpen);
+    }
+    dispatch({ type: 'undo' });
+    setNotice(null);
+  };
+  const redo = () => {
+    if (willRedoClearStops(history)) clearStopAnalysis();
     dispatch({ type: 'redo' });
     setNotice(null);
-  }, []);
+  };
+  const onHistoryKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      setBoxSelecting(false);
+      setAddMode(false);
+      setMoving(null);
+      return;
+    }
+    const target = event.target;
+    if (
+      moving ||
+      !(event.ctrlKey || event.metaKey) ||
+      (target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches('input,textarea')))
+    )
+      return;
+    if (event.key.toLowerCase() === 'z' && !event.shiftKey) undo();
+    else if ((event.key.toLowerCase() === 'z' && event.shiftKey) || event.key.toLowerCase() === 'y')
+      redo();
+    else return;
+    event.preventDefault();
+  });
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setBoxSelecting(false);
-        setAddMode(false);
-        setMoving(null);
-        return;
-      }
-      const target = event.target;
-      if (
-        moving ||
-        !(event.ctrlKey || event.metaKey) ||
-        (target instanceof HTMLElement &&
-          (target.isContentEditable || target.matches('input,textarea')))
-      )
-        return;
-      if (event.key.toLowerCase() === 'z' && !event.shiftKey) undo();
-      else if (
-        (event.key.toLowerCase() === 'z' && event.shiftKey) ||
-        event.key.toLowerCase() === 'y'
-      )
-        redo();
-      else return;
-      event.preventDefault();
-    };
+    const onKey = (event: KeyboardEvent) => onHistoryKey(event);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [moving, undo, redo]);
+  }, []);
   const displayedLocations = useMemo(
     () => locations.map((station) => (station.id === moving?.id ? moving : station)),
     [locations, moving],
@@ -779,8 +792,6 @@ export function AppShell() {
                   selectedId={selectedId}
                   addMode={addMode}
                   moving={moving}
-                  undoChange={undoChange(history)}
-                  redoChange={redoChange(history)}
                   onToggleAddMode={() => {
                     setBoxSelecting(false);
                     setLayers((current) => ({ ...current, stations: true }));
@@ -806,17 +817,10 @@ export function AppShell() {
                   {...stopEditing}
                   onRemove={(id) => dispatch({ type: 'remove', id })}
                   onUndo={undo}
-                  onRedo={redo}
-                  clearedCount={clearedStops}
+                  clearedCount={clearedStopSet?.locations.length ?? 0}
                   onClear={() => {
-                    const count = locations.length;
+                    clearStopAnalysis();
                     dispatch({ type: 'clear' });
-                    walkshed.panel.onClear();
-                    concept.reset();
-                    setAddMode(false);
-                    setSelectedId(null);
-                    setNotice(null);
-                    setClearedStops(count);
                   }}
                 />
                 {locations.length > 0 && !moving && (
@@ -1003,54 +1007,54 @@ export function AppShell() {
                 }}
               />
             )}
+            <fieldset className="zoom-controls" aria-label="Map zoom and extent">
+              <button
+                type="button"
+                aria-label="Zoom in"
+                onClick={() => {
+                  network.dismissInitialProgress();
+                  controller.current?.zoomIn();
+                }}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom out"
+                onClick={() => {
+                  network.dismissInitialProgress();
+                  controller.current?.zoomOut();
+                }}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                aria-label={extentLabel}
+                title={extentLabel}
+                disabled={!locations.length && analysisTab !== 'stations'}
+                onClick={() => {
+                  network.dismissInitialProgress();
+                  controller.current?.fitLocations(locations);
+                }}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
+                  <circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none" />
+                </svg>
+              </button>
+            </fieldset>
             <div className="map-pointer-tools">
-              <div className="zoom-controls">
-                <button
-                  type="button"
-                  aria-label="Zoom in"
-                  onClick={() => {
-                    network.dismissInitialProgress();
-                    controller.current?.zoomIn();
-                  }}
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  aria-label="Zoom out"
-                  onClick={() => {
-                    network.dismissInitialProgress();
-                    controller.current?.zoomOut();
-                  }}
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  aria-label={extentLabel}
-                  title={extentLabel}
-                  disabled={!locations.length && analysisTab !== 'stations'}
-                  onClick={() => {
-                    network.dismissInitialProgress();
-                    controller.current?.fitLocations(locations);
-                  }}
-                >
-                  <svg
-                    aria-hidden="true"
-                    width="22"
-                    height="22"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
-                    <circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none" />
-                  </svg>
-                </button>
-              </div>
               <div className="station-selection-tools">
                 <button
                   type="button"

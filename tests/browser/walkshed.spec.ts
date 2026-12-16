@@ -68,7 +68,9 @@ async function open(
   await expect(
     page.locator('summary:visible').filter({ hasText: /^Optional Settings/ }),
   ).toBeVisible();
-  await expect(page.locator('.location-list li')).toHaveCount(seeds.length);
+  await expect(page.locator('#analysis-panel-stations .location-list li')).toHaveCount(
+    seeds.length,
+  );
 }
 
 async function openDeveloperSettings(page: Page) {
@@ -286,7 +288,7 @@ test('editing, deleting and undoing a location updates the results', async ({ pa
     .click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
-  await page.getByRole('button', { name: /^Undo/ }).click();
+  await page.locator('body').press('Control+z');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
 });
 

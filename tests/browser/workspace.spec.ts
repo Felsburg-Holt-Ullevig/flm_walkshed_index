@@ -59,7 +59,7 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   await expect(page.getByRole('button', { name: 'Add on Map' })).toBeVisible();
 });
 
-test('edits with keyboard, rejects invalid coordinates and preserves stations on cancelled clearing', async ({
+test('edits with keyboard, rejects invalid coordinates and can undo clearing stops', async ({
   page,
 }) => {
   await addStation(page, '39.7', '-105', 'Station 1');
@@ -77,7 +77,8 @@ test('edits with keyboard, rejects invalid coordinates and preserves stations on
   await page.keyboard.press('Enter');
   await expect(page.locator('.location-name')).toHaveText('Station 1');
   await page.getByRole('button', { name: 'Clear All Stops', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('.location-list li')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.location-list li')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Clear All Stops', exact: true })).toBeFocused();
 });
@@ -104,10 +105,8 @@ test('a map move is a draft until saved and Escape restores the original positio
   await expect(coords).toHaveText(original ?? '');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Save move' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Undo:/ })).toHaveAttribute(
-    'aria-label',
-    'Undo: append 1 stop',
-  );
+  await page.locator('body').press('Control+z');
+  await expect(page.locator('.location-list li')).toHaveCount(0);
 });
 
 test('layer controls and fit-to-all do not change analysis inputs or filter scope', async ({

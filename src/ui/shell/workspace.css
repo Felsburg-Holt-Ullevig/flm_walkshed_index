@@ -130,7 +130,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.5rem;
 }
-.station-history {
+.clear-stops-controls {
   margin-top: 0.75rem;
 }
 .preview-limits {
@@ -181,15 +181,19 @@
   width: 13.5rem;
   overflow-y: auto;
   scrollbar-width: thin;
-  max-height: calc(100% - var(--map-attribution-height, 50px) - 1.75rem);
+  max-height: calc(100% - var(--map-attribution-height, 50px) - 4.75rem);
   z-index: 5;
 }
 .zoom-controls {
-  box-shadow: 0 2px 8px #0002;
-}
-.zoom-controls {
+  position: absolute;
+  right: 10px;
+  bottom: calc(var(--map-attribution-height, 80px) + 0.4rem);
   display: flex;
-  align-self: flex-end;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  z-index: 7;
+  box-shadow: 0 2px 8px #0002;
 }
 .workspace-map-controls > button {
   display: flex;
@@ -860,8 +864,8 @@
   margin: 0;
   padding: 0.3rem 0.5rem 0.6rem;
 }
-.station-history .danger {
-  margin-left: auto;
+.workspace .clear-stops-controls > button {
+  width: 100%;
 }
 .workspace .location-list:has(+ .station-list-resize) {
   margin-bottom: 0;
@@ -888,7 +892,7 @@
 .station-list-resize:where([aria-expanded="true"]) span {
   transform: translateY(2px) rotate(225deg);
 }
-.station-list-resize + .station-history {
+.station-list-resize + .clear-stops-controls {
   margin-top: 0.4rem;
 }
 .step-navigation {
@@ -1473,11 +1477,11 @@
     top: 4rem;
     right: 0.75rem;
     width: min(12.5rem, calc(100% - 9.5rem));
-    max-height: calc(100% - var(--map-attribution-height, 50px) - 5rem);
+    max-height: calc(100% - var(--map-attribution-height, 50px) - 8rem);
   }
   .map-search[hidden] + .workspace-map-controls {
     top: 0.75rem;
-    max-height: calc(100% - var(--map-attribution-height, 50px) - 1.5rem);
+    max-height: calc(100% - var(--map-attribution-height, 50px) - 4.5rem);
   }
   .map-feedback {
     top: 7rem;
@@ -1866,7 +1870,7 @@
   width: 100%;
   margin: 0.25rem 0;
 }
-.workspace .map-pointer-tools :where(button) {
+.workspace :is(.map-pointer-tools, .zoom-controls) :where(button) {
   pointer-events: auto;
   display: grid;
   place-items: center;
@@ -1880,8 +1884,7 @@
   background: white;
 }
 
-/* Keep map navigation and selection together in the left tool rail. */
-.map-pointer-tools :is(.zoom-controls, .station-selection-tools) {
+.map-pointer-tools .station-selection-tools {
   flex-direction: column;
   width: 40px;
 }
@@ -1894,6 +1897,7 @@
   z-index: 8;
 }
 .clear-stops-status {
+  align-items: center;
   padding-block: 0.35rem;
 }
 @media (max-width: 48rem) {

@@ -181,7 +181,7 @@ export function MapView({
     map.addControl(new ScaleControl({ unit: 'imperial', maxWidth: 120 }), 'bottom-right');
     const observeSize = new ResizeObserver(() => map.resize());
     observeSize.observe(container.current);
-    // Attribution wraps as sources and viewport size change. Keep overlays above its full height.
+    // Keep overlays above the scale and attribution, which wraps as the map width changes.
     const attributionCorner = container.current.querySelector('.maplibregl-ctrl-bottom-right');
     const observeAttribution = new ResizeObserver(() => {
       if (attributionCorner)

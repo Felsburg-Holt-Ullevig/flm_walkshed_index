@@ -10,8 +10,8 @@ Index Analysis while retaining the shared map. Add Stops includes local CSV,
 GeoJSON, KML and zipped-shapefile import with validation preview, duplicate
 review, atomic append/replace and undo. Create Walksheds exposes editing and
 draft moves for existing stops through the same location history and result
-invalidation paths. Zoom, fit, pan, and selection share a left map toolbar
-across the three steps.
+invalidation paths. Zoom and fit sit above the map scale. Pan and selection stay
+in the upper-left toolbar across the three steps.
 Map creation and coordinate editing, explicit draft moves, place-search confirmation,
 resizable panels, independent network display and keyboard alternatives remain.
 The Denver, Steamboat Springs and Granby test-station controls are available in

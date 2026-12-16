@@ -2,6 +2,7 @@
 
 export const MAX_LOCATIONS = 100;
 export const MAX_HISTORY = 50;
+const CLEAR_STOPS_CHANGE = 'clear all stops';
 
 /** Matches the map's movement limits (Colorado with a margin). */
 export const LOCATION_BOUNDS = { west: -112.5, south: 34.5, east: -97.5, north: 43.5 } as const;
@@ -186,7 +187,7 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
     }
     case 'clear':
       if (present.locations.length === 0) return state;
-      return commit(state, { ...present, locations: [] }, 'clear all stops');
+      return commit(state, { ...present, locations: [] }, CLEAR_STOPS_CHANGE);
     case 'undo': {
       const entry = state.past.at(-1);
       if (!entry) return state;
@@ -210,3 +211,11 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
 
 export const undoChange = (state: LocationsState) => state.past.at(-1)?.change;
 export const redoChange = (state: LocationsState) => state.future[0]?.change;
+
+export function stopsBeforeClear(state: LocationsState): LocationSet | undefined {
+  const lastChange = state.past.at(-1);
+  return lastChange?.change === CLEAR_STOPS_CHANGE ? lastChange.set : undefined;
+}
+
+export const willRedoClearStops = (state: LocationsState) =>
+  redoChange(state) === CLEAR_STOPS_CHANGE;

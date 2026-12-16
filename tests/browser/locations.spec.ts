@@ -91,8 +91,8 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(coords).not.toHaveText(start ?? '');
   await page.getByRole('button', { name: 'Save move' }).click();
   await expect(items(page)).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Undo: move Stop 1' })).toBeEnabled();
-  await page.getByRole('button', { name: /^Undo/ }).click();
+  await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0);
+  await page.locator('body').press('Control+z');
   await page
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
@@ -100,7 +100,7 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).toHaveText(start ?? '');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Redo/ }).click();
+  await page.locator('body').press('Control+y');
   await page
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
@@ -145,31 +145,35 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(items(page)).toHaveCount(0);
 });
 
-test('hides history controls on an empty list and supports keyboard undo after clearing', async ({
-  page,
-}) => {
-  const history = page.locator('.station-history');
-  await expect(history).toHaveCount(0);
+test('shows a full-width Clear All Stops and offers Undo only after clearing', async ({ page }) => {
+  const controls = page.locator('.clear-stops-controls');
+  const clear = controls.getByRole('button', { name: 'Clear All Stops' });
+  const undo = controls.getByRole('button', { name: 'Undo' });
+  await expect(controls).toHaveCount(0);
   await addOnMap(page, 400, 300);
   await addOnMap(page, 700, 300);
-  await expect(history).toBeVisible();
-  await page
-    .locator('.locations')
-    .getByRole('button', { name: 'Clear All Stops', exact: true })
-    .click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Clear all stops', exact: true })
-    .click();
+  await expect(clear).toBeEnabled();
+  await expect(undo).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Redo/ })).toHaveCount(0);
+  for (const width of [1366, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const row = await controls.boundingBox();
+    const button = await clear.boundingBox();
+    if (!row || !button) throw new Error('Clear All Stops is not visible');
+    expect(button.width).toBeCloseTo(row.width, 0);
+    if (width === 1366) await controls.screenshot({ path: 'output/dec16-stop-clear-desktop.png' });
+  }
+  await clear.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(items(page)).toHaveCount(0);
-  await expect(page.locator('.station-count')).toHaveCount(0);
-  const status = page.locator('.clear-stops-status');
-  await expect(status).toContainText('Cleared 2 stops.');
-  await expect(status).toContainText('Press Ctrl+Z');
-  await expect(history).toHaveCount(0);
-  await page.locator('body').press('Control+z');
+  await expect(clear).toHaveCount(0);
+  await expect(controls.getByRole('status')).toHaveText('Cleared 2 stops');
+  await expect(undo).toBeFocused();
+  await page.screenshot({ path: 'output/dec16-stop-clear-narrow.png' });
+  await page.keyboard.press('Enter');
   await expect(items(page)).toHaveCount(2);
-  await expect(page.locator('.station-count')).toHaveText('2 stops added');
+  await expect(undo).toHaveCount(0);
+  await expect(clear).toBeFocused();
 });
 
 test('works from the keyboard and at phone width', async ({ page }) => {
@@ -245,9 +249,9 @@ test('public build loads all test examples and preserves custom stations', async
   await load.click();
   await expect(items(page)).toHaveCount(5);
   await expect(items(page).filter({ hasText: 'Custom station' })).toHaveCount(1);
-  await page.getByRole('button', { name: /^Undo:/ }).click();
+  await page.locator('body').press('Control+z');
   await expect(items(page)).toHaveCount(3);
-  await page.getByRole('button', { name: /^Redo:/ }).click();
+  await page.locator('body').press('Control+y');
   await expect(items(page)).toHaveCount(5);
   await page.screenshot({ path: 'output/test-examples-desktop.png' });
   await page.setViewportSize({ width: 390, height: 844 });

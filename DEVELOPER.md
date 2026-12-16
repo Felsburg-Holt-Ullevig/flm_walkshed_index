@@ -156,7 +156,7 @@ The default map starts statewide. Add stations using **Add on Map**,
 **Upload File**, or a search result's **Add Station Here** action. Station
 coordinates are WGS 84 decimal degrees. Choose **Move**, move the marker or click
 the map, then **Save move**; **Cancel move** or Escape discards the draft. Coordinate
-editing is the keyboard alternative. **Clear All** asks for confirmation.
+editing is the keyboard alternative. **Clear All Stops** clears stops and analysis results immediately. Use **Undo** below it to restore them.
 
 The sidebar and Walkshed summary have focusable separators. Arrow keys resize;
 Home/End select their limits. Panels also support pointer resizing and collapse.

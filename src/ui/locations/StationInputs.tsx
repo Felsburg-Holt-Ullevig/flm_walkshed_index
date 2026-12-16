@@ -1,7 +1,6 @@
 import { type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { parseCoordinates } from '../../domain/coordinates';
 import { type Location, MAX_LOCATIONS } from '../../domain/locations';
-import { Modal } from '../workspace/Modal';
 import { StationUpload } from './StationUpload';
 
 function StationForm({
@@ -107,15 +106,12 @@ type StopEditingProps = {
 
 type StopEntryProps = {
   editOnly?: false;
-  clearedCount?: number | null;
+  clearedCount: number;
   addMode: boolean;
-  undoChange: string | undefined;
-  redoChange: string | undefined;
   onToggleAddMode: () => void;
   onImport: (stations: Location[], mode: 'append' | 'replace') => void;
   onRemove: (id: string) => void;
   onUndo: () => void;
-  onRedo: () => void;
   onClear: () => void;
 };
 
@@ -161,7 +157,8 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
   useEffect(() => {
     if (!props.locations.length) setListHeight(null);
   }, [props.locations.length]);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const clearStopsButton = useRef<HTMLButtonElement>(null);
+  const undoClearButton = useRef<HTMLButtonElement>(null);
   const addTrigger = useRef<HTMLButtonElement>(null);
   const selectedRow = useRef<HTMLLIElement>(null);
   const onRemove = props.editOnly ? undefined : props.onRemove;
@@ -461,64 +458,41 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
           No stop names match.
         </p>
       )}
-      {!props.editOnly && (
-        <>
+      {!props.editOnly && (props.locations.length > 0 || props.clearedCount > 0) && (
+        <div className="clear-stops-controls">
           {props.locations.length > 0 && (
-            <div className="button-row station-history">
+            <button
+              ref={clearStopsButton}
+              className="danger"
+              type="button"
+              disabled={!!props.moving}
+              onClick={() => {
+                props.onClear();
+                setFilter('');
+                requestAnimationFrame(() => undoClearButton.current?.focus());
+              }}
+            >
+              Clear All Stops
+            </button>
+          )}
+          {props.clearedCount > 0 && (
+            <div className="clear-stops-status button-row">
+              <span role="status">
+                Cleared {props.clearedCount} {props.clearedCount === 1 ? 'stop' : 'stops'}
+              </span>
               <button
+                ref={undoClearButton}
                 type="button"
-                disabled={!props.undoChange || !!props.moving}
-                aria-label={props.undoChange ? `Undo: ${props.undoChange}` : 'Undo'}
-                onClick={props.onUndo}
+                onClick={() => {
+                  props.onUndo();
+                  requestAnimationFrame(() => clearStopsButton.current?.focus());
+                }}
               >
                 Undo
               </button>
-              <button
-                type="button"
-                disabled={!props.redoChange || !!props.moving}
-                aria-label={props.redoChange ? `Redo: ${props.redoChange}` : 'Redo'}
-                onClick={props.onRedo}
-              >
-                Redo
-              </button>
-              <button
-                className="danger"
-                type="button"
-                disabled={!props.locations.length || !!props.moving}
-                onClick={() => setConfirmClear(true)}
-              >
-                Clear All Stops
-              </button>
             </div>
           )}
-          {props.clearedCount != null && !props.locations.length && (
-            <p className="clear-stops-status" role="status">
-              Cleared {props.clearedCount} {props.clearedCount === 1 ? 'stop' : 'stops'}. Press
-              Ctrl+Z (Windows) or Command+Z (Mac) to undo.
-            </p>
-          )}
-          {confirmClear && (
-            <Modal title="Clear all stops?" onClose={() => setConfirmClear(false)}>
-              <p>Remove all stops and their walksheds? Your walking settings will be retained.</p>
-              <div className="button-row">
-                <button type="button" onClick={() => setConfirmClear(false)}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="danger"
-                  onClick={() => {
-                    props.onClear();
-                    setConfirmClear(false);
-                    setFilter('');
-                  }}
-                >
-                  Clear all stops
-                </button>
-              </div>
-            </Modal>
-          )}
-        </>
+        </div>
       )}
     </section>
   );

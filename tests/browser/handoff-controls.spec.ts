@@ -56,7 +56,7 @@ test('WF01 required controls, keyboard upload preview, invalid correction and at
   await page.getByLabel('Include record 4').check();
   await page.getByRole('button', { name: 'Import 4 stops', exact: true }).click();
   await expect(page.locator('.location-list li:visible')).toHaveCount(4);
-  await page.getByRole('button', { name: /^Undo:/ }).click();
+  await page.locator('body').press('Control+z');
   await expect(page.locator('.location-list li:visible')).toHaveCount(0);
 });
 test('workflow bar labels each panel and preserves station edits and settings', async ({
@@ -516,6 +516,24 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
     comparison.getByRole('button', { name: 'Sub-index 3: Traffic Safety', exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Select Station A', { exact: true })).toBeChecked();
+  const geometry = page.locator('.map-area');
+  const geometryCount = (await geometry.getAttribute('data-walkshed-count')) ?? '0';
+  expect(Number(geometryCount)).toBeGreaterThan(0);
+  const clearStops = page.getByRole('button', { name: 'Clear All Stops', exact: true });
+  await clearStops.click();
+  await expect(geometry).toHaveAttribute('data-walkshed-count', '0');
+  await expect(scores).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.location-list li:visible')).toHaveCount(3);
+  await expect(geometry).toHaveAttribute('data-walkshed-count', geometryCount);
+  await expect(scores).toHaveText(originalScores);
+  await expect(page.getByLabel('Select Station A', { exact: true })).toBeChecked();
+  await page.keyboard.press('Control+y');
+  await expect(geometry).toHaveAttribute('data-walkshed-count', '0');
+  await page.keyboard.press('Control+z');
+  await expect(geometry).toHaveAttribute('data-walkshed-count', geometryCount);
+  await expect(scores).toHaveText(originalScores);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expectCenteredToggle();
   await expectCountAboveStation(1);
@@ -841,7 +859,26 @@ test('map tools and station selection carry through all analysis tabs', async ({
   await stations(page);
   const tools = page.locator('.map-pointer-tools');
   const select = tools.getByRole('button', { name: 'Select Multiple' });
-  await expect(tools.getByRole('button')).toHaveCount(5);
+  const zoomTools = page.getByRole('group', { name: 'Map zoom and extent' });
+  const expectZoomAboveScale = async () => {
+    const [zoomIn, zoomOut, fit, scale] = await Promise.all([
+      zoomTools.getByRole('button', { name: 'Zoom in' }).boundingBox(),
+      zoomTools.getByRole('button', { name: 'Zoom out' }).boundingBox(),
+      zoomTools.getByRole('button', { name: 'Fit map to stops' }).boundingBox(),
+      page.locator('.maplibregl-ctrl-scale').boundingBox(),
+    ]);
+    if (!zoomIn || !zoomOut || !fit || !scale)
+      throw new Error('Map zoom controls or scale missing');
+    expect(zoomIn.y).toBeCloseTo(zoomOut.y, 0);
+    expect(zoomIn.y).toBeCloseTo(fit.y, 0);
+    expect(zoomIn.x).toBeLessThan(zoomOut.x);
+    expect(zoomOut.x).toBeLessThan(fit.x);
+    expect(fit.y + fit.height).toBeLessThan(scale.y);
+    expect(fit.x + fit.width).toBeCloseTo(scale.x + scale.width, 0);
+  };
+  await expect(tools.getByRole('button')).toHaveCount(2);
+  await expect(zoomTools.getByRole('button')).toHaveCount(3);
+  await expectZoomAboveScale();
   await select.click();
   const area = await page.locator('.station-selection-box').boundingBox();
   if (!area) throw new Error('Missing selection area');
@@ -853,7 +890,7 @@ test('map tools and station selection carry through all analysis tabs', async ({
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expect(select).toBeVisible();
   await expect(tools.getByRole('button', { name: 'Pan', exact: true })).toBeVisible();
-  await expect(tools.getByRole('button', { name: 'Fit map to stops' })).toBeVisible();
+  await expectZoomAboveScale();
   await select.click();
   await tools.getByRole('button', { name: 'Pan', exact: true }).click();
   await generate(page);
@@ -861,6 +898,8 @@ test('map tools and station selection carry through all analysis tabs', async ({
   await expect(select).toBeVisible();
   await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
   await expect(page.locator('tbody input:checked')).toHaveCount(3);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expectZoomAboveScale();
 });
 
 test('edits an existing stop from Create Walksheds without enabling bulk import', async ({
