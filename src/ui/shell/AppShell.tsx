@@ -124,6 +124,7 @@ export function AppShell() {
   const [boxSelecting, setBoxSelecting] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const [projectName, setProjectName] = useState('');
+  const [projectRevision, setProjectRevision] = useState(0);
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [bufferId, setBufferId] = useState<string | null>(null);
@@ -229,6 +230,7 @@ export function AppShell() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   const openProject = (document: WorkspaceDocument) => {
+    setProjectRevision((revision) => revision + 1);
     dispatch({ type: 'restore', set: document.locations });
     walkshed.restore(document.settings, document.run);
     concept.restore(document);
@@ -254,7 +256,8 @@ export function AppShell() {
       setResultsOpen(document.view.resultsOpen);
     });
   };
-  const newProject = () => {
+  const startOver = () => {
+    setProjectRevision((revision) => revision + 1);
     const fresh = {
       ...getProject(),
       name: DEFAULT_PROJECT_NAME,
@@ -531,14 +534,8 @@ export function AppShell() {
   const choosePlace = (place: Place) => {
     navigate((map) => map.flyTo(place.lng, place.lat, zoomFor(place)));
     setAddMode(false);
-    if (place.locationId) {
-      setSelectedId(place.locationId);
-      setNotice(null);
-    } else
-      setNotice({
-        text: `Showing ${place.name}.`,
-        action: { label: 'Add Stop Here', run: () => add(place.lng, place.lat) },
-      });
+    if (place.locationId) setSelectedId(place.locationId);
+    setNotice(null);
   };
   const activeBasemap = layers.basemap ? basemapId : 'none';
   const basemapText =
@@ -672,7 +669,7 @@ export function AppShell() {
             dirty={dirty}
             getProject={getProject}
             onSaved={() => setSavedFingerprint(fingerprint)}
-            onNew={newProject}
+            onStartOver={startOver}
             onOpen={openProject}
           />
         </div>
@@ -1135,7 +1132,9 @@ export function AppShell() {
             </div>
             <div className="map-search" hidden={analysisTab !== 'stations'}>
               <PlaceSearch
+                key={projectRevision}
                 places={searchable}
+                onAdd={(place) => add(place.lng, place.lat)}
                 error={placesError}
                 onFocus={loadPlaces}
                 onChoose={choosePlace}
@@ -1413,7 +1412,7 @@ export function AppShell() {
                 {resultsOpen && (
                   <div className="results-actions">
                     <label className="score-selector">
-                      Color Walksheds By
+                      Display Walksheds By
                       <select
                         value={concept.mappedIndex}
                         onChange={(event) => concept.setMappedIndex(event.currentTarget.value)}

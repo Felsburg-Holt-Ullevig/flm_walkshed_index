@@ -145,10 +145,18 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(items(page)).toHaveCount(0);
 });
 
-test('clears all locations with an undo offer', async ({ page }) => {
+test('hides history controls on an empty list and supports keyboard undo after clearing', async ({
+  page,
+}) => {
+  const history = page.locator('.station-history');
+  await expect(history).toHaveCount(0);
   await addOnMap(page, 400, 300);
   await addOnMap(page, 700, 300);
-  await page.locator('.locations').getByRole('button', { name: 'Clear All', exact: true }).click();
+  await expect(history).toBeVisible();
+  await page
+    .locator('.locations')
+    .getByRole('button', { name: 'Clear All Stops', exact: true })
+    .click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Clear all stops', exact: true })
@@ -156,10 +164,10 @@ test('clears all locations with an undo offer', async ({ page }) => {
   await expect(items(page)).toHaveCount(0);
   await expect(page.locator('.station-count')).toHaveCount(0);
   const status = page.locator('.clear-stops-status');
-  await expect(status).toHaveText('Cleared 2 stops.');
-  const undo = page.getByRole('button', { name: /^Undo(?:$|:)/ });
-  await expect(undo).toHaveCount(1);
-  await undo.click();
+  await expect(status).toContainText('Cleared 2 stops.');
+  await expect(status).toContainText('Press Ctrl+Z');
+  await expect(history).toHaveCount(0);
+  await page.locator('body').press('Control+z');
   await expect(items(page)).toHaveCount(2);
   await expect(page.locator('.station-count')).toHaveText('2 stops added');
 });
@@ -170,10 +178,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   await ready(page);
   // Without a pointer, a location is added by finding a place and accepting the offer to add one.
   const search = page.getByRole('combobox', { name: 'Search places' });
-  const offer = page
-    .locator('.map-area')
-    .getByRole('status')
-    .getByRole('button', { name: 'Add Stop Here' });
+  const offer = page.locator('.map-search').getByRole('button', { name: 'Add Stop Here' });
   for (let count = 1; count <= 2; count++) {
     await search.fill('golde');
     // Place names load on first focus, so wait for a result before choosing it.
@@ -202,9 +207,10 @@ test('searches shipped place names and user locations', async ({ page }) => {
   await expect(options.first()).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(search).toHaveAttribute('aria-expanded', 'false');
-  const status = page.locator('.map-area').getByRole('status');
-  await expect(status).toContainText('Showing Golden.');
-  await status.getByRole('button', { name: 'Add Stop Here' }).click();
+  await expect(page.getByText('Showing Golden.')).toHaveCount(0);
+  const offer = page.locator('.map-search').getByRole('button', { name: 'Add Stop Here' });
+  await offer.click();
+  await expect(offer).toHaveCount(0);
   await expect(items(page)).toHaveCount(1);
 
   await search.fill('stop 1');

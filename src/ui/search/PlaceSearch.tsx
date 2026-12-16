@@ -8,13 +8,15 @@ interface PlaceSearchProps {
   error: string | null;
   onFocus: () => void;
   onChoose: (place: Place) => void;
+  onAdd: (place: Place) => void;
 }
 
 /** ARIA 1.2 combobox with a list box of results. */
-export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchProps) {
+export function PlaceSearch({ places, error, onFocus, onChoose, onAdd }: PlaceSearchProps) {
   const id = useId();
   const listId = `${id}-list`;
   const [query, setQuery] = useState('');
+  const [placeToAdd, setPlaceToAdd] = useState<Place | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const localSearch = import.meta.env.DEV && !!__LOCAL_WALKSHED_SOURCE__;
@@ -66,6 +68,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
   const choose = (place: Place) => {
     setQuery(place.name);
     setOpen(false);
+    setPlaceToAdd(place.locationId ? null : place);
     onChoose(place);
   };
 
@@ -91,7 +94,10 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
       if (expanded) {
         event.stopPropagation();
         setOpen(false);
-      } else setQuery('');
+      } else {
+        setQuery('');
+        setPlaceToAdd(null);
+      }
     }
   };
 
@@ -129,6 +135,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
         onBlur={() => setOpen(false)}
         onChange={(event) => {
           setQuery(event.currentTarget.value);
+          setPlaceToAdd(null);
           setActive(-1);
           setOpen(true);
         }}
@@ -161,6 +168,18 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
           </div>
         ))}
       </div>
+      {placeToAdd && !expanded && (
+        <button
+          type="button"
+          className="place-add-action"
+          onClick={() => {
+            onAdd(placeToAdd);
+            setPlaceToAdd(null);
+          }}
+        >
+          Add Stop Here
+        </button>
+      )}
       <p
         className={error || (expanded && !results.length) ? 'search-error' : 'visually-hidden'}
         aria-live="polite"

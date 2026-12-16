@@ -76,10 +76,10 @@ test('edits with keyboard, rejects invalid coordinates and preserves stations on
   await page.getByLabel('Longitude', { exact: true }).fill('-105');
   await page.keyboard.press('Enter');
   await expect(page.locator('.location-name')).toHaveText('Station 1');
-  await page.getByRole('button', { name: 'Clear All', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear All Stops', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.locator('.location-list li')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Clear All', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Clear All Stops', exact: true })).toBeFocused();
 });
 
 test('a map move is a draft until saved and Escape restores the original position', async ({
@@ -172,7 +172,7 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   await page.keyboard.press('Enter');
   const actions = page.getByRole('group', { name: 'Project actions' });
   await expect(actions).toBeVisible();
-  await expect(actions.getByRole('button')).toHaveText(['Save', 'Open', 'New']);
+  await expect(actions.getByRole('button')).toHaveText(['Save', 'Open', 'Start Over']);
   const bounds = await actions.boundingBox();
   if (!bounds) throw Error('Project menu has no visible bounds');
   expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -187,6 +187,52 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(actions).toHaveCount(0);
+});
+
+test('Start Over protects unsaved work and returns to an empty Add Stops', async ({ page }) => {
+  await addStation(page);
+  const projectName = page.getByRole('textbox', { name: 'Project name' });
+  await projectName.fill('Review project');
+  const indexTab = page.getByRole('tab', { name: '3 Run Index Analysis' });
+  await indexTab.click();
+
+  const project = page.getByRole('button', { name: 'Project', exact: true });
+  const confirmation = page.getByRole('dialog', { name: 'Start over?' });
+  const requestReset = async () => {
+    await project.press('Enter');
+    await page.getByRole('button', { name: 'Start Over', exact: true }).press('Enter');
+    await expect(confirmation).toContainText('You have unsaved changes.');
+    await expect(confirmation.getByRole('button', { name: /^Close/ })).toHaveCount(0);
+    await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  };
+
+  await requestReset();
+  await confirmation.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+  await expect(project).toBeFocused();
+  await expect(projectName).toHaveValue('Review project');
+  await expect(indexTab).toHaveAttribute('aria-selected', 'true');
+
+  await requestReset();
+  const download = page.waitForEvent('download');
+  await confirmation.getByRole('button', { name: 'Save and Continue' }).press('Enter');
+  expect((await download).suggestedFilename()).toBe('Review project.flm.json');
+  const addStops = page.getByRole('tab', { name: '1 Add Stops' });
+  await expect(addStops).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.location-list li')).toHaveCount(0);
+  await expect(projectName).toHaveValue('');
+  await expect(page.locator('.project-save-status')).toBeEmpty();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await projectName.fill('Discard example');
+  await requestReset();
+  const bounds = await confirmation.boundingBox();
+  if (!bounds) throw Error('Start Over confirmation has no visible bounds');
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  await confirmation.getByRole('button', { name: 'Continue Without Saving' }).press('Enter');
+  await expect(confirmation).toHaveCount(0);
+  await expect(projectName).toHaveValue('');
+  await expect(addStops).toHaveAttribute('aria-selected', 'true');
 });
 
 test('Help returns focus and the workspace reflows at zoom-equivalent widths', async ({ page }) => {

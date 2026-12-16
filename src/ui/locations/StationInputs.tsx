@@ -463,35 +463,38 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
       )}
       {!props.editOnly && (
         <>
-          <div className="button-row station-history">
-            <button
-              type="button"
-              disabled={!props.undoChange || !!props.moving}
-              aria-label={props.undoChange ? `Undo: ${props.undoChange}` : 'Undo'}
-              onClick={props.onUndo}
-            >
-              Undo
-            </button>
-            <button
-              type="button"
-              disabled={!props.redoChange || !!props.moving}
-              aria-label={props.redoChange ? `Redo: ${props.redoChange}` : 'Redo'}
-              onClick={props.onRedo}
-            >
-              Redo
-            </button>
-            <button
-              className="danger"
-              type="button"
-              disabled={!props.locations.length || !!props.moving}
-              onClick={() => setConfirmClear(true)}
-            >
-              Clear All
-            </button>
-          </div>
+          {props.locations.length > 0 && (
+            <div className="button-row station-history">
+              <button
+                type="button"
+                disabled={!props.undoChange || !!props.moving}
+                aria-label={props.undoChange ? `Undo: ${props.undoChange}` : 'Undo'}
+                onClick={props.onUndo}
+              >
+                Undo
+              </button>
+              <button
+                type="button"
+                disabled={!props.redoChange || !!props.moving}
+                aria-label={props.redoChange ? `Redo: ${props.redoChange}` : 'Redo'}
+                onClick={props.onRedo}
+              >
+                Redo
+              </button>
+              <button
+                className="danger"
+                type="button"
+                disabled={!props.locations.length || !!props.moving}
+                onClick={() => setConfirmClear(true)}
+              >
+                Clear All Stops
+              </button>
+            </div>
+          )}
           {props.clearedCount != null && !props.locations.length && (
             <p className="clear-stops-status" role="status">
-              Cleared {props.clearedCount} {props.clearedCount === 1 ? 'stop' : 'stops'}.
+              Cleared {props.clearedCount} {props.clearedCount === 1 ? 'stop' : 'stops'}. Press
+              Ctrl+Z (Windows) or Command+Z (Mac) to undo.
             </p>
           )}
           {confirmClear && (

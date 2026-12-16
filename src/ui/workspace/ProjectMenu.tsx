@@ -12,23 +12,23 @@ export function ProjectMenu({
   dirty,
   getProject,
   onSaved,
-  onNew,
+  onStartOver,
   onOpen,
 }: {
   dirty: boolean;
   getProject: () => WorkspaceDocument;
   onSaved: () => void;
-  onNew: () => void;
+  onStartOver: () => void;
   onOpen: (project: WorkspaceDocument) => void;
 }) {
   const [menu, setMenu] = useState(false);
-  const [pending, setPending] = useState<'new' | 'open' | null>(null);
+  const [pending, setPending] = useState<'start-over' | 'open' | null>(null);
   const [opening, setOpening] = useState(false);
   const [candidate, setCandidate] = useState<WorkspaceDocument | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const cancelReset = useRef<HTMLButtonElement>(null);
   const menuRoot = useRef<HTMLDivElement>(null);
   const closeIfOutside = (event: FocusEvent) => {
     if (!menuRoot.current?.contains(event.relatedTarget)) setMenu(false);
@@ -40,31 +40,30 @@ export function ProjectMenu({
     setOpening(false);
   };
   const save = (): boolean => {
+    setError(null);
     try {
-      const data = getProject();
-      downloadLocal(`${safeFilename(data.name)}.flm.json`, serializeProject(data));
+      const project = getProject();
+      downloadLocal(`${safeFilename(project.name)}.flm.json`, serializeProject(project));
       onSaved();
-      setMessage(
-        'Project download started. To reopen the file, choose Open from the Project menu.',
-      );
       return true;
     } catch {
       setError('The project could not be prepared. Your workspace is unchanged.');
       return false;
     }
   };
-  const act = (action: 'new' | 'open') => {
-    if (action === 'new') onNew();
+  const act = (action: 'start-over' | 'open') => {
+    if (action === 'start-over') onStartOver();
     else {
       setCandidate(null);
       setError(null);
       setOpening(true);
     }
   };
-  const request = (action: 'new' | 'open') => {
-    setMessage(null);
+  const request = (action: 'start-over' | 'open') => {
+    setError(null);
     setMenu(false);
-    if (dirty) setPending(action);
+    trigger.current?.focus();
+    if (dirty || action === 'start-over') setPending(action);
     else act(action);
   };
   const read = async (file: File | undefined) => {
@@ -84,6 +83,7 @@ export function ProjectMenu({
       if (request === readSequence.current) setLoading(false);
     }
   };
+  const startingOver = pending === 'start-over';
   return (
     <div className="project-menu" ref={menuRoot}>
       <span role="status" className="project-save-status">
@@ -132,39 +132,52 @@ export function ProjectMenu({
           <button type="button" onClick={() => request('open')}>
             Open
           </button>
-          <button type="button" onClick={() => request('new')}>
-            New
+          <button type="button" onClick={() => request('start-over')}>
+            Start Over
           </button>
         </fieldset>
       )}
       {pending && (
-        <Modal title="Unsaved changes" onClose={() => setPending(null)}>
-          <p>Save your current project before replacing this workspace?</p>
+        <Modal
+          title={startingOver ? 'Start over?' : 'Unsaved changes'}
+          closeButton={!startingOver}
+          initialFocus={cancelReset}
+          onClose={() => setPending(null)}
+        >
+          {startingOver && (
+            <p>This clears the current project, including its stops, walksheds, and results.</p>
+          )}
+          {dirty && <p>You have unsaved changes. Save your current project before continuing?</p>}
+          {error && <p role="alert">{error}</p>}
           <div className="button-row">
             <button
               type="button"
               className="primary"
               onClick={() => {
-                if (save()) {
-                  const action = pending;
+                if (!dirty || save()) {
                   setPending(null);
-                  act(action);
+                  act(pending);
                 }
               }}
             >
-              Save and Continue
+              {dirty ? 'Save and Continue' : 'Start Over'}
             </button>
+            {dirty && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPending(null);
+                  act(pending);
+                }}
+              >
+                Continue Without Saving
+              </button>
+            )}
             <button
+              ref={startingOver ? cancelReset : undefined}
               type="button"
-              onClick={() => {
-                const action = pending;
-                setPending(null);
-                act(action);
-              }}
+              onClick={() => setPending(null)}
             >
-              Continue Without Saving
-            </button>
-            <button type="button" onClick={() => setPending(null)}>
               Cancel
             </button>
           </div>
@@ -222,10 +235,7 @@ export function ProjectMenu({
           </div>
         </Modal>
       )}
-      <span className="project-download-status" role="status">
-        {!dirty && !opening && !pending ? message : null}
-      </span>
-      {error && !opening && <p role="alert">{error}</p>}
+      {error && !opening && !pending && <p role="alert">{error}</p>}
     </div>
   );
 }

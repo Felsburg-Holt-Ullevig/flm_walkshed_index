@@ -1893,12 +1893,8 @@
   min-height: 32px;
   z-index: 8;
 }
-.project-download-status {
-  color: var(--workspace-ink);
-  font-size: 0.75rem;
-}
-.project-download-status:empty {
-  display: none;
+.place-add-action {
+  margin-block-start: 0.3rem;
 }
 .clear-stops-status {
   padding-block: 0.35rem;
@@ -1972,4 +1968,25 @@
 }
 .workflow-disclosure.walkshed > .advanced-fields {
   padding-block: 0.5rem;
+}
+
+.optional-settings-description {
+  display: block;
+  margin-inline-start: 0.875rem;
+  color: var(--workspace-muted);
+  font-size: inherit;
+  font-weight: normal;
+}
+@media (min-width: 48.01rem) {
+  .workspace .panel {
+    position: relative;
+  }
+  .workspace .panel > .sidebar-toggle {
+    position: absolute;
+    inset: 0.2rem 0.25rem auto auto;
+    margin: 0;
+  }
+  .workspace .hint.step-instruction {
+    padding-inline-end: 2.4rem;
+  }
 }
