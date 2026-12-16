@@ -242,7 +242,7 @@ and synthetic behavior on 3.12.10. Historical local results retain their recorde
 ## Separate team-review hosting
 
 Static team-review snapshots can also be hosted with Sites independently of the
-main-only GitHub Pages deployment. Source remains on a GitHub feature branch;
+GitHub Pages deployment. On the design integration branch, Pages publishing requires a manual CI run on that branch and successful frontend and offline pipeline checks. A successful main deployment can replace the demonstration at the same URL. Source remains on a GitHub feature branch;
 the separately published artifact is built with that source commit identifier.
 Hosting manifests and archives stay in ignored `output/`. This adds no application
 runtime dependency, public data release, or automatic deployment on source push.
