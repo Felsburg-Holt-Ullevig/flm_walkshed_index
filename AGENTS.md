@@ -68,6 +68,12 @@ Rules:
 - If the branch has an open pull request, wait for **Verify foundation** and **Verify offline pipeline** on the latest pushed revision. Investigate failures, fix issues within the task scope, and recheck any new revision. Report each job's result and link the pull request. If GitHub cannot run a check, report the blocker.
 - A push request does not authorize merging the pull request or deploying the preview. Report GitHub checks separately from local checks and any separately authorized deployment.
 
+### Publishing the preview
+
+- Treat “push and publish the preview” as authorization to push the current feature branch and update the shared development preview. Confirm the existing manual preview workflow supports that branch before proceeding. Run the applicable local checks before pushing. Stop and report any failed or blocked check or unsupported branch.
+- Push the checked commit and confirm it is the tip of the intended remote branch. Use the existing manual preview workflow for that branch and verify the run corresponds to the checked commit. This request does not authorize opening a pull request, merging into `main`, or changing the publishing workflow.
+- Wait for the workflow checks and deployment to finish. Report any failure. On success, provide the preview URL and verify the deployed version against the checked commit using the build identifier shown in Help.
+
 ## Git and publication
 
 - Use a descriptive feature branch for meaningful work. Concurrent tasks need separate checkouts or worktrees with clear ownership.
