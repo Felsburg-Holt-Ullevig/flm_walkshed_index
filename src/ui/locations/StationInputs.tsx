@@ -132,13 +132,14 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
     const viewport = document.documentElement;
     const gap = 4;
     menu.style.left = `${Math.max(gap, Math.min(anchor.right - width, viewport.clientWidth - width - gap))}px`;
-    menu.style.top = `${
-      anchor.bottom + height + gap <= viewport.clientHeight
-        ? anchor.bottom + gap
-        : Math.max(gap, anchor.top - height - gap)
-    }px`;
+    const maxTop = viewport.clientHeight - height - gap;
+    const preferredTop =
+      anchor.bottom + gap <= maxTop ? anchor.bottom + gap : anchor.top - height - gap;
+    menu.style.top = `${Math.max(gap, Math.min(preferredTop, maxTop))}px`;
     menu.querySelector('button')?.focus({ preventScroll: true });
-    const close = () => menu.hidePopover();
+    const close = (event: Event) => {
+      if (event.target !== menu) menu.hidePopover();
+    };
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {

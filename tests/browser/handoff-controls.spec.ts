@@ -870,8 +870,19 @@ test('deletes one walkshed without deleting its stop and keeps the deletion acro
   const editor = page.getByRole('region', { name: 'Edit Existing Stops' });
   const firstActions = editor.getByRole('button', { name: 'Actions for Station A' });
   const menu = editor.getByRole('group', { name: 'Stop actions' });
-  await firstActions.press('Enter');
-  await menu.getByRole('button', { name: 'Delete', exact: true }).press('Enter');
+  for (const width of [859, 390]) {
+    await page.setViewportSize({ width, height: 845 });
+    await firstActions.scrollIntoViewIfNeeded();
+    await firstActions.press('Enter');
+    const deleteAction = menu.getByRole('button', { name: 'Delete', exact: true });
+    await expect(deleteAction).toBeInViewport();
+    if (width === 859) {
+      await deleteAction.press('Escape');
+      await expect(menu).toHaveCount(0);
+    } else {
+      await deleteAction.press('Enter');
+    }
+  }
   await expect(firstActions).toBeFocused();
   await expect(editor.locator('.location-list li')).toHaveCount(3);
   await expect(map).toHaveAttribute('data-walkshed-count', '2');
