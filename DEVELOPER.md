@@ -238,11 +238,10 @@ Help displays the exact deployed source commit. Its source branch is
 
 ### Shared pedestrian network
 
-The Sites team preview can use the supplied statewide pedestrian dataset through
-a separate read-only Sites data API. See [network hosting](tools/network-host/README.md)
-for source identity, attribution, preparation, validation, upload and rollback.
-Set `FLM_PUBLIC_NETWORK_URL` to its immutable HTTPS FeatureServer layer URL when
-building the preview. The public default contains no credentials or local paths.
+Production builds of this prototype default to the [Colorado compact pedestrian
+network on ArcGIS Online](https://services1.arcgis.com/bH0ZyWM4JffCJ4P5/arcgis/rest/services/CO_pedestrian_network_compact/FeatureServer/0).
+Set `FLM_PUBLIC_NETWORK_URL` at build time to use another HTTPS FeatureServer
+layer, such as the [Sites-hosted network](tools/network-host/README.md).
 Saved explicit browser source preferences still take precedence; use Help >
 Developer Settings > Set Street Source to replace an old local address.
 Network geometry remains experimental and index values remain illustrative.

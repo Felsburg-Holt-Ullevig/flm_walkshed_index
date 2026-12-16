@@ -6,6 +6,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 // GITHUB_SHA is set by GitHub Actions; local builds are labeled 'local'.
 const commit = (process.env.GITHUB_SHA ?? 'local').slice(0, 7);
+const defaultPrototypeNetworkUrl =
+  'https://services1.arcgis.com/bH0ZyWM4JffCJ4P5/arcgis/rest/services/CO_pedestrian_network_compact/FeatureServer/0';
 const networkPort = 8086;
 const networkName = 'local_pedestrian_network';
 const networkUrl = `http://127.0.0.1:${networkPort}/arcgis/rest/services/${networkName}/FeatureServer/0`;
@@ -42,7 +44,9 @@ function localPedestrianNetwork(file: string, python: string): Plugin {
 }
 
 export default defineConfig(({ command, mode, isPreview }) => {
-  const publicSource = process.env.FLM_PUBLIC_NETWORK_URL || null;
+  const publicSource =
+    process.env.FLM_PUBLIC_NETWORK_URL ||
+    (command === 'build' && mode === 'production' ? defaultPrototypeNetworkUrl : null);
   if (publicSource) {
     const address = new URL(publicSource);
     if (

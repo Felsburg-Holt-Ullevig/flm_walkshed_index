@@ -253,7 +253,9 @@ the FeatureServer protocol from immutable R2 spatial partitions. A standard-libr
 Python preparer preserves whole source lines and IDs from the local GeoPackage;
 checksummed manifests bind them to its source hash. The browser's existing
 FeatureServer adapter and analysis worker consume this service unchanged.
-`FLM_PUBLIC_NETWORK_URL` can supply a validated public HTTPS default at build time.
+Production prototype builds default to the Colorado compact pedestrian network
+on ArcGIS Online. `FLM_PUBLIC_NETWORK_URL` can override that default with a
+validated HTTPS FeatureServer layer at build time.
 Raw data, partition releases, hosting manifests and deployment archives stay in
 ignored local directories. See decision 0025 for identity, activation, attribution,
 coverage and prototype limits; this does not establish authoritative methodology.
