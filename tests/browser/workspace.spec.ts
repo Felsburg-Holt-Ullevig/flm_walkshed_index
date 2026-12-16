@@ -211,6 +211,17 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(actions).toHaveCount(0);
+
+  await trigger.press('Enter');
+  await actions.getByRole('button', { name: 'Open', exact: true }).press('Enter');
+  const unsaved = page.getByRole('dialog', { name: 'Unsaved changes' });
+  await expect(unsaved.getByRole('button', { name: /^Close/ })).toHaveCount(0);
+  await expect(unsaved.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  await unsaved.screenshot({ path: 'output/dec16-unsaved-changes.png' });
+  await page.keyboard.press('Escape');
+  await expect(unsaved).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(projectName).toHaveValue('Downtown station comparison');
 });
 
 test('Start Over protects unsaved work and returns to an empty Add Stops', async ({ page }) => {

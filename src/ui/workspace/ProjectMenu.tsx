@@ -28,7 +28,7 @@ export function ProjectMenu({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const cancelReset = useRef<HTMLButtonElement>(null);
+  const cancelPrompt = useRef<HTMLButtonElement>(null);
   const menuRoot = useRef<HTMLDivElement>(null);
   const closeIfOutside = (event: FocusEvent) => {
     if (!menuRoot.current?.contains(event.relatedTarget)) setMenu(false);
@@ -140,8 +140,8 @@ export function ProjectMenu({
       {pending && (
         <Modal
           title={startingOver ? 'Start over?' : 'Unsaved changes'}
-          closeButton={!startingOver}
-          initialFocus={cancelReset}
+          closeButton={false}
+          initialFocus={cancelPrompt}
           onClose={() => setPending(null)}
         >
           {startingOver && (
@@ -173,11 +173,7 @@ export function ProjectMenu({
                 Continue Without Saving
               </button>
             )}
-            <button
-              ref={startingOver ? cancelReset : undefined}
-              type="button"
-              onClick={() => setPending(null)}
-            >
+            <button ref={cancelPrompt} type="button" onClick={() => setPending(null)}>
               Cancel
             </button>
           </div>

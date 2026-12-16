@@ -206,6 +206,31 @@ test('reports rejected locations and why', async ({ page }) => {
   await expect(row).toContainText('No walkable street within 500 ft');
 });
 
+test('shows compact warnings and buffer actions for rejected stops', async ({ page }) => {
+  server = await startFeatureServer();
+  await open(page, [R], server.layerUrl);
+  await build(page).click();
+  const warning = status(page);
+  await expect(warning).toContainText('No walksheds built');
+  const rejected = page.getByRole('list', { name: 'Stops without walksheds' });
+  await expect(rejected.getByRole('listitem')).toHaveText(/No walkable street within 500 ft/);
+  await expect(rejected).toHaveCSS('list-style-type', '""');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [clear, message] = await Promise.all([
+      page.getByRole('button', { name: 'Clear walksheds', exact: true }).boundingBox(),
+      warning.boundingBox(),
+    ]);
+    if (!clear || !message) throw new Error('Clear walksheds or its warning is missing');
+    expect(message.y - clear.y - clear.height).toBeLessThan(14);
+    await page.locator('.walkshed.panel-content').screenshot({
+      path: `output/dec16-rejected-stop-${width}.png`,
+    });
+  }
+  await rejected.getByRole('button', { name: 'Generate Circular Buffer' }).press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Generate Circular Buffer' })).toBeVisible();
+});
+
 test('offers an explicit illustrative buffer only for established no-network coverage', async ({
   page,
 }) => {

@@ -108,6 +108,15 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
   const rejected = props.running
     ? []
     : debug.locations.filter((row) => row.status === 'Rejected' && !row.outdated);
+  const statusMessage = (props.networkStatus === undefined || status.kind !== 'running') && (
+    <p
+      role="status"
+      className={`walkshed-status${status.kind === 'done' || status.kind === 'idle' ? ' visually-hidden' : ''}`}
+      data-kind={status.kind}
+    >
+      {status.text}
+    </p>
+  );
   return (
     <div className="workflow-step walkshed-section">
       <div className="walkshed panel-content">
@@ -212,17 +221,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             Clear walksheds
           </button>
         </div>
-        {props.stopEditor}
-        {props.networkStatus}
-        {(props.networkStatus === undefined || status.kind !== 'running') && (
-          <p
-            role="status"
-            className={`walkshed-status${status.kind === 'done' || status.kind === 'idle' ? ' visually-hidden' : ''}`}
-            data-kind={status.kind}
-          >
-            {status.text}
-          </p>
-        )}
+        {status.kind === 'error' && statusMessage}
         {rejected.length > 0 && (
           <ul className="walkshed-rejections" aria-label="Stops without walksheds">
             {rejected.map((row) => (
@@ -243,6 +242,9 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             Use local pedestrian network
           </button>
         )}
+        {props.stopEditor}
+        {props.networkStatus}
+        {status.kind !== 'error' && statusMessage}
       </div>
     </div>
   );

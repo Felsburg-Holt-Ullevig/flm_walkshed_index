@@ -925,6 +925,26 @@
   padding-top: 1rem;
   border-top: 1px solid var(--workspace-line);
 }
+.walkshed-status[data-kind="error"] {
+  margin-block: 0.4rem 0.25rem;
+}
+.walkshed-rejections {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style-type: "";
+}
+.walkshed-rejections > li {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--workspace-line);
+  border-radius: 4px;
+  background: var(--workspace-soft);
+  font-size: 0.8125rem;
+}
+.workspace .walkshed-rejections button {
+  margin-block-start: 0.25rem;
+}
 .walkshed.panel-content > .workflow-disclosure {
   margin-block-start: 0.6rem;
 }
