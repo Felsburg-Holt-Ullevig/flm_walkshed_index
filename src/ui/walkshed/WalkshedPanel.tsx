@@ -44,6 +44,7 @@ export interface WalkshedPanelProps {
   onBuild: () => void;
   onCancel: () => void;
   onClear: () => void;
+  stopEditor?: ReactNode;
   networkStatus?: ReactNode;
   bufferAction?: { ids: readonly string[]; open: (id: string) => void };
   status: { kind: 'idle' | 'running' | 'done' | 'error'; text: string };
@@ -111,7 +112,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
     <div className="workflow-step walkshed-section">
       <div className="walkshed panel-content">
         <p className="hint step-instruction">
-          Choose a walking time or distance, then select Generate Walksheds.
+          Choose a walking time or distance, then select Create Walksheds.
         </p>
         <fieldset className="budget-mode" aria-label="Walking budget mode">
           <button
@@ -200,7 +201,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             </button>
           ) : (
             <button type="button" disabled={!props.canBuild} onClick={props.onBuild}>
-              {props.hasResults && props.stale ? 'Update Walksheds' : 'Generate Walksheds'}
+              {props.hasResults && props.stale ? 'Update Walksheds' : 'Create Walksheds'}
             </button>
           )}
           <button
@@ -211,6 +212,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             Clear walksheds
           </button>
         </div>
+        {props.stopEditor}
         {props.networkStatus}
         {(props.networkStatus === undefined || status.kind !== 'running') && (
           <p

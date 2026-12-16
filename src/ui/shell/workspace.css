@@ -897,9 +897,6 @@
 .step-navigation {
   padding: 0.7rem 0.75rem;
 }
-.step-navigation[inert] {
-  visibility: hidden;
-}
 .workspace button.next-step {
   position: relative;
   width: 100%;
@@ -928,10 +925,8 @@
   padding-top: 1rem;
   border-top: 1px solid var(--workspace-line);
 }
-/* Reserve room for the status and its progress bar so the controls below stay in place. */
-.network-status-slot {
-  display: flow-root;
-  min-block-size: calc(2lh + 3.35rem + 2px);
+.walkshed.panel-content > .workflow-disclosure {
+  margin-block-start: 0.6rem;
 }
 .network-load-status {
   margin: 0.6rem 0;

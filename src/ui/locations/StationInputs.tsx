@@ -182,7 +182,10 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
     return () => observer.disconnect();
   }, [filtered.length]);
   return (
-    <section className="locations" aria-label={props.editOnly ? 'Edit Stops' : 'Stop inputs'}>
+    <section
+      className="locations"
+      aria-label={props.editOnly ? 'Edit Existing Stops' : 'Stop inputs'}
+    >
       {!props.editOnly && (
         <>
           <p className="hint step-instruction">

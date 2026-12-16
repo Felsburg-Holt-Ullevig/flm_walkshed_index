@@ -59,7 +59,8 @@ In the local app or public preview, open **Add Stations**, choose the Denver, St
 Springs, or Granby example below the station entry buttons, and select
 **Add Test Stations**.
 Loading an example replaces previously loaded example stations as one undoable edit,
-while preserving custom stations. The examples contain placeholder locations,
+while preserving custom stations. Loading Colorado Boulevard sets the walk time to five minutes.
+Loading Steamboat Springs or Granby sets it to ten minutes. The examples contain placeholder locations,
 not saved projects or approved analytical results. The Denver example
 uses half-mile samples from East 6th Avenue along the [Denver street centerline](https://services-nocdn.arcgis.com/V6ZHFr6zdgNZuVG0/ArcGIS/rest/services/Denver_Streets_Centerline/FeatureServer/0).
 The Steamboat example uses points near [8th Street and Lincoln Avenue](https://www.steamboatsprings.net/DocumentCenter/View/19425/Downtown-Plan-adopted-422019#page=19)
@@ -82,7 +83,7 @@ The **Create Walksheds** tab opens **Configure Walksheds**, which builds experim
 1. Start the local server for a street GeoPackage by following [`tools/featureserver/README.md`](tools/featureserver/README.md). Keep it running.
 2. Run `pnpm dev` and open `http://127.0.0.1:5173/`.
 3. Add stations, then expand **Developer Settings** at the bottom of the sidebar, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
-4. Open **Configure Walksheds**, choose the walk time and speed (under Advanced settings), then select **Generate Walksheds**. Changed inputs mark results out of date until the next Build.
+4. Open **Configure Walksheds**, choose the walk time and speed (under Advanced settings), then select **Create Walksheds**. Changed inputs mark results out of date until the next Build.
 
 `pnpm test:featureserver` runs the 20 checks of the local server (Node and Python 3.9 or newer). The browser walkshed suite, `tests/browser/walkshed.spec.ts`, starts the real Python local server on a synthetic fixture, so `pnpm test:browser` needs Python 3.9 or newer with SQLite built with the R-tree module; run `pnpm build` first as for the other browser tests. Results are experimental and not authoritative.
 
@@ -195,7 +196,7 @@ default. After generation, street lines are visible at the fitted station extent
 and other zoom levels, clipped to walkshed boundaries plus a 1,000-foot context
 margin. No network is drawn before generation or after clearing walksheds.
 Separate station areas are queried independently so wider views do not download
-the gaps between them. Below Generate Walksheds, the solid status bar starts
+the gaps between them. Below Create Walksheds, the solid status bar starts
 immediately with generation and shows only
 Developing pedestrian network, then Walkshed pedestrian network ready. The
 developing stage includes worker processing, retrieval and clipped map geometry preparation;

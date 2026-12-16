@@ -82,17 +82,9 @@ const analysisTabs = [
 ] as const;
 type AnalysisTab = (typeof analysisTabs)[number]['id'];
 
-function NextStep({
-  label,
-  onClick,
-  available = true,
-}: {
-  label: string;
-  onClick: () => void;
-  available?: boolean;
-}) {
+function NextStep({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <div className="step-navigation" inert={!available}>
+    <div className="step-navigation">
       <button type="button" className="next-step" onClick={onClick}>
         Next Step: {label}
         <span aria-hidden="true">→</span>
@@ -842,8 +834,9 @@ export function AppShell() {
                 <TestStationInputs
                   locations={locations}
                   moving={!!moving}
-                  onReplace={(stations, presetIds) => {
+                  onReplace={(stations, presetIds, walkMinutes) => {
                     dispatch({ type: 'replace-test-stations', locations: stations, presetIds });
+                    walkshed.panel.onMinutesText(String(walkMinutes));
                     setExampleRevision((revision) => revision + 1);
                     setSelectedId(null);
                     setAddMode(false);
@@ -862,43 +855,36 @@ export function AppShell() {
               <div className="workflow-body">
                 <WalkshedPanel
                   {...panelProps}
-                  networkStatus={
+                  stopEditor={
+                    analysisTab === 'walksheds' &&
                     locations.length > 0 && (
-                      <div className="network-status-slot">
-                        <NetworkDisplayStatus
-                          network={network}
-                          generating={walkshed.panel.running}
+                      <details className="workflow-disclosure">
+                        <summary>Edit Existing Stops</summary>
+                        <StationInputs
+                          editOnly
+                          locations={locations}
+                          checkedIds={concept.selected}
+                          selectedId={selectedId}
+                          moving={moving}
+                          onSelect={selectStation}
+                          {...stopEditing}
                         />
-                      </div>
+                      </details>
                     )
+                  }
+                  networkStatus={
+                    <NetworkDisplayStatus network={network} generating={walkshed.panel.running} />
                   }
                   bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
                 />
-                {locations.length > 0 && (
-                  <NextStep
-                    label="Run Index Analysis"
-                    available={
-                      canRunIndex &&
-                      network.kind === 'ready' &&
-                      !!network.collection?.features.length
-                    }
-                    onClick={() => revealAnalysisTab('index')}
-                  />
-                )}
-                {analysisTab === 'walksheds' && locations.length > 0 && (
-                  <details className="workflow-disclosure">
-                    <summary>Edit Stops</summary>
-                    <StationInputs
-                      editOnly
-                      locations={locations}
-                      checkedIds={concept.selected}
-                      selectedId={selectedId}
-                      moving={moving}
-                      onSelect={selectStation}
-                      {...stopEditing}
+                {canRunIndex &&
+                  network.kind === 'ready' &&
+                  !!network.collection?.features.length && (
+                    <NextStep
+                      label="Run Index Analysis"
+                      onClick={() => revealAnalysisTab('index')}
                     />
-                  </details>
-                )}
+                  )}
               </div>
               <div className="workflow-footer">
                 <WalkshedOptionalSettings {...panelProps} />
@@ -1509,7 +1495,7 @@ export function AppShell() {
                 ? 'A pedestrian network is connected. View or change its source in Developer Settings in the sidebar.'
                 : 'For network-based geometry, connect a street layer in Developer Settings in the sidebar. Without a configured layer, the concept uses explicitly illustrative shapes.'}
             </li>
-            <li>Choose a walking time and select Generate Walksheds.</li>
+            <li>Choose a walking time and select Create Walksheds.</li>
             <li>
               Review geometry on the map and use Export Walksheds to download it. Run the index to
               open the results panel.

@@ -35,10 +35,10 @@ const denver = denverCoordinates.map(([lng, lat], index) => ({
 }));
 
 const examples = [
-  { id: 'urban', label: 'Urban: Denver Colorado Boulevard', points: denver },
-  { id: 'resort', label: 'Resort: Steamboat Springs', points: steamboat },
-  { id: 'rural', label: 'Rural: Granby', points: granby },
-];
+  { id: 'urban', label: 'Urban: Denver Colorado Boulevard', points: denver, walkMinutes: 5 },
+  { id: 'resort', label: 'Resort: Steamboat Springs', points: steamboat, walkMinutes: 10 },
+  { id: 'rural', label: 'Rural: Granby', points: granby, walkMinutes: 10 },
+] as const;
 const presetIds = new Set(examples.flatMap(({ points }) => points.map(({ id }) => id)));
 
 export function TestStationInputs({
@@ -48,10 +48,14 @@ export function TestStationInputs({
 }: {
   locations: readonly Location[];
   moving: boolean;
-  onReplace: (stations: readonly Location[], presetIds: ReadonlySet<string>) => void;
+  onReplace: (
+    stations: readonly Location[],
+    presetIds: ReadonlySet<string>,
+    walkMinutes: number,
+  ) => void;
 }) {
-  const [example, setExample] = useState('urban');
-  const stations = examples.find(({ id }) => id === example)?.points ?? [];
+  const [example, setExample] = useState<(typeof examples)[number]>(examples[0]);
+  const stations = example.points;
   const loaded = locations.filter(({ id }) => presetIds.has(id));
   const remainingCount = locations.length - loaded.length;
   const alreadyLoaded =
@@ -63,7 +67,13 @@ export function TestStationInputs({
       <div className="station-entry-actions">
         <label>
           Use these example stop locations for app testing
-          <select value={example} onChange={(event) => setExample(event.currentTarget.value)}>
+          <select
+            value={example.id}
+            onChange={(event) => {
+              const selected = examples.find(({ id }) => id === event.currentTarget.value);
+              if (selected) setExample(selected);
+            }}
+          >
             {examples.map(({ id, label }) => (
               <option key={id} value={id}>
                 {label}
@@ -80,7 +90,7 @@ export function TestStationInputs({
             alreadyLoaded ||
             remainingCount + stations.length > MAX_LOCATIONS
           }
-          onClick={() => onReplace(stations, presetIds)}
+          onClick={() => onReplace(stations, presetIds, example.walkMinutes)}
         >
           Add Example Stops
         </button>

@@ -17,7 +17,7 @@ async function stations(page: Page) {
 }
 async function generate(page: Page) {
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
-  await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
+  await page.getByRole('button', { name: 'Create Walksheds', exact: true }).click();
   await expect(page.locator('.walkshed-status')).toContainText('Built 3');
 }
 test.beforeEach(async ({ page }) => {
@@ -30,9 +30,7 @@ test('WF01 required controls, keyboard upload preview, invalid correction and at
   page,
 }) => {
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Generate Walksheds', exact: true }),
-  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Create Walksheds', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Time', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Distance', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
@@ -243,7 +241,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(
     page.locator('summary:visible').filter({ hasText: /^Optional Settings/ }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
+  await page.getByRole('button', { name: 'Create Walksheds', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
   await page.screenshot({ path: `${evidence}/wf04.png`, fullPage: true });
   await expect(page.locator('.walkshed-status')).toContainText('Built 3');
@@ -602,7 +600,7 @@ test('automatic updates and invalid project protect current workspace', async ({
   });
   await expect(page.getByRole('dialog')).toContainText('incompatible');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.locator('summary').getByText('Edit Stops', { exact: true }).press('Enter');
+  await page.locator('summary').getByText('Edit Existing Stops', { exact: true }).press('Enter');
   await expect(page.locator('.location-list li:visible')).toHaveCount(3);
 });
 test('narrow layout and upload dialog remain usable without page overflow', async ({ page }) => {
@@ -912,8 +910,8 @@ test('edits an existing stop from Create Walksheds without enabling bulk import'
 }) => {
   await stations(page);
   await generate(page);
-  const editSummary = page.locator('summary').getByText('Edit Stops', { exact: true });
-  const editStops = page.getByRole('region', { name: 'Edit Stops', exact: true });
+  const editSummary = page.locator('summary').getByText('Edit Existing Stops', { exact: true });
+  const editStops = page.getByRole('region', { name: 'Edit Existing Stops', exact: true });
   await expect(editStops).toBeHidden();
   await editSummary.press('Enter');
   await expect(editStops.getByRole('button', { name: 'Upload File' })).toHaveCount(0);
@@ -963,10 +961,10 @@ test('keeps workflow settings at the sidebar footer and exposes actions on unsel
   await expect(first.getByRole('button', { name: 'Actions for Station A' })).toBeFocused();
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expectFooterAboveDeveloper('#analysis-panel-walksheds .workflow-footer');
-  await expect(page.getByRole('region', { name: 'Edit Stops' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Edit Existing Stops' })).toBeHidden();
   const summaries = page.locator('#analysis-panel-walksheds summary:visible');
   await expect(summaries).toHaveText([
-    'Edit Stops',
+    'Edit Existing Stops',
     /Optional Settings\s+Walking Speed and Street Crossing Delay/,
   ]);
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();

@@ -27,7 +27,7 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   expect(bounds?.[0]).toBeLessThan(-109);
   expect(bounds?.[2]).toBeGreaterThan(-102);
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
-  await expect(page.getByRole('button', { name: 'Generate Walksheds' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Create Walksheds' })).toBeDisabled();
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
   const runIndex = page.getByRole('button', { name: 'Run Walkshed Index' });
   await expect(runIndex).toBeDisabled();

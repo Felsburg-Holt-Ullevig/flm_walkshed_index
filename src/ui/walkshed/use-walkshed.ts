@@ -391,7 +391,7 @@ export function useWalkshed(
       setState('error');
       setStatus({
         kind: 'error',
-        text: `${error instanceof Error ? error.message : String(error)} Retry Generate Walksheds; existing inputs and results are retained.`,
+        text: `${error instanceof Error ? error.message : String(error)} Try Create Walksheds again; existing inputs and results are retained.`,
       });
       return;
     }
@@ -416,7 +416,7 @@ export function useWalkshed(
         kind: reply.cancelled ? 'idle' : 'error',
         text: reply.cancelled
           ? reply.error
-          : `${reply.error} Retry Generate Walksheds; existing inputs and results are retained.`,
+          : `${reply.error} Try Create Walksheds again; existing inputs and results are retained.`,
       });
       return;
     }

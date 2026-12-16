@@ -229,25 +229,33 @@ test('searches shipped place names and user locations', async ({ page }) => {
   await expect(page.getByText('No matching places.')).toBeVisible();
 });
 
-test('public build loads all test examples and preserves custom stations', async ({ page }) => {
+test('public build loads example walk times and preserves custom stops', async ({ page }) => {
   await importStation(page, 'Custom station', '39.75', '-105');
   const examples = page.getByRole('combobox', {
     name: 'Use these example stop locations for app testing',
   });
   const load = page.getByRole('button', { name: 'Add Example Stops', exact: true });
+  const walkMinutes = page.getByLabel('Walk time (minutes)', { exact: true });
+  await expect(walkMinutes).toHaveValue('10');
   await expect(examples.locator('option')).toHaveCount(3);
   await load.focus();
   await page.keyboard.press('Space');
   await expect(items(page)).toHaveCount(9);
+  await expect(walkMinutes).toHaveValue('5');
   await expect(load).toBeDisabled();
   await examples.selectOption('resort');
   await load.click();
   await expect(items(page)).toHaveCount(3);
   await expect(items(page).filter({ hasText: 'Custom station' })).toHaveCount(1);
   await expect(items(page).filter({ hasText: 'Steamboat Downtown' })).toHaveCount(1);
+  await expect(walkMinutes).toHaveValue('10');
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await walkMinutes.fill('7');
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await examples.selectOption('rural');
   await load.click();
   await expect(items(page)).toHaveCount(5);
+  await expect(walkMinutes).toHaveValue('10');
   await expect(items(page).filter({ hasText: 'Custom station' })).toHaveCount(1);
   await page.locator('body').press('Control+z');
   await expect(items(page)).toHaveCount(3);

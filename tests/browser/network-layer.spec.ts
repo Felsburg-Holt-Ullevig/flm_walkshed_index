@@ -7,7 +7,7 @@ let server: FeatureServer | null = null;
 const area = (page: Page) => page.locator('.map-area');
 async function generate(page: Page) {
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
-  await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
+  await page.getByRole('button', { name: 'Create Walksheds', exact: true }).click();
 }
 function isDisplayQuery(request: Request): boolean {
   const url = new URL(request.url());
@@ -69,14 +69,21 @@ test('starts a solid status bar with generation and shows no numeric worker prog
     await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
     const editStops = page
       .locator('#analysis-panel-walksheds summary')
-      .filter({ hasText: /^Edit Stops$/ });
+      .filter({ hasText: /^Edit Existing Stops$/ });
     const panel = page.locator('#analysis-panel-walksheds .workflow-body');
     const editStopsOffset = async () => {
       const [edit, body] = await Promise.all([editStops.boundingBox(), panel.boundingBox()]);
-      if (!edit || !body) throw new Error('Edit Stops or workflow panel is missing');
+      if (!edit || !body) throw new Error('Edit Existing Stops or workflow panel is missing');
       return edit.y - body.y + (await panel.evaluate((element) => element.scrollTop));
     };
     const desktopOffset = await editStopsOffset();
+    const [clearWalksheds, editBeforeBuild] = await Promise.all([
+      panel.getByRole('button', { name: 'Clear walksheds', exact: true }).boundingBox(),
+      editStops.boundingBox(),
+    ]);
+    if (!clearWalksheds || !editBeforeBuild)
+      throw new Error('Clear or Edit Existing Stops is missing');
+    expect(editBeforeBuild.y - (clearWalksheds.y + clearWalksheds.height)).toBeLessThan(16);
     await generate(page);
     const status = page.locator('#analysis-panel-walksheds .network-load-status');
     const progress = status.getByRole('progressbar', { name: 'Developing pedestrian network' });
@@ -111,8 +118,8 @@ test('starts a solid status bar with generation and shows no numeric worker prog
     await expect(progress).toHaveCount(0);
     expect(await editStopsOffset()).toBeCloseTo(loadingOffset, 0);
     const [button, edit] = await Promise.all([next.boundingBox(), editStops.boundingBox()]);
-    if (!button || !edit) throw new Error('Next Step or Edit Stops is missing');
-    expect(button.y + button.height).toBeLessThan(edit.y);
+    if (!button || !edit) throw new Error('Next Step or Edit Existing Stops is missing');
+    expect(edit.y + edit.height).toBeLessThan(button.y);
   } finally {
     releaseAnalysis?.();
     releaseDisplay?.();
@@ -470,7 +477,7 @@ test('shows one developing status with a rightward looping bar until ready, with
     expect(positions.positions[2]?.x).toBeGreaterThanOrEqual(positions.right - 2);
     expect(positions.positions[3]?.right).toBeLessThanOrEqual(positions.left + 1);
     const button = await page
-      .getByRole('button', { name: 'Generate Walksheds', exact: true })
+      .getByRole('button', { name: 'Create Walksheds', exact: true })
       .boundingBox();
     const box = await status.boundingBox();
     expect(box?.y).toBeGreaterThan((button?.y ?? 0) + (button?.height ?? 0));

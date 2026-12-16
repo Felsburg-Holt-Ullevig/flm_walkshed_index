@@ -22,7 +22,7 @@ const status = (page: Page) => page.locator('.walkshed-status');
 const build = (page: Page) =>
   page
     .locator('.walkshed-section')
-    .getByRole('button', { name: /Generate Walksheds|Update Walksheds/ });
+    .getByRole('button', { name: /Create Walksheds|Update Walksheds/ });
 const debug = (page: Page) => page.locator('.dev-settings');
 const exportWalksheds = (page: Page) =>
   page.getByRole('button', { name: 'Export Walksheds', exact: true });
