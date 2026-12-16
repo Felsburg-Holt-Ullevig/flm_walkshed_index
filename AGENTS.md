@@ -61,7 +61,12 @@ Rules:
 - For offline pipeline, network package, or schema changes, additionally run `python -m pytest pipeline/tests pipeline/tools/tests -q` in the locked Windows Python environment. Before the browser suite, refresh its synthetic network fixture for those changes. For other changes, generate it if missing. Use `python pipeline/tools/package_network.py build-synthetic --release-id synthetic-f01-task52-20261104-e`.
 - For documentation-only changes, run `pnpm docs:check`. When the PR base is known, set `DOCS_CHECK_BASE` for that command to the up-to-date base ref, such as `origin/main`, to exercise the same comparison as PR CI.
 - Fix in-scope failures and rerun the affected checks before pushing. If an applicable check still fails or cannot run, report the blocker and get explicit authorization before proceeding with the push. Report any skipped tests separately.
-- When a PR exists, including a draft PR, verify **Verify foundation** and **Verify offline pipeline** for the latest pushed revision. Report GitHub CI separately from local checks and deployment.
+
+### After pushing
+
+- A request to push a feature branch also authorizes opening or updating its pull request unless the user explicitly limits the request to the push. Use an existing open pull request for the branch. Pushing updates its commits automatically. Keep its draft or ready-for-review status. If none exists, open a draft pull request targeting `main` unless the task specifies another base.
+- Wait for **Verify foundation** and **Verify offline pipeline** on the latest pushed revision. Investigate failures, fix issues within the task scope, and recheck any new revision. Report each job's result and link the pull request. If GitHub cannot run a check, report the blocker.
+- A push request does not authorize merging the pull request or deploying the preview. Report GitHub checks separately from local checks and any separately authorized deployment.
 
 ## Git and publication
 
