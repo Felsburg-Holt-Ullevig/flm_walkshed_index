@@ -82,9 +82,17 @@ const analysisTabs = [
 ] as const;
 type AnalysisTab = (typeof analysisTabs)[number]['id'];
 
-function NextStep({ label, onClick }: { label: string; onClick: () => void }) {
+function NextStep({
+  label,
+  onClick,
+  available = true,
+}: {
+  label: string;
+  onClick: () => void;
+  available?: boolean;
+}) {
   return (
-    <div className="step-navigation">
+    <div className="step-navigation" inert={!available}>
       <button type="button" className="next-step" onClick={onClick}>
         Next Step: {label}
         <span aria-hidden="true">→</span>
@@ -855,10 +863,28 @@ export function AppShell() {
                 <WalkshedPanel
                   {...panelProps}
                   networkStatus={
-                    <NetworkDisplayStatus network={network} generating={walkshed.panel.running} />
+                    locations.length > 0 && (
+                      <div className="network-status-slot">
+                        <NetworkDisplayStatus
+                          network={network}
+                          generating={walkshed.panel.running}
+                        />
+                      </div>
+                    )
                   }
                   bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
                 />
+                {locations.length > 0 && (
+                  <NextStep
+                    label="Run Index Analysis"
+                    available={
+                      canRunIndex &&
+                      network.kind === 'ready' &&
+                      !!network.collection?.features.length
+                    }
+                    onClick={() => revealAnalysisTab('index')}
+                  />
+                )}
                 {analysisTab === 'walksheds' && locations.length > 0 && (
                   <details className="workflow-disclosure">
                     <summary>Edit Stops</summary>
@@ -873,14 +899,6 @@ export function AppShell() {
                     />
                   </details>
                 )}
-                {canRunIndex &&
-                  network.kind === 'ready' &&
-                  !!network.collection?.features.length && (
-                    <NextStep
-                      label="Run Index Analysis"
-                      onClick={() => revealAnalysisTab('index')}
-                    />
-                  )}
               </div>
               <div className="workflow-footer">
                 <WalkshedOptionalSettings {...panelProps} />
@@ -1010,26 +1028,6 @@ export function AppShell() {
             <fieldset className="zoom-controls" aria-label="Map zoom and extent">
               <button
                 type="button"
-                aria-label="Zoom in"
-                onClick={() => {
-                  network.dismissInitialProgress();
-                  controller.current?.zoomIn();
-                }}
-              >
-                +
-              </button>
-              <button
-                type="button"
-                aria-label="Zoom out"
-                onClick={() => {
-                  network.dismissInitialProgress();
-                  controller.current?.zoomOut();
-                }}
-              >
-                −
-              </button>
-              <button
-                type="button"
                 aria-label={extentLabel}
                 title={extentLabel}
                 disabled={!locations.length && analysisTab !== 'stations'}
@@ -1052,6 +1050,26 @@ export function AppShell() {
                   <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
                   <circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none" />
                 </svg>
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom in"
+                onClick={() => {
+                  network.dismissInitialProgress();
+                  controller.current?.zoomIn();
+                }}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom out"
+                onClick={() => {
+                  network.dismissInitialProgress();
+                  controller.current?.zoomOut();
+                }}
+              >
+                −
               </button>
             </fieldset>
             <div className="map-pointer-tools">
@@ -1144,6 +1162,62 @@ export function AppShell() {
               />
             </div>
             <div className="workspace-map-controls">
+              <section className="workspace-legend" aria-label="Legend">
+                <h2>Legend</h2>{' '}
+                <div>
+                  {concept.index && (
+                    <>
+                      <p className="results-kind">
+                        Walkshed Index Score
+                        {mappedSubIndex && ` \u00b7 ${mappedSubIndex.label}`}
+                        {concept.stale ? ' \u00b7 Out of date' : ''}
+                      </p>
+                      <div className="score-ramp">
+                        {mappedPalette.map((color, index) => (
+                          <div key={color}>
+                            <span className="score-swatch" style={{ background: color }} />
+                            <small>
+                              {`${index * SCORE_BAND_SIZE}\u2013${index === mappedPalette.length - 1 ? 100 : (index + 1) * SCORE_BAND_SIZE - 1}`}
+                            </small>
+                          </div>
+                        ))}
+                      </div>
+                      {concept.mappedIndex !== 'overall' && (
+                        <button type="button" onClick={() => concept.setMappedIndex('overall')}>
+                          Return to Overall Index
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {walkshed.fill.some(
+                    (f) => f.properties.geometryType === 'illustrative-buffer',
+                  ) && <p>Dashed: illustrative circular buffer</p>}
+                  <p>
+                    <span className="legend-station" />
+                    Stop
+                  </p>
+                  <p>
+                    <span className="legend-walkshed" aria-hidden="true" />
+                    Walkshed
+                  </p>
+                  {layers.network && walkshed.panel.sourceUrl && (
+                    <p>
+                      <span className="legend-network" style={{ background: NETWORK_COLOR }} />
+                      Pedestrian network
+                    </p>
+                  )}
+                  {layers.basemap && basemapId === 'oit-vector-walking' && (
+                    <p>
+                      <span
+                        className="legend-trail"
+                        style={{ background: WALKING_TRAIL_COLOR }}
+                        aria-hidden="true"
+                      />
+                      Trails
+                    </p>
+                  )}
+                </div>
+              </section>
               <button
                 ref={layersTrigger}
                 type="button"
@@ -1215,62 +1289,6 @@ export function AppShell() {
                   )}
                 </fieldset>
               )}
-              <section className="workspace-legend" aria-label="Legend">
-                <h2>Legend</h2>{' '}
-                <div>
-                  {concept.index && (
-                    <>
-                      <p className="results-kind">
-                        Walkshed Index Score
-                        {mappedSubIndex && ` \u00b7 ${mappedSubIndex.label}`}
-                        {concept.stale ? ' \u00b7 Out of date' : ''}
-                      </p>
-                      <div className="score-ramp">
-                        {mappedPalette.map((color, index) => (
-                          <div key={color}>
-                            <span className="score-swatch" style={{ background: color }} />
-                            <small>
-                              {`${index * SCORE_BAND_SIZE}\u2013${index === mappedPalette.length - 1 ? 100 : (index + 1) * SCORE_BAND_SIZE - 1}`}
-                            </small>
-                          </div>
-                        ))}
-                      </div>
-                      {concept.mappedIndex !== 'overall' && (
-                        <button type="button" onClick={() => concept.setMappedIndex('overall')}>
-                          Return to Overall Index
-                        </button>
-                      )}
-                    </>
-                  )}
-                  {walkshed.fill.some(
-                    (f) => f.properties.geometryType === 'illustrative-buffer',
-                  ) && <p>Dashed: illustrative circular buffer</p>}
-                  <p>
-                    <span className="legend-station" />
-                    Stop
-                  </p>
-                  <p>
-                    <span className="legend-walkshed" aria-hidden="true" />
-                    Walkshed
-                  </p>
-                  {layers.network && walkshed.panel.sourceUrl && (
-                    <p>
-                      <span className="legend-network" style={{ background: NETWORK_COLOR }} />
-                      Pedestrian network
-                    </p>
-                  )}
-                  {layers.basemap && basemapId === 'oit-vector-walking' && (
-                    <p>
-                      <span
-                        className="legend-trail"
-                        style={{ background: WALKING_TRAIL_COLOR }}
-                        aria-hidden="true"
-                      />
-                      Trails
-                    </p>
-                  )}
-                </div>
-              </section>
             </div>{' '}
             <div className="map-feedback">
               {

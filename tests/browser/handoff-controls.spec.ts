@@ -861,23 +861,28 @@ test('map tools and station selection carry through all analysis tabs', async ({
   const select = tools.getByRole('button', { name: 'Select Multiple' });
   const zoomTools = page.getByRole('group', { name: 'Map zoom and extent' });
   const expectZoomAboveScale = async () => {
-    const [zoomIn, zoomOut, fit, scale] = await Promise.all([
+    const [fit, zoomIn, zoomOut, scale, legend] = await Promise.all([
+      zoomTools.getByRole('button', { name: 'Fit map to stops' }).boundingBox(),
       zoomTools.getByRole('button', { name: 'Zoom in' }).boundingBox(),
       zoomTools.getByRole('button', { name: 'Zoom out' }).boundingBox(),
-      zoomTools.getByRole('button', { name: 'Fit map to stops' }).boundingBox(),
       page.locator('.maplibregl-ctrl-scale').boundingBox(),
+      page.locator('.workspace-map-controls').boundingBox(),
     ]);
-    if (!zoomIn || !zoomOut || !fit || !scale)
-      throw new Error('Map zoom controls or scale missing');
-    expect(zoomIn.y).toBeCloseTo(zoomOut.y, 0);
-    expect(zoomIn.y).toBeCloseTo(fit.y, 0);
-    expect(zoomIn.x).toBeLessThan(zoomOut.x);
-    expect(zoomOut.x).toBeLessThan(fit.x);
-    expect(fit.y + fit.height).toBeLessThan(scale.y);
-    expect(fit.x + fit.width).toBeCloseTo(scale.x + scale.width, 0);
+    if (!zoomIn || !zoomOut || !fit || !scale || !legend) {
+      throw new Error('Map zoom controls, scale, or legend missing');
+    }
+    expect(fit.x).toBeCloseTo(zoomIn.x, 0);
+    expect(fit.x).toBeCloseTo(zoomOut.x, 0);
+    expect(fit.y).toBeLessThan(zoomIn.y);
+    expect(zoomIn.y).toBeLessThan(zoomOut.y);
+    expect(zoomOut.y + zoomOut.height).toBeLessThan(scale.y);
+    expect(zoomOut.x + zoomOut.width).toBeCloseTo(scale.x + scale.width, 0);
+    expect(legend.y + legend.height < fit.y || legend.x + legend.width < fit.x).toBe(true);
   };
   await expect(tools.getByRole('button')).toHaveCount(2);
-  await expect(zoomTools.getByRole('button')).toHaveCount(3);
+  await expect(zoomTools.getByRole('button').nth(0)).toHaveAccessibleName('Fit map to stops');
+  await expect(zoomTools.getByRole('button').nth(1)).toHaveAccessibleName('Zoom in');
+  await expect(zoomTools.getByRole('button').nth(2)).toHaveAccessibleName('Zoom out');
   await expectZoomAboveScale();
   await select.click();
   const area = await page.locator('.station-selection-box').boundingBox();

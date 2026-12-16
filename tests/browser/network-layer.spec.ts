@@ -66,6 +66,17 @@ test('starts a solid status bar with generation and shows no numeric worker prog
   try {
     await page.goto('/');
     await addAtFixture(page);
+    await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+    const editStops = page
+      .locator('#analysis-panel-walksheds summary')
+      .filter({ hasText: /^Edit Stops$/ });
+    const panel = page.locator('#analysis-panel-walksheds .workflow-body');
+    const editStopsOffset = async () => {
+      const [edit, body] = await Promise.all([editStops.boundingBox(), panel.boundingBox()]);
+      if (!edit || !body) throw new Error('Edit Stops or workflow panel is missing');
+      return edit.y - body.y + (await panel.evaluate((element) => element.scrollTop));
+    };
+    const desktopOffset = await editStopsOffset();
     await generate(page);
     const status = page.locator('#analysis-panel-walksheds .network-load-status');
     const progress = status.getByRole('progressbar', { name: 'Developing pedestrian network' });
@@ -79,6 +90,7 @@ test('starts a solid status bar with generation and shows no numeric worker prog
     await expect(progress.locator('span')).toHaveCSS('background-image', 'none');
     await expect(progress.locator('span')).toHaveCSS('background-color', 'rgb(65, 105, 132)');
     const indicator = await progress.elementHandle();
+    expect(await editStopsOffset()).toBeCloseTo(desktopOffset, 0);
     await page.screenshot({ path: 'output/generation-progress-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await progress.scrollIntoViewIfNeeded();
@@ -92,10 +104,15 @@ test('starts a solid status bar with generation and shows no numeric worker prog
     await expect(status).toHaveText('Developing pedestrian network');
     const next = page.getByRole('button', { name: 'Next Step: Run Index Analysis' });
     await expect(next).toHaveCount(0);
+    const loadingOffset = await editStopsOffset();
     releaseDisplay?.();
     await expect(status).toHaveText('Walkshed pedestrian network ready');
     await expect(next).toBeVisible();
     await expect(progress).toHaveCount(0);
+    expect(await editStopsOffset()).toBeCloseTo(loadingOffset, 0);
+    const [button, edit] = await Promise.all([next.boundingBox(), editStops.boundingBox()]);
+    if (!button || !edit) throw new Error('Next Step or Edit Stops is missing');
+    expect(button.y + button.height).toBeLessThan(edit.y);
   } finally {
     releaseAnalysis?.();
     releaseDisplay?.();

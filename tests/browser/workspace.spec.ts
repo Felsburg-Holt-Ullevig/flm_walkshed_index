@@ -135,12 +135,37 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
       );
     })
     .toBe(true);
-  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  const legend = page.getByRole('region', { name: 'Legend' });
+  const layers = page.getByRole('button', { name: 'Layers', exact: true });
+  const [legendBeforeOpen, layersBeforeOpen] = await Promise.all([
+    legend.boundingBox(),
+    layers.boundingBox(),
+  ]);
+  if (!legendBeforeOpen || !layersBeforeOpen) throw new Error('Legend or Layers is missing');
+  expect(legendBeforeOpen.y + legendBeforeOpen.height).toBeLessThan(layersBeforeOpen.y);
+  await layers.press('Enter');
+  const [legendAfterOpen, layerOptions] = await Promise.all([
+    legend.boundingBox(),
+    page.getByRole('group', { name: 'Map layers' }).boundingBox(),
+  ]);
+  if (!legendAfterOpen || !layerOptions) throw new Error('Legend or layer options are missing');
+  expect(legendAfterOpen.y).toBeCloseTo(legendBeforeOpen.y, 0);
+  expect(layersBeforeOpen.y + layersBeforeOpen.height).toBeLessThan(layerOptions.y);
   await page.getByRole('checkbox', { name: 'Stops', exact: true }).uncheck();
   await expect(page.locator('.map-area')).toHaveAttribute('data-stations-visible', 'false');
   await expect(page.locator('.station-count')).toContainText('2 stops');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Layers', exact: true })).toBeFocused();
+  await expect(layers).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 845 });
+  await expect(layers).toBeInViewport({ ratio: 0.95 });
+  const narrowLegend = await legend.boundingBox();
+  if (!narrowLegend) throw new Error('Legend is missing on the narrow map');
+  await layers.press('Enter');
+  await expect(page.getByRole('group', { name: 'Map layers' })).toBeVisible();
+  const narrowLegendOpen = await legend.boundingBox();
+  if (!narrowLegendOpen) throw new Error('Legend is missing with Layers open');
+  expect(narrowLegendOpen.y).toBeCloseTo(narrowLegend.y, 0);
 });
 
 test('the Project menu fits on a phone and closes with Escape or Tab', async ({ page }) => {
@@ -306,7 +331,22 @@ test('hidden stations are temporarily revealed for inspection without changing l
   page,
 }) => {
   await addStation(page);
-  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  const legend = page.getByRole('region', { name: 'Legend' });
+  const layers = page.getByRole('button', { name: 'Layers', exact: true });
+  const [legendBeforeOpen, layersBeforeOpen] = await Promise.all([
+    legend.boundingBox(),
+    layers.boundingBox(),
+  ]);
+  if (!legendBeforeOpen || !layersBeforeOpen) throw new Error('Legend or Layers is missing');
+  expect(legendBeforeOpen.y + legendBeforeOpen.height).toBeLessThan(layersBeforeOpen.y);
+  await layers.press('Enter');
+  const [legendAfterOpen, layerOptions] = await Promise.all([
+    legend.boundingBox(),
+    page.getByRole('group', { name: 'Map layers' }).boundingBox(),
+  ]);
+  if (!legendAfterOpen || !layerOptions) throw new Error('Legend or layer options are missing');
+  expect(legendAfterOpen.y).toBeCloseTo(legendBeforeOpen.y, 0);
+  expect(layersBeforeOpen.y + layersBeforeOpen.height).toBeLessThan(layerOptions.y);
   await page.getByRole('checkbox', { name: 'Stops', exact: true }).uncheck();
   await page.keyboard.press('Escape');
   await page.locator('.location-row').click();
