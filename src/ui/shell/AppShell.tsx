@@ -1134,7 +1134,6 @@ export function AppShell() {
               <PlaceSearch
                 key={projectRevision}
                 places={searchable}
-                onAdd={(place) => add(place.lng, place.lat)}
                 error={placesError}
                 onFocus={loadPlaces}
                 onChoose={choosePlace}
@@ -1480,7 +1479,9 @@ export function AppShell() {
         <Modal title="Help" onClose={() => setHelpOpen(false)}>
           <h3>Get started</h3>
           <ol>
-            <li>Add stops on the map, from search results or by uploading a file.</li>
+            <li>
+              Add stops on the map or by uploading a file. Use search to find places and stops.
+            </li>
             <li>
               {panelProps.sourceUrl
                 ? 'A pedestrian network is connected. View or change its source in Developer Settings in the sidebar.'

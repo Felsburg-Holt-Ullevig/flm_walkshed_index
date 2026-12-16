@@ -1893,9 +1893,6 @@
   min-height: 32px;
   z-index: 8;
 }
-.place-add-action {
-  margin-block-start: 0.3rem;
-}
 .clear-stops-status {
   padding-block: 0.35rem;
 }

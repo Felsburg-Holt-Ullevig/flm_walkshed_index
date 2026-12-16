@@ -176,18 +176,17 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await ready(page);
-  // Without a pointer, a location is added by finding a place and accepting the offer to add one.
+  await page.getByRole('button', { name: 'Add Example Stops', exact: true }).press('Enter');
+  await expect(items(page)).toHaveCount(8);
   const search = page.getByRole('combobox', { name: 'Search places' });
-  const offer = page.locator('.map-search').getByRole('button', { name: 'Add Stop Here' });
-  for (let count = 1; count <= 2; count++) {
-    await search.fill('golde');
-    // Place names load on first focus, so wait for a result before choosing it.
-    await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Golden');
-    await page.keyboard.press('Enter');
-    await offer.focus();
-    await page.keyboard.press('Enter');
-    await expect(items(page)).toHaveCount(count);
-  }
+  await search.fill('Littleton');
+  await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Littleton');
+  await search.press('Enter');
+  await expect(search).toHaveValue('Littleton');
+  await expect(page.getByRole('button', { name: 'Add Stop Here' })).toHaveCount(0);
+  await expect(items(page)).toHaveCount(8);
+  await page.screenshot({ path: 'data/staging/prototype/search-narrow.png' });
+
   await items(page).first().getByRole('button').first().focus();
   await page.keyboard.press('Enter');
   await expect(items(page).first()).toHaveAttribute('data-selected', 'true');
@@ -205,22 +204,25 @@ test('searches shipped place names and user locations', async ({ page }) => {
   await expect(search).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('ArrowDown');
   await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+  const map = page.getByTestId('map');
+  const previousBounds = await map.getAttribute('data-bounds');
   await page.keyboard.press('Enter');
+  await expect(search).toHaveValue('Golden');
   await expect(search).toHaveAttribute('aria-expanded', 'false');
+  await expect(map).not.toHaveAttribute('data-bounds', previousBounds ?? '');
   await expect(page.getByText('Showing Golden.')).toHaveCount(0);
-  const offer = page.locator('.map-search').getByRole('button', { name: 'Add Stop Here' });
-  await offer.click();
-  await expect(offer).toHaveCount(0);
-  await expect(items(page)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Add Stop Here' })).toHaveCount(0);
+  await expect(items(page)).toHaveCount(0);
+  await page.screenshot({ path: 'data/staging/prototype/search-desktop.png' });
 
-  await search.fill('stop 1');
+  await importStation(page, 'Golden Test Stop', '39.755', '-105.221');
+  await search.fill('Golden Test Stop');
   await expect(options.first()).toContainText('Your location');
   await options.first().click();
   await expect(items(page).first()).toHaveAttribute('data-selected', 'true');
 
   await search.fill('zzzz');
   await expect(page.getByText('No matching places.')).toBeVisible();
-  await page.screenshot({ path: 'data/staging/prototype/search-desktop.png' });
 });
 
 test('public build loads all test examples and preserves custom stations', async ({ page }) => {
