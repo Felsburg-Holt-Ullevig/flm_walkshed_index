@@ -18,7 +18,7 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
 }) => {
   const select = page.getByRole('button', { name: 'Select Multiple' });
   await expect(select).toBeDisabled();
-  await expect(select).toHaveAttribute('title', 'Add stations to select');
+  await expect(select).toHaveAttribute('title', 'Add stops to select');
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await page.getByRole('button', { name: 'Reset to statewide view' }).press('Enter');
   const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
@@ -30,12 +30,14 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   await expect(page.getByRole('button', { name: 'Generate Walksheds' })).toBeDisabled();
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
   await expect(page.getByRole('button', { name: 'Run Walkshed Index' })).toBeDisabled();
-  await page.getByRole('tab', { name: '1 Add Stations' }).click();
-  const sidebar = page.getByRole('separator', { name: 'Resize station controls' });
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  const sidebar = page.getByRole('separator', { name: 'Resize stop controls' });
   await sidebar.focus();
   const before = Number(await sidebar.getAttribute('aria-valuenow'));
   await page.keyboard.press('ArrowRight');
   await expect(sidebar).toHaveAttribute('aria-valuenow', String(before + 10));
+  await sidebar.press('Enter');
+  await expect(sidebar).toHaveAttribute('aria-valuenow', String(before));
   await expect(page.getByRole('button', { name: 'Walkshed Index Results Table' })).toHaveCount(0);
   await expect(page.getByRole('separator', { name: 'Resize results panel' })).toHaveCount(0);
   await expect(page.getByText('Analysis workspace', { exact: true })).toHaveCount(0);
@@ -49,7 +51,7 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   await expect(walksheds).toBeInViewport();
   await walksheds.click();
   await expect(page.getByRole('tabpanel', { name: '2 Create Walksheds' })).toBeVisible();
-  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await expect(page.getByRole('button', { name: 'Add on Map' })).toBeVisible();
 });
 
@@ -57,6 +59,7 @@ test('edits with keyboard, rejects invalid coordinates and preserves stations on
   page,
 }) => {
   await addStation(page, '39.7', '-105', 'Station 1');
+  await page.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
   await page.getByLabel('Latitude', { exact: true }).fill('39.7');
@@ -77,18 +80,20 @@ test('a map move is a draft until saved and Escape restores the original positio
 }) => {
   await addStation(page);
   const coords = page.locator('.location-coords');
+  await page.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   const original = await coords.textContent();
   await page.locator('.maplibregl-canvas').click({ position: { x: 400, y: 250 } });
   await expect(coords).not.toHaveText(original ?? '');
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).toHaveText(original ?? '');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Save move' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Undo:/ })).toHaveAttribute(
     'aria-label',
-    'Undo: append 1 stations',
+    'Undo: append 1 stop',
   );
 });
 
@@ -97,13 +102,13 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
 }) => {
   await addStation(page);
   await addStation(page, '40.1', '-105.2', 'North');
-  const filter = page.getByLabel('Search station name');
-  await expect(filter).toHaveAttribute('placeholder', 'Search station name');
+  const filter = page.getByLabel('Search stop name');
+  await expect(filter).toHaveAttribute('placeholder', 'Search stop name');
   await filter.fill('No matching station');
-  await expect(page.getByText('No station names match.')).toBeVisible();
+  await expect(page.getByText('No stop names match.')).toBeVisible();
   await filter.fill('Union');
   await expect(page.locator('.location-list li')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Fit map to stations' }).click();
+  await page.getByRole('button', { name: 'Fit map to stops' }).click();
   await expect
     .poll(async () => {
       const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
@@ -119,9 +124,9 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
     })
     .toBe(true);
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Stations', exact: true }).uncheck();
+  await page.getByRole('checkbox', { name: 'Stops', exact: true }).uncheck();
   await expect(page.locator('.map-area')).toHaveAttribute('data-stations-visible', 'false');
-  await expect(page.locator('.station-count')).toContainText('2 stations');
+  await expect(page.locator('.station-count')).toContainText('2 stops');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Layers', exact: true })).toBeFocused();
 });
@@ -213,6 +218,9 @@ test('selecting an offscreen station pans to it without changing the zoom', asyn
       return !!bounds && (bounds[1] ?? 90) <= 40.1 && (bounds[3] ?? 0) >= 40.1;
     })
     .toBe(true);
+  await expect
+    .poll(async () => Number(await page.getByTestId('map').getAttribute('data-zoom')))
+    .toBeGreaterThanOrEqual(15);
   const zoom = Number(await page.getByTestId('map').getAttribute('data-zoom'));
   await page.locator('.location-row').filter({ hasText: 'Union' }).click();
   await expect
@@ -237,7 +245,7 @@ test('hidden stations are temporarily revealed for inspection without changing l
 }) => {
   await addStation(page);
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Stations', exact: true }).uncheck();
+  await page.getByRole('checkbox', { name: 'Stops', exact: true }).uncheck();
   await page.keyboard.press('Escape');
   await page.locator('.location-row').click();
   await expect(page.locator('.location-row')).toHaveAttribute('aria-pressed', 'false');
@@ -248,7 +256,7 @@ test('hidden stations are temporarily revealed for inspection without changing l
     .poll(async () => (await page.locator('.maplibregl-canvas').screenshot()).equals(hidden))
     .toBe(false);
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'Stations', exact: true })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Stops', exact: true })).not.toBeChecked();
   await page.screenshot({
     path: 'docs/planning/handoff-uiux-evidence/concept-pass/04-hidden-station-inspection.png',
   });

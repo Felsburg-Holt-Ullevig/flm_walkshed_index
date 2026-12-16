@@ -5,10 +5,13 @@ Updated: December 8, 2026. Status: required concept workflows (decision 0024), f
 ## Implemented structure
 
 The default React workspace retains the accepted muted blues and map dimensions.
-A full-width workflow bar beneath the header switches among Station Inputs,
-Configure Walksheds, and Index Analysis while retaining each panel's state and the current map view.
-Station Inputs includes real local CSV, GeoJSON, KML and zipped-shapefile import
-with validation preview, duplicate review, atomic append/replace and undo.
+A full-width workflow bar switches among Add Stops, Create Walksheds, and Run
+Index Analysis while retaining the shared map. Add Stops includes local CSV,
+GeoJSON, KML and zipped-shapefile import with validation preview, duplicate
+review, atomic append/replace and undo. Create Walksheds exposes editing and
+draft moves for existing stops through the same location history and result
+invalidation paths. Zoom, fit, pan, and selection share a left map toolbar
+across the three steps.
 Map creation and coordinate editing, explicit draft moves, place-search confirmation,
 resizable panels, independent network display and keyboard alternatives remain.
 The Denver, Steamboat Springs and Granby test-station controls are available in

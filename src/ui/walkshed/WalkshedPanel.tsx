@@ -196,6 +196,24 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
           )}
         </div>
 
+        <div className="button-row">
+          {props.running ? (
+            <button type="button" onClick={props.onCancel}>
+              Cancel
+            </button>
+          ) : (
+            <button type="button" disabled={!props.canBuild} onClick={props.onBuild}>
+              {props.hasResults && props.stale ? 'Update Walksheds' : 'Generate Walksheds'}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!props.hasResults || props.running}
+            onClick={props.onClear}
+          >
+            Clear walksheds
+          </button>
+        </div>
         {props.mode === 'time' && (
           <section className="advanced-settings">
             <h3>
@@ -291,24 +309,6 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             </div>
           </section>
         )}
-        <div className="button-row">
-          {props.running ? (
-            <button type="button" onClick={props.onCancel}>
-              Cancel
-            </button>
-          ) : (
-            <button type="button" disabled={!props.canBuild} onClick={props.onBuild}>
-              {props.hasResults && props.stale ? 'Update Walksheds' : 'Generate Walksheds'}
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={!props.hasResults || props.running}
-            onClick={props.onClear}
-          >
-            Clear walksheds
-          </button>
-        </div>
         {props.networkStatus}
         {props.hasResults && props.exportAction && (
           <button
@@ -330,7 +330,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
           </p>
         )}
         {rejected.length > 0 && (
-          <ul className="walkshed-rejections" aria-label="Stations without walksheds">
+          <ul className="walkshed-rejections" aria-label="Stops without walksheds">
             {rejected.map((row) => (
               <li key={row.id}>
                 <strong>{row.name}</strong>

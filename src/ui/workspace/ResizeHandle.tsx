@@ -6,14 +6,16 @@ export function ResizeHandle({
   min,
   max,
   onChange,
+  onReset,
   controls,
 }: {
   axis: 'sidebar' | 'results';
   value: number;
   min: number;
   max: number;
-  onChange: (value: number) => void;
+  onChange: (value: number, startValue?: number) => void;
   controls: string;
+  onReset: () => void;
 }) {
   const drag = useRef<{ position: number; value: number } | null>(null);
   const clamp = (next: number) => Math.max(min, Math.min(max, next));
@@ -22,8 +24,9 @@ export function ResizeHandle({
     <hr
       className={`resize-handle resize-handle--${axis}`}
       tabIndex={0}
-      aria-label={vertical ? 'Resize station controls' : 'Resize results panel'}
-      title={vertical ? 'Drag to resize station controls' : 'Drag up or down to resize results'}
+      aria-label={vertical ? 'Resize stop controls' : 'Resize results panel'}
+      title="Drag or use arrows to resize. Double-click or press Enter to reset."
+      onDoubleClick={onReset}
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-controls={controls}
       aria-valuemin={min}
@@ -40,7 +43,8 @@ export function ResizeHandle({
       onPointerMove={(event) => {
         if (!drag.current) return;
         const delta = (vertical ? event.clientX : event.clientY) - drag.current.position;
-        onChange(clamp(drag.current.value + (vertical ? delta : -delta)));
+        const next = drag.current.value + (vertical ? delta : -delta);
+        onChange(vertical ? clamp(next) : Math.max(0, Math.min(max, next)), drag.current.value);
       }}
       onPointerUp={(event) => {
         drag.current = null;
@@ -54,6 +58,11 @@ export function ResizeHandle({
         drag.current = null;
       }}
       onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          onReset();
+          return;
+        }
         const increase = vertical ? 'ArrowRight' : 'ArrowUp';
         const decrease = vertical ? 'ArrowLeft' : 'ArrowDown';
         if (![increase, decrease, 'Home', 'End'].includes(event.key)) return;

@@ -63,7 +63,7 @@ describe('station file input', () => {
       mode: 'append',
       locations: [{ id: 'new', sourceId: '001', name: '', lng: -104.9, lat: 40 }],
     });
-    expect(imported.present.locations[1]).toMatchObject({ name: 'Station 2', sourceId: '001' });
+    expect(imported.present.locations[1]).toMatchObject({ name: 'Stop 2', sourceId: '001' });
     const replaced = locationsReducer(imported, {
       type: 'import',
       mode: 'replace',

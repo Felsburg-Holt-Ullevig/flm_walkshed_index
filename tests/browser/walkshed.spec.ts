@@ -167,7 +167,7 @@ test('adding a station automatically updates the walksheds available for export'
   page,
 }) => {
   await builtOne(page);
-  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await importStation(page, 'New station', '40.001', '-104.999');
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2');
@@ -181,7 +181,7 @@ test('adding a station automatically updates the walksheds available for export'
 test('map notices stay beside the legend while panels and viewport shrink', async ({ page }) => {
   await builtOne(page);
   await page.getByLabel('Walk time (minutes)').fill('10');
-  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await page.getByRole('combobox', { name: 'Search places' }).fill('Boulder');
   await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible();
   await page.getByRole('listbox').getByRole('option').first().click();
@@ -281,14 +281,16 @@ test('a second build without changes reuses the loaded streets', async ({ page }
 
 test('editing, deleting and undoing a location updates the results', async ({ page }) => {
   await builtOne(page);
-  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await page.locator('.location-row').first().click();
+  await page.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const lat = page.getByLabel('Latitude');
   await lat.fill(String(A.lat + 0.0001));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.stale-banner')).toHaveCount(0);
 
+  await page.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
   await page.getByRole('button', { name: /^Undo/ }).click();
@@ -390,7 +392,7 @@ const inspector = (page: Page) => page.locator('.street-inspector');
  * out the animation.
  */
 async function clickStreet(page: Page, dx: number, dy: number) {
-  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
   if (Number(await page.getByTestId('map').getAttribute('data-zoom')) === 16) {
     await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
     await expect(page.getByTestId('map')).toHaveAttribute('data-zoom', '15.00');
@@ -498,7 +500,7 @@ test('geometry review blocks stale exports until automatic updates finish', asyn
   await expect(exportWalksheds(page)).toBeFocused();
   await page.getByLabel('Walk time (minutes)').fill('20');
   await expectGeometryExport(page, false);
-  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expect(exportWalksheds(page)).toBeEnabled();

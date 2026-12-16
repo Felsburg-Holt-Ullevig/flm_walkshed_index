@@ -81,7 +81,7 @@ export interface MapController {
   zoomOut: () => void;
   fitLocations: (locations: readonly { lng: number; lat: number }[]) => void;
   /** Without a zoom, zooms in to at least street level. */
-  flyTo: (lng: number, lat: number, zoom?: number) => void;
+  flyTo: (lng: number, lat: number, zoom?: number, animate?: boolean) => void;
   /**
    * Resolves on the map's next `idle` event, or at once without a map. Call it from an effect
    * that runs after MapView's overlay effect in the same commit (child effects run first), so
@@ -232,7 +232,8 @@ export function MapView({
         const map = mapRef.current;
         if (map && !map.getBounds().contains([lng, lat]))
           map.panTo([lng, lat], {
-            animate: false,
+            animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            duration: 350,
           });
       },
       zoomIn: () =>
@@ -266,11 +267,12 @@ export function MapView({
           },
         );
       },
-      flyTo: (lng, lat, zoom) =>
-        mapRef.current?.flyTo({
+      flyTo: (lng, lat, zoom, animate = false) =>
+        mapRef.current?.easeTo({
           center: [lng, lat],
           zoom: zoom ?? Math.max(mapRef.current.getZoom(), 15),
-          animate: false,
+          animate: animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+          duration: 350,
         }),
       whenIdle: () =>
         new Promise<void>((resolve) => {
@@ -480,10 +482,10 @@ export function MapView({
     if (source?.type === 'geojson' && networkCollection) {
       style.sources[NETWORK_SOURCE_ID] = { ...source, data: networkCollection };
     }
-    // A diff needs a fully loaded current style; otherwise rebuild without attempting one.
-    map.setStyle(style, {
-      diff: map.isStyleLoaded() === true,
-    });
+    // A loaded layer means the style itself is ready even while tiles or marker data load.
+    // Keep the basemap alive when stop edits arrive during those requests.
+    const canDiff = map.isStyleLoaded() === true || !!map.getLayer(LOCATION_HIT_LAYER_ID);
+    map.setStyle(style, { diff: canDiff });
     appliedStyle.current = { map, loaded, overlays, quietBasemapTrails };
     // An unchanged style draws nothing; request a frame so an idle event still follows.
     map.triggerRepaint();

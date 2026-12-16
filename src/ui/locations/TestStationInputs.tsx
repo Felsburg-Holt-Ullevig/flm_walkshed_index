@@ -59,10 +59,10 @@ export function TestStationInputs({
     stations.every(({ id }) => loaded.some((station) => station.id === id));
   return (
     <div className="test-stations">
-      <h2 className="test-stations-heading">Beta Testing: Add Example Stations</h2>
+      <h2 className="test-stations-heading">Beta Testing: Add Example Stops</h2>
       <div className="station-entry-actions">
         <label>
-          Use these example station locations for app testing
+          Use these example stop locations for app testing
           <select value={example} onChange={(event) => setExample(event.currentTarget.value)}>
             {examples.map(({ id, label }) => (
               <option key={id} value={id}>
@@ -82,7 +82,7 @@ export function TestStationInputs({
           }
           onClick={() => onReplace(stations, presetIds)}
         >
-          Add Example Stations
+          Add Example Stops
         </button>
       </div>
     </div>

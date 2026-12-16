@@ -94,28 +94,37 @@ function StationForm({
   );
 }
 
-export function StationInputs(props: {
+type StopEditingProps = {
   checkedIds: readonly string[];
   locations: readonly Location[];
   selectedId: string | null;
-  addMode: boolean;
   moving: Location | null;
-  undoChange: string | undefined;
-  redoChange: string | undefined;
-  onToggleAddMode: () => void;
-  onImport: (stations: Location[], mode: 'append' | 'replace') => void;
-  onReplaceTestStations: (stations: readonly Location[], presetIds: ReadonlySet<string>) => void;
   onSelect: (id: string | null) => void;
   onZoomTo: (location: Location) => void;
   onEdit: (id: string, name: string, lng: number, lat: number) => void;
   onStartMove: (location: Location) => void;
   onFinishMove: (save: boolean) => void;
+};
+
+type StopEntryProps = {
+  editOnly?: false;
+  clearNotice?: { count: number; undo: () => void } | null;
+  addMode: boolean;
+  undoChange: string | undefined;
+  redoChange: string | undefined;
+  onToggleAddMode: () => void;
+  onImport: (stations: Location[], mode: 'append' | 'replace') => void;
+  onReplaceTestStations: (stations: readonly Location[], presetIds: ReadonlySet<string>) => void;
   onRemove: (id: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
-}) {
+};
+
+export function StationInputs(props: StopEditingProps & (StopEntryProps | { editOnly: true })) {
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [actionsId, setActionsId] = useState<string | null>(null);
+  const actionsControl = useId();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const list = useRef<HTMLOListElement>(null);
@@ -130,10 +139,12 @@ export function StationInputs(props: {
   const addTrigger = useRef<HTMLButtonElement>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
   const selectedRow = useRef<HTMLLIElement>(null);
+  const onRemove = props.editOnly ? undefined : props.onRemove;
   const full = props.locations.length >= MAX_LOCATIONS;
   useEffect(() => {
     if (props.selectedId) selectedRow.current?.scrollIntoView({ block: 'nearest' });
     setEditingId(null);
+    setActionsId(null);
   }, [props.selectedId]);
   const filtered = props.locations.filter((station) =>
     station.name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
@@ -149,77 +160,74 @@ export function StationInputs(props: {
     return () => observer.disconnect();
   }, [filtered.length]);
   return (
-    <section className="locations" aria-label="Station inputs">
-      <p className="hint step-instruction">
-        Add stations on the map, upload a file, or load a test example.
-      </p>
-      <div className="station-entry-actions station-tools">
-        <button
-          type="button"
-          ref={addTrigger}
-          aria-pressed={props.addMode}
-          disabled={full || !!props.moving}
-          onClick={props.onToggleAddMode}
-        >
-          <svg
-            aria-hidden="true"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            {' '}
-            <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
-            <circle cx="12" cy="10" r="2.5" />
-          </svg>{' '}
-          Add on Map
-        </button>
-        <button type="button" disabled={!!props.moving} onClick={() => setUploadOpen(true)}>
-          <svg
-            aria-hidden="true"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-            fill="none"
-          >
-            <path d="M2 7V5a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Z" />
-            <path d="M2 9h20" />
-          </svg>{' '}
-          Upload File
-        </button>
-      </div>
-      {uploadOpen && (
-        <StationUpload
-          locations={props.locations}
-          onImport={props.onImport}
-          onClose={() => setUploadOpen(false)}
-        />
+    <section className="locations" aria-label={props.editOnly ? 'Edit stops' : 'Stop inputs'}>
+      {props.editOnly ? (
+        <h3>Edit stops</h3>
+      ) : (
+        <>
+          <p className="hint step-instruction">
+            Add stops on the map, upload a file, or load a test example.
+          </p>
+          <div className="station-entry-actions station-tools">
+            <button
+              type="button"
+              ref={addTrigger}
+              aria-pressed={props.addMode}
+              disabled={!props.addMode && (full || !!props.moving)}
+              onClick={props.onToggleAddMode}
+            >
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                {' '}
+                <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>{' '}
+              {props.addMode ? 'Done adding' : 'Add on Map'}
+            </button>
+            <button type="button" disabled={!!props.moving} onClick={() => setUploadOpen(true)}>
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+                fill="none"
+              >
+                <path d="M2 7V5a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Z" />
+                <path d="M2 9h20" />
+              </svg>{' '}
+              Upload File
+            </button>
+          </div>
+          {uploadOpen && (
+            <StationUpload
+              locations={props.locations}
+              onImport={props.onImport}
+              onClose={() => setUploadOpen(false)}
+            />
+          )}
+          {full && <p className="hint">Maximum of {MAX_LOCATIONS} stops reached.</p>}
+        </>
       )}
-      <TestStationInputs
-        locations={props.locations}
-        moving={!!props.moving}
-        onReplace={(stations, presetIds) => {
-          setFilter('');
-          props.onReplaceTestStations(stations, presetIds);
-        }}
-      />
-
-      {full && <p className="hint">Maximum of {MAX_LOCATIONS} stations reached.</p>}
       {props.locations.length > 0 && (
         <>
           <div className="station-count">
-            {props.locations.length} {props.locations.length === 1 ? 'station' : 'stations'} added
+            {props.locations.length} {props.locations.length === 1 ? 'stop' : 'stops'} added
           </div>
           <label className="station-filter">
             <input
               type="search"
-              aria-label="Search station name"
-              placeholder="Search station name"
+              aria-label="Search stop name"
+              placeholder="Search stop name"
               value={filter}
               onChange={(event) => setFilter(event.currentTarget.value)}
             />
@@ -275,36 +283,67 @@ export function StationInputs(props: {
                 </button>
                 {selected && editingId !== station.id && (
                   <div className="button-row location-actions">
-                    <button
-                      ref={editTrigger}
-                      type="button"
-                      disabled={!!props.moving}
-                      onClick={() => {
-                        setEditingId(station.id);
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!!props.moving}
-                      onClick={() => props.onStartMove(station)}
-                    >
-                      Move
-                    </button>
                     <button type="button" onClick={() => props.onZoomTo(station)}>
                       Zoom to
                     </button>
                     <button
+                      ref={editTrigger}
                       type="button"
-                      disabled={!!props.moving}
-                      onClick={() => {
-                        props.onRemove(station.id);
-                        addTrigger.current?.focus();
-                      }}
+                      aria-label={`Actions for ${station.name}`}
+                      aria-expanded={actionsId === station.id}
+                      aria-controls={actionsId === station.id ? actionsControl : undefined}
+                      onClick={() => setActionsId(actionsId === station.id ? null : station.id)}
                     >
-                      Delete
+                      <span aria-hidden="true">⋯</span>
                     </button>
+                    {actionsId === station.id && (
+                      <fieldset
+                        id={actionsControl}
+                        aria-label="Stop actions"
+                        className="button-row stop-action-options"
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') {
+                            event.stopPropagation();
+                            setActionsId(null);
+                            editTrigger.current?.focus();
+                          }
+                        }}
+                      >
+                        <button
+                          type="button"
+                          disabled={!!props.moving}
+                          onClick={() => {
+                            setActionsId(null);
+                            setEditingId(station.id);
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!!props.moving}
+                          onClick={() => {
+                            setActionsId(null);
+                            props.onStartMove(station);
+                          }}
+                        >
+                          Move
+                        </button>
+                        {onRemove && (
+                          <button
+                            type="button"
+                            disabled={!!props.moving}
+                            onClick={() => {
+                              setActionsId(null);
+                              onRemove(station.id);
+                              addTrigger.current?.focus();
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </fieldset>
+                    )}
                   </div>
                 )}
                 {selected && editingId === station.id && (
@@ -332,7 +371,7 @@ export function StationInputs(props: {
           className="station-list-resize"
           aria-controls={listId}
           aria-expanded={listHeight !== null}
-          aria-label={listHeight === null ? 'Expand station list' : 'Restore compact station list'}
+          aria-label={listHeight === null ? 'Expand stop list' : 'Restore compact stop list'}
           title="Drag to resize, click to expand or restore, or use the up and down arrows"
           onPointerDown={(event) => {
             const el = list.current;
@@ -381,55 +420,78 @@ export function StationInputs(props: {
       )}
       {props.locations.length > 0 && !filtered.length && (
         <p className="hint" role="status">
-          No station names match.
+          No stop names match.
         </p>
       )}
-      <div className="button-row station-history">
-        <button
-          type="button"
-          disabled={!props.undoChange || !!props.moving}
-          aria-label={props.undoChange ? `Undo: ${props.undoChange}` : 'Undo'}
-          onClick={props.onUndo}
-        >
-          Undo
-        </button>
-        <button
-          type="button"
-          disabled={!props.redoChange || !!props.moving}
-          aria-label={props.redoChange ? `Redo: ${props.redoChange}` : 'Redo'}
-          onClick={props.onRedo}
-        >
-          Redo
-        </button>
-        <button
-          className="danger"
-          type="button"
-          disabled={!props.locations.length || !!props.moving}
-          onClick={() => setConfirmClear(true)}
-        >
-          Clear All
-        </button>
-      </div>
-      {confirmClear && (
-        <Modal title="Clear all stations?" onClose={() => setConfirmClear(false)}>
-          <p>Remove all stations and their walksheds? Your walking settings will be retained.</p>
-          <div className="button-row">
-            <button type="button" onClick={() => setConfirmClear(false)}>
-              Cancel
+      {!props.editOnly && (
+        <>
+          <div className="button-row station-history">
+            <button
+              type="button"
+              disabled={!props.undoChange || !!props.moving}
+              aria-label={props.undoChange ? `Undo: ${props.undoChange}` : 'Undo'}
+              onClick={props.onUndo}
+            >
+              Undo
             </button>
             <button
               type="button"
-              className="danger"
-              onClick={() => {
-                props.onClear();
-                setConfirmClear(false);
-                setFilter('');
-              }}
+              disabled={!props.redoChange || !!props.moving}
+              aria-label={props.redoChange ? `Redo: ${props.redoChange}` : 'Redo'}
+              onClick={props.onRedo}
             >
-              Clear all stations
+              Redo
+            </button>
+            <button
+              className="danger"
+              type="button"
+              disabled={!props.locations.length || !!props.moving}
+              onClick={() => setConfirmClear(true)}
+            >
+              Clear All
             </button>
           </div>
-        </Modal>
+          {props.clearNotice && !props.locations.length && (
+            <div className="clear-stops-status">
+              <span role="status">
+                Cleared {props.clearNotice.count} {props.clearNotice.count === 1 ? 'stop' : 'stops'}
+                .
+              </span>{' '}
+              <button type="button" onClick={props.clearNotice.undo}>
+                Undo
+              </button>
+            </div>
+          )}
+          {confirmClear && (
+            <Modal title="Clear all stops?" onClose={() => setConfirmClear(false)}>
+              <p>Remove all stops and their walksheds? Your walking settings will be retained.</p>
+              <div className="button-row">
+                <button type="button" onClick={() => setConfirmClear(false)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => {
+                    props.onClear();
+                    setConfirmClear(false);
+                    setFilter('');
+                  }}
+                >
+                  Clear all stops
+                </button>
+              </div>
+            </Modal>
+          )}
+          <TestStationInputs
+            locations={props.locations}
+            moving={!!props.moving}
+            onReplace={(stations, presetIds) => {
+              setFilter('');
+              props.onReplaceTestStations(stations, presetIds);
+            }}
+          />
+        </>
       )}
     </section>
   );

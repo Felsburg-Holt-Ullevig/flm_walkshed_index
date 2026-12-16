@@ -504,7 +504,7 @@ test('shows both station areas at the fitted station extent below zoom 13 withou
   await page.goto('/');
   await addAtFixture(page);
   await importStation(page, 'Station 1', '39.0605', '-108.4995');
-  await page.getByRole('button', { name: 'Fit map to stations', exact: true }).click();
+  await page.getByRole('button', { name: 'Fit map to stops', exact: true }).click();
   const zoom = Number(await page.getByTestId('map').getAttribute('data-zoom'));
   expect(zoom).toBeLessThan(13);
   await generate(page);
@@ -539,7 +539,7 @@ test('retains streets for both walksheds and returns to loaded areas without dis
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   const firstCount = Number(await area(page).getAttribute('data-network-count'));
   expect(firstCount).toBeGreaterThan(0);
-  await page.getByRole('tab', { name: '1 Add Stations' }).click();
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
   const far = page.locator('.location-row').filter({ hasText: 'Far station' });
   await far.click();
   await page.getByRole('button', { name: 'Zoom to', exact: true }).click();

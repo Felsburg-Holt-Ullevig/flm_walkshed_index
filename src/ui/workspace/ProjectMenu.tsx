@@ -62,6 +62,7 @@ export function ProjectMenu({
     }
   };
   const request = (action: 'new' | 'open') => {
+    setMessage(null);
     setMenu(false);
     if (dirty) setPending(action);
     else act(action);
@@ -123,6 +124,7 @@ export function ProjectMenu({
             onClick={() => {
               setMenu(false);
               save();
+              trigger.current?.focus();
             }}
           >
             Save
@@ -196,7 +198,7 @@ export function ProjectMenu({
           {error && <p role="alert">{error}</p>}
           {candidate && (
             <p>
-              {candidate.name} · {candidate.locations.locations.length} stations ·{' '}
+              {candidate.name} · {candidate.locations.locations.length} stops ·{' '}
               {candidate.run?.reply.fill.length ?? 0} saved geometries
             </p>
           )}
@@ -220,11 +222,9 @@ export function ProjectMenu({
           </div>
         </Modal>
       )}
-      {message && !opening && !pending && (
-        <Modal title="Project download" onClose={() => setMessage(null)}>
-          <p>{message}</p>
-        </Modal>
-      )}
+      <span className="project-download-status" role="status">
+        {!dirty && !opening && !pending ? message : null}
+      </span>
       {error && !opening && <p role="alert">{error}</p>}
     </div>
   );

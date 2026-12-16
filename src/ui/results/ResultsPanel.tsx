@@ -140,7 +140,7 @@ export function ResultsPanel({
   const metricGroups = detail && score?.overall != null ? illustrativeMetrics(detail.id) : null;
 
   return detail ? (
-    <section className="station-detail" aria-label="Station Detail">
+    <section className="station-detail" aria-label="Stop Detail">
       <button
         type="button"
         className="table-station"
@@ -232,8 +232,8 @@ export function ResultsPanel({
                   if (input) input.indeterminate = state.selected.length > 0 && !all;
                 }}
                 type="checkbox"
-                aria-label="Select all visible stations"
-                title="Select all visible stations for map highlighting, comparison and export"
+                aria-label="Select all visible stops"
+                title="Select all visible stops for map highlighting, comparison and export"
                 checked={all}
                 onChange={(event) =>
                   onSelectionChange(
@@ -244,7 +244,7 @@ export function ResultsPanel({
             </th>
             <SortableColumnHeader
               className="frozen-name"
-              label="Station"
+              label="Stop"
               direction={sortDirection('name')}
               onSort={(direction) => sort('name', direction)}
             />

@@ -25,11 +25,11 @@ describe('locationsReducer', () => {
       { type: 'add', id: 'named', name: ' Union ', lng: -105, lat: 39.75 },
       add('default'),
     ]);
-    expect(state.present.locations.map((station) => station.name)).toEqual(['Union', 'Station 2']);
+    expect(state.present.locations.map((station) => station.name)).toEqual(['Union', 'Stop 2']);
   });
   it('names new locations with numbers that are never reused', () => {
     const state = run([add('a'), add('b'), { type: 'remove', id: 'a' }, add('c')]);
-    expect(state.present.locations.map((l) => l.name)).toEqual(['Station 2', 'Station 3']);
+    expect(state.present.locations.map((l) => l.name)).toEqual(['Stop 2', 'Stop 3']);
   });
 
   it('rejects additions beyond the limit, outside the map area or with a duplicate ID', () => {
@@ -42,10 +42,10 @@ describe('locationsReducer', () => {
 
   it('undoes and redoes each change and describes it', () => {
     let state = run([add('a'), { type: 'move', id: 'a', lng: -104.9, lat: 39.7 }]);
-    expect(undoChange(state)).toBe('move Station 1');
+    expect(undoChange(state)).toBe('move Stop 1');
     state = locationsReducer(state, { type: 'undo' });
     expect(state.present.locations[0]?.lng).toBe(-105);
-    expect(redoChange(state)).toBe('move Station 1');
+    expect(redoChange(state)).toBe('move Stop 1');
     state = locationsReducer(state, { type: 'redo' });
     expect(state.present.locations[0]?.lng).toBe(-104.9);
   });
@@ -90,7 +90,7 @@ describe('locationsReducer', () => {
     state = locationsReducer(state, {
       type: 'edit',
       id: 'a',
-      name: 'Station 1',
+      name: 'Stop 1',
       lng: -105,
       lat: 39.75,
     });
@@ -103,7 +103,7 @@ describe('locationsReducer', () => {
       lat: 39.7,
     });
     expect(state.present.locations[0]).toMatchObject({ name: 'Union', lng: -105.1, lat: 39.7 });
-    expect(undoChange(state)).toBe('edit Station 1');
+    expect(undoChange(state)).toBe('edit Stop 1');
     expect(locationsReducer(state, { type: 'edit', id: 'a', name: '', lng: -105, lat: 39 })).toBe(
       state,
     );

@@ -55,7 +55,7 @@ export function TransitInputs({
                 </p>
                 {unmatched.length > 0 && (
                   <p className="field-error">
-                    Unmatched station IDs: {unmatched.map((row) => row.id).join(', ')}. Correct and
+                    Unmatched stop IDs: {unmatched.map((row) => row.id).join(', ')}. Correct and
                     replace the file.
                   </p>
                 )}

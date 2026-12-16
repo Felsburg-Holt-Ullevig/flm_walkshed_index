@@ -10,6 +10,12 @@ import {
 import type { WorkspaceDocument } from '../../application/workspace-document';
 import { Modal } from '../workspace/Modal';
 
+function localExportDate(date = new Date()): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export function ExportResults({
   getProject,
   selected,
@@ -28,7 +34,7 @@ export function ExportResults({
   const [scope, setScope] = useState<'all' | 'selected'>('all');
   const [formats, setFormats] = useState<ExportFormat[]>([indexEligible ? 'xlsx' : 'geojson']);
   const [filename, setFilename] = useState(
-    `${getProject().name}-${geometryOnly ? 'walksheds' : 'results'}-${new Date().toISOString().slice(0, 10)}`,
+    `${safeFilename(getProject().name)}_${localExportDate()}`,
   );
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState('');
@@ -46,8 +52,8 @@ export function ExportResults({
   const complete = ids.filter((id) => eligibleIds.includes(id)).length;
   const label =
     scope === 'all'
-      ? `All Stations (${ids.length})`
-      : `Selected Stations Only (${ids.length} of ${project.locations.locations.length})`;
+      ? `All Stops (${ids.length})`
+      : `Selected Stops Only (${ids.length} of ${project.locations.locations.length})`;
   const download = (files: readonly ExportArtifact[]) => {
     const saved = snapshot.current;
     if (!saved || !files.length) return;
@@ -116,7 +122,7 @@ export function ExportResults({
     >
       {!geometryOnly && (
         <fieldset disabled={running}>
-          <legend>Stations to include</legend>
+          <legend>Stops to include</legend>
           <label className="check">
             <input
               type="radio"
@@ -124,7 +130,7 @@ export function ExportResults({
               checked={scope === 'all'}
               onChange={() => setScope('all')}
             />
-            All Stations ({project.locations.locations.length})
+            All Stops ({project.locations.locations.length})
           </label>
           <label className="check">
             <input
@@ -134,8 +140,8 @@ export function ExportResults({
               checked={scope === 'selected'}
               onChange={() => setScope('selected')}
             />
-            Selected Stations Only ({selected.length} of {project.locations.locations.length}{' '}
-            stations currently selected)
+            Selected Stops Only ({selected.length} of {project.locations.locations.length} stops
+            currently selected)
           </label>
         </fieldset>
       )}
@@ -181,7 +187,7 @@ export function ExportResults({
       )}
       {geometryOnly ? (
         <p>
-          Exporting walksheds for {complete} of {ids.length} stations.
+          Exporting walksheds for {complete} of {ids.length} stops.
         </p>
       ) : (
         <p>

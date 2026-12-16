@@ -165,9 +165,9 @@ test('supports keyboard use of the panel and station layer', async ({ page }) =>
   await expect(page.locator('#panel')).toBeFocused();
 
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Stations', exact: true }).focus();
+  await page.getByRole('checkbox', { name: 'Stops', exact: true }).focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('checkbox', { name: 'Stations', exact: true })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Stops', exact: true })).not.toBeChecked();
 });
 
 test('reflows without horizontal scrolling at narrow widths', async ({ page }) => {
@@ -180,7 +180,7 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     // The options start collapsed on narrow screens so the map is visible without scrolling.
-    await expect(page.getByRole('checkbox', { name: 'Stations', exact: true })).toBeHidden();
+    await expect(page.getByRole('checkbox', { name: 'Stops', exact: true })).toBeHidden();
     const box = await mapArea(page).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThan(300);
     const legend = await page.locator('.workspace-legend').boundingBox();
@@ -190,7 +190,7 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
     // The map follows the header, place search and Locations controls.
     expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(500);
     await page.getByRole('button', { name: 'Layers', exact: true }).click();
-    await expect(page.getByRole('checkbox', { name: 'Stations', exact: true })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Stops', exact: true })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);

@@ -66,10 +66,10 @@ export function StationUpload({
   const edit = (key: string, change: Partial<StationCandidate>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
   return (
-    <Modal title="Upload Station File" onClose={onClose}>
+    <Modal title="Upload Stop File" onClose={onClose}>
       <fieldset
         className="upload-drop"
-        aria-label="Station file drop area"
+        aria-label="Stop file drop area"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
@@ -77,7 +77,7 @@ export function StationUpload({
         }}
       >
         <label>
-          Choose station file
+          Choose stop file
           <input
             type="file"
             accept=".zip,.geojson,.json,.csv,.kml"
@@ -92,9 +92,9 @@ export function StationUpload({
       <details>
         <summary>File requirements</summary>
         <p>
-          Point stations only. ZIP: matching .shp, .shx, .dbf and .prj files. CSV: longitude,
-          latitude and optional name/id columns in WGS 84 decimal degrees. Maximum file size: 5 MB;
-          maximum workspace: {MAX_LOCATIONS} stations.
+          Point stops only. ZIP: matching .shp, .shx, .dbf and .prj files. CSV: longitude, latitude
+          and optional name/id columns in WGS 84 decimal degrees. Maximum file size: 5 MB; maximum
+          workspace: {MAX_LOCATIONS} stops.
         </p>
         <a
           href="data:text/csv;charset=utf-8,id%2Cname%2Clongitude%2Clatitude%0A001%2CStation%20A%2C-105%2C39.753%0A"
@@ -105,7 +105,7 @@ export function StationUpload({
       </details>
       {locations.length > 0 && (
         <fieldset>
-          <legend>Existing stations</legend>
+          <legend>Existing stops</legend>
           <label className="check">
             <input
               type="radio"
@@ -113,7 +113,7 @@ export function StationUpload({
               checked={mode === 'append'}
               onChange={() => setMode('append')}
             />
-            Append to {locations.length} stations
+            Append to {locations.length} stops
           </label>
           <label className="check">
             <input
@@ -122,7 +122,7 @@ export function StationUpload({
               checked={mode === 'replace'}
               onChange={() => setMode('replace')}
             />
-            Replace existing stations
+            Replace existing stops
           </label>
         </fieldset>
       )}
@@ -223,7 +223,7 @@ export function StationUpload({
       {total > MAX_LOCATIONS && (
         <p role="alert">
           Select at most {MAX_LOCATIONS - (mode === 'append' ? locations.length : 0)} incoming
-          stations, or choose Replace.
+          stops, or choose Replace.
         </p>
       )}
       <div className="button-row">
@@ -246,7 +246,7 @@ export function StationUpload({
           }}
         >
           {mode === 'replace' && locations.length > 0 ? 'Replace' : 'Import'}{' '}
-          {selected.length || ''} {selected.length === 1 ? 'station' : 'stations'}
+          {selected.length || ''} {selected.length === 1 ? 'stop' : 'stops'}
         </button>
         <button type="button" onClick={onClose}>
           Cancel

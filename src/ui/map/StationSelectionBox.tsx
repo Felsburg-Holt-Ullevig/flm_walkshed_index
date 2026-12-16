@@ -46,7 +46,7 @@ export function StationSelectionBox({ onFinish }: { onFinish: (box: Box | null) 
         <div style={box} />
       ) : (
         <span className="visually-hidden" role="status">
-          Drag a box around station dots
+          Drag a box around stop dots
         </span>
       )}
     </div>

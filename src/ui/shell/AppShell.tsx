@@ -25,6 +25,7 @@ import {
   initialState,
   type Location,
   locationsReducer,
+  MAX_LOCATIONS,
   redoChange,
   undoChange,
 } from '../../domain/locations';
@@ -67,10 +68,12 @@ interface Notice {
   text: string;
   action?: { label: string; run: () => void };
 }
+const DEFAULT_SIDEBAR_WIDTH = 304;
+const DEFAULT_RESULTS_HEIGHT = 220;
 const DEFAULT_PROJECT_NAME = 'Untitled project';
 const isNarrow = () => window.matchMedia('(max-width: 48rem)').matches;
 const analysisTabs = [
-  { id: 'stations', label: 'Add Stations' },
+  { id: 'stations', label: 'Add Stops' },
   { id: 'walksheds', label: 'Create Walksheds' },
   { id: 'index', label: 'Run Index Analysis' },
 ] as const;
@@ -103,8 +106,8 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [analysisTab, setAnalysisTab] = useState<AnalysisTab>('stations');
   const [resultsOpen, setResultsOpen] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(304);
-  const [resultsHeight, setResultsHeight] = useState(220);
+  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
+  const [resultsHeight, setResultsHeight] = useState(DEFAULT_RESULTS_HEIGHT);
   const [detailResized, setDetailResized] = useState(false);
   const [viewport, setViewport] = useState({
     width: window.innerWidth,
@@ -123,7 +126,8 @@ export function AppShell() {
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState<'walksheds' | 'results' | null>(null);
   const [bufferId, setBufferId] = useState<string | null>(null);
-  const [overlapIds, setOverlapIds] = useState<string[]>([]);
+  const [clearedStops, setClearedStops] = useState<number | null>(null);
+  const resultsToggle = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const resultsContent = useRef<HTMLDivElement>(null);
   const layersTrigger = useRef<HTMLButtonElement>(null);
@@ -238,6 +242,7 @@ export function AppShell() {
     setMoving(null);
     setAddMode(false);
     setNotice(null);
+    setClearedStops(null);
     setSavedFingerprint(projectFingerprint(document));
     requestAnimationFrame(() => {
       navigate((map) => map.restoreView(document.view.bounds, document.view.zoom));
@@ -263,12 +268,13 @@ export function AppShell() {
     setAnalysisTab('stations');
     sidebarRef.current?.scrollTo({ top: 0 });
     setResultsOpen(false);
-    setSidebarWidth(304);
-    setResultsHeight(220);
+    setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+    setResultsHeight(DEFAULT_RESULTS_HEIGHT);
     setSelectedId(null);
     setMoving(null);
     setAddMode(false);
     setNotice(null);
+    setClearedStops(null);
     setSavedFingerprint(projectFingerprint(fresh));
     requestAnimationFrame(() =>
       controller.current?.fitLocations([
@@ -306,12 +312,14 @@ export function AppShell() {
   const add = useCallback((lng: number, lat: number, name?: string) => {
     const id = crypto.randomUUID();
     dispatch({ type: 'add', id, lng, lat, ...(name ? { name } : {}) });
+    setClearedStops(null);
     setSelectedId(id);
     setLayers((current) => ({ ...current, stations: true }));
     setNotice(null);
   }, []);
   const undo = useCallback(() => {
     dispatch({ type: 'undo' });
+    setClearedStops(null);
     setNotice(null);
   }, []);
   const redo = useCallback(() => {
@@ -448,7 +456,7 @@ export function AppShell() {
     () => ({
       items: displayedLocations,
       selectedId,
-      addMode,
+      addMode: addMode && locations.length < MAX_LOCATIONS,
       moveId: moving?.id ?? null,
       onAdd: add,
       onSelect: selectFromMap,
@@ -456,12 +464,35 @@ export function AppShell() {
         if (ids.length === 1 && ids[0]) {
           selectFromMap(ids[0]);
           if (hasIndex) setResultsOpen(true);
-        } else setOverlapIds(ids);
+        } else if (ids.length > 1) {
+          const alreadySelected = ids.every((id) => concept.selected.includes(id));
+          setSelectedId(null);
+          concept.setDetailId(null);
+          const next = alreadySelected
+            ? concept.selected.filter((id) => !ids.includes(id))
+            : [...new Set([...concept.selected, ...ids])];
+          concept.setSelected(next);
+          if (next.length < 2) concept.setComparing(false);
+          if (hasIndex) setResultsOpen(true);
+        }
       },
       onMove: (id, lng, lat) =>
         setMoving((current) => (current?.id === id ? { ...current, lng, lat } : current)),
     }),
-    [displayedLocations, selectedId, addMode, moving, add, selectFromMap, hasIndex],
+    [
+      displayedLocations,
+      selectedId,
+      addMode,
+      locations.length,
+      moving,
+      add,
+      selectFromMap,
+      hasIndex,
+      concept.selected,
+      concept.setSelected,
+      concept.setDetailId,
+      concept.setComparing,
+    ],
   );
   const [places, setPlaces] = useState<Place[]>([]);
   const [placesError, setPlacesError] = useState<string | null>(null);
@@ -495,7 +526,7 @@ export function AppShell() {
     } else
       setNotice({
         text: `Showing ${place.name}.`,
-        action: { label: 'Add Station Here', run: () => add(place.lng, place.lat) },
+        action: { label: 'Add Stop Here', run: () => add(place.lng, place.lat) },
       });
   };
   const activeBasemap = layers.basemap ? basemapId : 'none';
@@ -505,12 +536,15 @@ export function AppShell() {
         ? 'No basemap selected.'
         : `Basemap style loaded: ${basemapById(activeBasemap).label}.`
       : basemapState.kind === 'partial'
-        ? `${basemapState.failedTiles} basemap tiles did not load. Stations still display.`
+        ? `${basemapState.failedTiles} basemap tiles did not load. Stops still display.`
         : basemapState.kind === 'unavailable'
-          ? `Basemap unavailable (${basemapState.reason}). Stations still display.`
+          ? `Basemap unavailable (${basemapState.reason}). Stops still display.`
           : 'Loading basemap.';
   const shownNotice = addMode
-    ? { text: 'Click the map to add a station. Press Esc to stop.' }
+    ? {
+        text: 'Click the map to add a stop.',
+        action: { label: 'Done adding', run: () => setAddMode(false) },
+      }
     : notice;
   const sidebarToggleLabel = sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar';
   const sidebarMax = Math.max(280, Math.min(540, Math.floor(viewport.width * 0.45)));
@@ -526,7 +560,7 @@ export function AppShell() {
   const extentLabel =
     !locations.length && analysisTab === 'stations'
       ? 'Reset to statewide view'
-      : 'Fit map to stations';
+      : 'Fit map to stops';
   const narrow = isNarrow();
   const availableResultsHeight = Math.max(150, viewport.height - 288);
   const resultsMax = Math.min(
@@ -564,7 +598,24 @@ export function AppShell() {
     setSidebarOpen(true);
     setAnalysisTab(tab);
     if (tab !== 'stations') setAddMode(false);
+    setMoving(null);
     sidebarRef.current?.scrollTo({ top: 0 });
+  };
+  const stopEditing = {
+    onZoomTo: (stop: Location) => controller.current?.flyTo(stop.lng, stop.lat, undefined, true),
+    onEdit: (id: string, name: string, lng: number, lat: number) =>
+      dispatch({ type: 'edit', id, name, lng, lat }),
+    onStartMove: (stop: Location) => {
+      setBoxSelecting(false);
+      setAddMode(false);
+      setLayers((current) => ({ ...current, stations: true }));
+      setMoving(stop);
+    },
+    onFinishMove: (save: boolean) => {
+      if (save && moving)
+        dispatch({ type: 'move', id: moving.id, lng: moving.lng, lat: moving.lat });
+      setMoving(null);
+    },
   };
   const revealAnalysisTab = (tab: AnalysisTab) => {
     showAnalysisTab(tab);
@@ -668,17 +719,6 @@ export function AppShell() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="sidebar-toggle"
-          aria-expanded={sidebarOpen}
-          aria-controls="sidebar-content"
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          aria-label={sidebarToggleLabel}
-          title={sidebarToggleLabel}
-        >
-          {sidebarOpen ? '‹' : '›'}
-        </button>
       </div>
       {!noticeDismissed && (
         <div className="narrow-guidance">
@@ -697,9 +737,20 @@ export function AppShell() {
           id="panel"
           ref={sidebarRef}
           className="panel"
-          aria-label="Station and analysis controls"
+          aria-label="Stop and analysis controls"
           tabIndex={-1}
         >
+          <button
+            type="button"
+            className="sidebar-toggle"
+            aria-expanded={sidebarOpen}
+            aria-controls="sidebar-content"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label={sidebarToggleLabel}
+            title={sidebarToggleLabel}
+          >
+            {sidebarOpen ? '‹' : '›'}
+          </button>
           <div id="sidebar-content" hidden={!sidebarOpen}>
             <div
               id="analysis-panel-stations"
@@ -745,21 +796,11 @@ export function AppShell() {
                   navigate((map) => map.fitLocations(stations));
                 }}
                 onSelect={selectStation}
-                onZoomTo={(station) => controller.current?.flyTo(station.lng, station.lat)}
-                onEdit={(id, name, lng, lat) => dispatch({ type: 'edit', id, name, lng, lat })}
-                onStartMove={(station) => {
-                  setAddMode(false);
-                  setLayers((current) => ({ ...current, stations: true }));
-                  setMoving(station);
-                }}
-                onFinishMove={(save) => {
-                  if (save && moving)
-                    dispatch({ type: 'move', id: moving.id, lng: moving.lng, lat: moving.lat });
-                  setMoving(null);
-                }}
+                {...stopEditing}
                 onRemove={(id) => dispatch({ type: 'remove', id })}
                 onUndo={undo}
                 onRedo={redo}
+                clearNotice={clearedStops === null ? null : { count: clearedStops, undo }}
                 onClear={() => {
                   const count = locations.length;
                   dispatch({ type: 'clear' });
@@ -767,10 +808,8 @@ export function AppShell() {
                   concept.reset();
                   setAddMode(false);
                   setSelectedId(null);
-                  setNotice({
-                    text: `Cleared ${count} stations.`,
-                    action: { label: 'Undo station removal', run: undo },
-                  });
+                  setNotice(null);
+                  setClearedStops(count);
                 }}
               />
               {locations.length > 0 && !moving && (
@@ -794,6 +833,17 @@ export function AppShell() {
                 }}
                 bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
               />
+              {analysisTab === 'walksheds' && locations.length > 0 && (
+                <StationInputs
+                  editOnly
+                  locations={locations}
+                  checkedIds={concept.selected}
+                  selectedId={selectedId}
+                  moving={moving}
+                  onSelect={selectStation}
+                  {...stopEditing}
+                />
+              )}
               {canRunIndex && network.kind === 'ready' && !!network.collection?.features.length && (
                 <NextStep label="Run Index Analysis" onClick={() => revealAnalysisTab('index')} />
               )}
@@ -808,7 +858,7 @@ export function AppShell() {
               <div className="step-content">
                 <p className="hint step-instruction">
                   {sampleIndex
-                    ? 'After generating walksheds, select Run Walkshed Index to compare sample scores across stations.'
+                    ? 'After generating walksheds, select Run Walkshed Index to compare sample scores across stops.'
                     : 'Enable Use Sample Index Values in Developer Settings to run the sample analysis.'}
                 </p>
                 <button
@@ -850,6 +900,7 @@ export function AppShell() {
             max={sidebarMax}
             value={Math.min(sidebarWidth, sidebarMax)}
             onChange={setSidebarWidth}
+            onReset={() => setSidebarWidth(Math.min(DEFAULT_SIDEBAR_WIDTH, sidebarMax))}
           />
         )}
         <div className="map-and-results">
@@ -988,7 +1039,7 @@ export function AppShell() {
                   aria-label="Select Multiple"
                   title={
                     !locations.length
-                      ? 'Add stations to select'
+                      ? 'Add stops to select'
                       : moving
                         ? 'Finish moving the station to select'
                         : 'Select Multiple'
@@ -1095,7 +1146,7 @@ export function AppShell() {
                       {layer === 'basemap'
                         ? 'Basemap'
                         : layer === 'stations'
-                          ? 'Stations'
+                          ? 'Stops'
                           : 'Walksheds'}
                     </label>
                   ))}
@@ -1149,7 +1200,7 @@ export function AppShell() {
                   ) && <p>Dashed: illustrative circular buffer</p>}
                   <p>
                     <span className="legend-station" />
-                    Station
+                    Stop
                   </p>
                   <p>
                     <span className="legend-walkshed" aria-hidden="true" />
@@ -1244,7 +1295,18 @@ export function AppShell() {
                   min={150}
                   max={availableResultsHeight}
                   value={Math.min(resultsHeight, availableResultsHeight)}
-                  onChange={(height) => {
+                  onReset={() => {
+                    if (concept.detailId) setDetailResized(true);
+                    setResultsHeight(Math.min(DEFAULT_RESULTS_HEIGHT, resultsMax));
+                  }}
+                  onChange={(height, startHeight) => {
+                    if (height < 100) {
+                      setResultsHeight(startHeight ?? resultsHeight);
+                      setResultsOpen(false);
+                      requestAnimationFrame(() => resultsToggle.current?.focus());
+                      return;
+                    }
+                    if (height < 150) return;
                     if (concept.detailId) setDetailResized(true);
                     setResultsHeight(height);
                   }}
@@ -1256,6 +1318,7 @@ export function AppShell() {
                     type="button"
                     aria-expanded={resultsOpen}
                     aria-controls="geometry-results"
+                    ref={resultsToggle}
                     onClick={() => setResultsOpen(!resultsOpen)}
                   >
                     <span aria-hidden="true">{resultsOpen ? '\u25be' : '\u25b8'}</span> Walkshed
@@ -1373,7 +1436,7 @@ export function AppShell() {
         <Modal title="Help" onClose={() => setHelpOpen(false)}>
           <h3>Get started</h3>
           <ol>
-            <li>Add stations on the map, from search results or by uploading a file.</li>
+            <li>Add stops on the map, from search results or by uploading a file.</li>
             <li>
               {panelProps.sourceUrl
                 ? 'A pedestrian network is connected. View or change its source in Developer Settings in the sidebar.'
@@ -1443,23 +1506,6 @@ export function AppShell() {
               Cancel
             </button>
           </div>
-        </Modal>
-      )}
-      {overlapIds.length > 0 && (
-        <Modal title="Choose a walkshed" onClose={() => setOverlapIds([])}>
-          {overlapIds.map((id) => (
-            <button
-              type="button"
-              key={id}
-              onClick={() => {
-                selectFromMap(id);
-                if (hasIndex) setResultsOpen(true);
-                setOverlapIds([]);
-              }}
-            >
-              {locations.find((station) => station.id === id)?.name ?? 'Station'}
-            </button>
-          ))}
         </Modal>
       )}
     </div>

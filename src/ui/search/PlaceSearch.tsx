@@ -116,9 +116,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
         role="combobox"
         autoComplete="off"
         spellCheck={false}
-        placeholder={
-          localSearch ? 'Search addresses, places or stations' : 'Search places or stations'
-        }
+        placeholder={localSearch ? 'Search addresses, places or stops' : 'Search places or stops'}
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={listId}

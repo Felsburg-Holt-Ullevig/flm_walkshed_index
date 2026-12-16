@@ -84,8 +84,8 @@ export function importLocations(
     ids.add(row.id);
     let name = row.name.trim();
     if (!name) {
-      while (names.has(`Station ${nextNumber}`)) nextNumber++;
-      name = `Station ${nextNumber++}`;
+      while (names.has(`Stop ${nextNumber}`)) nextNumber++;
+      name = `Stop ${nextNumber++}`;
       names.add(name);
     }
     added.push({ ...row, name });
@@ -113,20 +113,20 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
         ? commit(
             state,
             next,
-            `${action.mode === 'append' ? 'append' : 'replace with'} ${action.locations.length} stations`,
+            `${action.mode === 'append' ? 'append' : 'replace with'} ${action.locations.length} ${action.locations.length === 1 ? 'stop' : 'stops'}`,
           )
         : state;
     }
     case 'replace-test-stations': {
       const retained = present.locations.filter((station) => !action.presetIds.has(station.id));
       const next = importLocations({ ...present, locations: retained }, action.locations, 'append');
-      return next ? commit(state, next, 'replace test stations') : state;
+      return next ? commit(state, next, 'replace test stops') : state;
     }
     case 'add': {
       if (present.locations.length >= MAX_LOCATIONS || !inBounds(action.lng, action.lat))
         return state;
       if (nameOf(present, action.id) !== undefined) return state;
-      const name = action.name?.trim() || `Station ${present.nextNumber}`;
+      const name = action.name?.trim() || `Stop ${present.nextNumber}`;
       return commit(
         state,
         {
@@ -186,7 +186,7 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
     }
     case 'clear':
       if (present.locations.length === 0) return state;
-      return commit(state, { ...present, locations: [] }, 'clear all stations');
+      return commit(state, { ...present, locations: [] }, 'clear all stops');
     case 'undo': {
       const entry = state.past.at(-1);
       if (!entry) return state;
