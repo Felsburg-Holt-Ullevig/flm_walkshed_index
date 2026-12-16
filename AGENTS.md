@@ -64,8 +64,8 @@ Rules:
 
 ### After pushing
 
-- A request to push a feature branch also authorizes opening or updating its pull request unless the user explicitly limits the request to the push. Use an existing open pull request for the branch. Pushing updates its commits automatically. Keep its draft or ready-for-review status. If none exists, open a draft pull request targeting `main` unless the task specifies another base.
-- Wait for **Verify foundation** and **Verify offline pipeline** on the latest pushed revision. Investigate failures, fix issues within the task scope, and recheck any new revision. Report each job's result and link the pull request. If GitHub cannot run a check, report the blocker.
+- Open a pull request only when explicitly requested. Default to a draft targeting `main` unless the task specifies another base or asks for a ready-for-review pull request. A push updates the proposed commits of any open pull request for the branch. Preserve its draft or ready-for-review status.
+- If the branch has an open pull request, wait for **Verify foundation** and **Verify offline pipeline** on the latest pushed revision. Investigate failures, fix issues within the task scope, and recheck any new revision. Report each job's result and link the pull request. If GitHub cannot run a check, report the blocker.
 - A push request does not authorize merging the pull request or deploying the preview. Report GitHub checks separately from local checks and any separately authorized deployment.
 
 ## Git and publication
