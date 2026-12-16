@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { MAX_DISTANCE_MILES, MIN_DISTANCE_MILES } from '../../domain/walkshed/settings';
 import type {
   DeveloperSettingsProps as DeveloperProps,
@@ -44,7 +44,6 @@ export interface WalkshedPanelProps {
   onBuild: () => void;
   onCancel: () => void;
   onClear: () => void;
-  exportAction?: { enabled: boolean; open: () => void };
   networkStatus?: ReactNode;
   bufferAction?: { ids: readonly string[]; open: (id: string) => void };
   status: { kind: 'idle' | 'running' | 'done' | 'error'; text: string };
@@ -213,16 +212,6 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
           </button>
         </div>
         {props.networkStatus}
-        {props.hasResults && props.exportAction && (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={props.exportAction.open}
-            disabled={!props.exportAction.enabled}
-          >
-            Export Walksheds
-          </button>
-        )}
         {(props.networkStatus === undefined || status.kind !== 'running') && (
           <p
             role="status"
@@ -259,103 +248,75 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
 
 export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
   const ids = useId();
-  const [advanced, setAdvanced] = useState(false);
   const speedErrorId = `${ids}-speed-error`;
   return (
-    <div className="walkshed walkshed-settings-footer">
-      {props.mode === 'time' && (
-        <section className="advanced-settings">
-          <h3>
-            <button
-              type="button"
-              className="settings-toggle"
-              aria-expanded={advanced}
-              aria-controls={`${ids}-assumptions`}
-              onClick={() => setAdvanced(!advanced)}
-            >
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="m5 3 5 5-5 5" />
-              </svg>
-              <span>
-                Optional Settings:<small>Walking Speed and Crossing Delay</small>
-              </span>
-            </button>
-          </h3>
-          <div id={`${ids}-assumptions`} hidden={!advanced} className="advanced-fields">
-            <div className="assumption-group">
-              <label className="walkshed-field">
-                <span>Walking speed (mph)</span>
-                <input
-                  inputMode="decimal"
-                  value={props.speedText}
-                  aria-invalid={props.speedError ? true : undefined}
-                  aria-describedby={props.speedError ? speedErrorId : undefined}
-                  onChange={(e) => props.onSpeedText(e.currentTarget.value)}
-                />
-              </label>
-              {props.speedError && (
-                <p id={speedErrorId} className="field-error">
-                  {props.speedError}
-                </p>
-              )}
-              <AssumptionSlider
-                label="Walking speed slider"
-                min={0.5}
-                max={6}
-                increment={0.1}
-                value={props.sliderSpeed}
-                onChange={props.onSpeedText}
-              />
-              <div className="slider-bounds">
-                <span>0.5 mph</span>
-                <span>6 mph</span>
-              </div>
-              <p className="hint research-note">Walking speed research link coming soon.</p>
-            </div>
-            <div className="assumption-group">
-              <label className="walkshed-field">
-                <span>Street crossing delay (seconds)</span>
-                <input
-                  inputMode="numeric"
-                  value={props.crossingText}
-                  aria-invalid={!!props.crossingError}
-                  onChange={(event) => props.onCrossingText(event.currentTarget.value)}
-                />
-              </label>
-              {props.crossingError && (
-                <p role="alert" className="field-error">
-                  {props.crossingError}
-                </p>
-              )}
-              <AssumptionSlider
-                label="Street crossing delay slider"
-                min={0}
-                max={60}
-                increment={1}
-                value={props.sliderCrossing}
-                onChange={props.onCrossingText}
-              />
-              <div className="slider-bounds">
-                <span>0 sec</span>
-                <span>60 sec</span>
-              </div>
-              <p className="hint research-note">Street crossing delay research link coming soon.</p>
-            </div>
-
-            <button type="button" onClick={props.onReset}>
-              Reset defaults
-            </button>
+    <details className="workflow-disclosure walkshed" hidden={props.mode !== 'time'}>
+      <summary>Optional Settings</summary>
+      <div className="advanced-fields">
+        <div className="assumption-group">
+          <label className="walkshed-field">
+            <span>Walking speed (mph)</span>
+            <input
+              inputMode="decimal"
+              value={props.speedText}
+              aria-invalid={props.speedError ? true : undefined}
+              aria-describedby={props.speedError ? speedErrorId : undefined}
+              onChange={(e) => props.onSpeedText(e.currentTarget.value)}
+            />
+          </label>
+          {props.speedError && (
+            <p id={speedErrorId} className="field-error">
+              {props.speedError}
+            </p>
+          )}
+          <AssumptionSlider
+            label="Walking speed slider"
+            min={0.5}
+            max={6}
+            increment={0.1}
+            value={props.sliderSpeed}
+            onChange={props.onSpeedText}
+          />
+          <div className="slider-bounds">
+            <span>0.5 mph</span>
+            <span>6 mph</span>
           </div>
-        </section>
-      )}
-    </div>
+          <p className="hint research-note">Walking speed research link coming soon.</p>
+        </div>
+        <div className="assumption-group">
+          <label className="walkshed-field">
+            <span>Street crossing delay (seconds)</span>
+            <input
+              inputMode="numeric"
+              value={props.crossingText}
+              aria-invalid={!!props.crossingError}
+              onChange={(event) => props.onCrossingText(event.currentTarget.value)}
+            />
+          </label>
+          {props.crossingError && (
+            <p role="alert" className="field-error">
+              {props.crossingError}
+            </p>
+          )}
+          <AssumptionSlider
+            label="Street crossing delay slider"
+            min={0}
+            max={60}
+            increment={1}
+            value={props.sliderCrossing}
+            onChange={props.onCrossingText}
+          />
+          <div className="slider-bounds">
+            <span>0 sec</span>
+            <span>60 sec</span>
+          </div>
+          <p className="hint research-note">Street crossing delay research link coming soon.</p>
+        </div>
+
+        <button type="button" onClick={props.onReset}>
+          Reset defaults
+        </button>
+      </div>
+    </details>
   );
 }

@@ -121,7 +121,7 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
   await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
   await expect(
-    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('tabpanel', { name: '2 Create Walksheds' })).toBeVisible();
   await expect(
@@ -230,33 +230,25 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(page.getByRole('button', { name: 'Next Step: Run Index Analysis' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Distance', exact: true }).click();
   await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
-  await expect(page.getByRole('button', { name: 'Walking Speed and Crossing Delay' })).toHaveCount(
-    0,
-  );
-  await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toHaveCount(0);
+  await expect(
+    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toBeHidden();
+  await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toBeHidden();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reset defaults' })).toHaveCount(0);
   await page.screenshot({ path: `${evidence}/wf03-distance.png`, fullPage: true });
   await page.getByRole('button', { name: 'Time', exact: true }).click();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Generate Walksheds', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
   await page.screenshot({ path: `${evidence}/wf04.png`, fullPage: true });
   await expect(page.locator('.walkshed-status')).toContainText('Built 3');
   await expect(page.locator('.workspace-results')).toHaveCount(0);
-  const exportWalksheds = page.getByRole('button', { name: 'Export Walksheds', exact: true });
-  await exportWalksheds.press('Enter');
-  const walkshedExport = page.getByRole('dialog', { name: 'Export Walksheds' });
-  await expect(walkshedExport.getByRole('checkbox', { name: 'Excel (.xlsx)' })).toHaveCount(0);
-  await expect(walkshedExport.getByRole('checkbox', { name: 'GeoJSON (.geojson)' })).toBeChecked();
-  await expect(walkshedExport.getByRole('checkbox', { name: 'Shapefile (.zip)' })).toBeEnabled();
-  await page.screenshot({ path: `${evidence}/wf09-geometry.png`, fullPage: true });
-  await page.keyboard.press('Escape');
-  await expect(exportWalksheds).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Export Walksheds', exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
   await expect(page.getByRole('tab', { name: '3 Run Index Analysis' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Run Walkshed Index', exact: true })).toBeEnabled();
@@ -424,7 +416,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
     'rgb(166, 54, 3)',
   );
   await scoreSelector.selectOption('component-0');
-  await expect(scoreKey.locator('span').last()).toHaveCSS('background-color', 'rgb(8, 81, 156)');
+  await expect(scoreKey.locator('span').last()).toHaveCSS('background-color', 'rgb(0, 109, 44)');
   await scoreSelector.selectOption('component-2');
   await expect(scoreKey.locator('span').last()).toHaveCSS('background-color', 'rgb(84, 39, 143)');
   await scoreSelector.selectOption('component-1');
@@ -567,7 +559,7 @@ test('automatic updates and invalid project protect current workspace', async ({
   await stations(page);
   await generate(page);
   await expect(
-    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
   await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
@@ -583,7 +575,7 @@ test('automatic updates and invalid project protect current workspace', async ({
   });
   await expect(page.getByRole('dialog')).toContainText('incompatible');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.locator('summary').getByText('Edit stops', { exact: true }).press('Enter');
+  await page.locator('summary').getByText('Edit Stops', { exact: true }).press('Enter');
   await expect(page.locator('.location-list li:visible')).toHaveCount(3);
 });
 test('narrow layout and upload dialog remain usable without page overflow', async ({ page }) => {
@@ -672,7 +664,7 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
   await page.getByLabel('Walk time (minutes)', { exact: true }).fill('17');
   await expect(time).toHaveValue('17');
   await expect(
-    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
   ).toBeVisible();
   await expect(page.locator('.slider-bounds').first().locator('span')).toHaveText([
     '1 min',
@@ -681,8 +673,8 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
     '45',
     '60',
   ]);
-  const settings = page.getByRole('button', { name: 'Walking Speed and Crossing Delay' });
-  await expect(settings).toHaveAttribute('aria-expanded', 'false');
+  const settings = page.locator('summary:visible').getByText('Optional Settings', { exact: true });
+  await expect(settings.locator('..')).not.toHaveAttribute('open', '');
   await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toBeHidden();
   await settings.press('Space');
   const speed = page.getByRole('slider', { name: 'Walking speed slider', exact: true });
@@ -867,8 +859,8 @@ test('edits an existing stop from Create Walksheds without enabling bulk import'
 }) => {
   await stations(page);
   await generate(page);
-  const editSummary = page.locator('summary').getByText('Edit stops', { exact: true });
-  const editStops = page.getByRole('region', { name: 'Edit stops', exact: true });
+  const editSummary = page.locator('summary').getByText('Edit Stops', { exact: true });
+  const editStops = page.getByRole('region', { name: 'Edit Stops', exact: true });
   await expect(editStops).toBeHidden();
   await editSummary.press('Enter');
   await expect(editStops.getByRole('button', { name: 'Upload File' })).toHaveCount(0);
@@ -904,7 +896,10 @@ test('keeps workflow settings at the sidebar footer and exposes actions on unsel
   await expectFooterAboveDeveloper('.examples-footer');
   const first = page.locator('#analysis-panel-stations .location-list li').first();
   await expect(first.locator('.location-row')).toHaveAttribute('aria-pressed', 'false');
+  const rowHeight = (await first.boundingBox())?.height;
   await first.getByRole('button', { name: 'Actions for Station A' }).press('Enter');
+  await expect(first.locator('[popover]')).toBeVisible();
+  expect((await first.boundingBox())?.height).toBe(rowHeight);
   await expect(first.getByRole('group', { name: 'Stop actions' }).getByRole('button')).toHaveText([
     'Zoom to',
     'Edit',
@@ -915,7 +910,9 @@ test('keeps workflow settings at the sidebar footer and exposes actions on unsel
   await expect(first.getByRole('button', { name: 'Actions for Station A' })).toBeFocused();
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expectFooterAboveDeveloper('#analysis-panel-walksheds .workflow-footer');
-  await expect(page.getByRole('region', { name: 'Edit stops' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Edit Stops' })).toBeHidden();
+  const summaries = page.locator('#analysis-panel-walksheds .workflow-footer summary');
+  await expect(summaries).toHaveText(['Optional Settings', 'Edit Stops']);
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
   await expectFooterAboveDeveloper('#analysis-panel-index .workflow-footer');
   const advanced = page.locator('.optional-transit > summary');

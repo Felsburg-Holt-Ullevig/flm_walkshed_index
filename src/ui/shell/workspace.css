@@ -1903,12 +1903,6 @@
 .clear-stops-status {
   padding-block: 0.35rem;
 }
-.stop-action-options {
-  flex-basis: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
 @media (max-width: 48rem) {
   .map-feedback {
     left: 4.25rem;
@@ -1933,10 +1927,6 @@
 .workflow-disclosure > .locations {
   margin-inline: 0;
 }
-.walkshed-settings-footer .advanced-settings {
-  margin: 0;
-  padding: 0.4rem 0.75rem;
-}
 .stop-row {
   display: flex;
   align-items: stretch;
@@ -1956,4 +1946,30 @@
 }
 .workspace .stop-row .stop-action-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: var(--workspace-soft);
+}
+
+.workspace .stop-actions-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0.25rem;
+  min-width: 9rem;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow: auto;
+  border: 1px solid var(--workspace-line);
+  border-radius: 0.35rem;
+  background: white;
+  color: var(--workspace-ink);
+  box-shadow: 0 4px 14px #0003;
+}
+.workspace .locations .stop-actions-popover[popover] > button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0.2rem;
+  text-align: left;
+}
+.workflow-disclosure.walkshed > .advanced-fields {
+  padding-block: 0.5rem;
 }

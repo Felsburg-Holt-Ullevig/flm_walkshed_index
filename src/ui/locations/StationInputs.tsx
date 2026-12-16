@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { parseCoordinates } from '../../domain/coordinates';
 import { type Location, MAX_LOCATIONS } from '../../domain/locations';
 import { Modal } from '../workspace/Modal';
@@ -107,7 +107,7 @@ type StopEditingProps = {
 
 type StopEntryProps = {
   editOnly?: false;
-  clearNotice?: { count: number; undo: () => void } | null;
+  clearedCount?: number | null;
   addMode: boolean;
   undoChange: string | undefined;
   redoChange: string | undefined;
@@ -123,6 +123,32 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
   const [uploadOpen, setUploadOpen] = useState(false);
   const [actionsId, setActionsId] = useState<string | null>(null);
   const actionsControl = useId();
+  const actionsPopover = useRef<HTMLFieldSetElement>(null);
+  useLayoutEffect(() => {
+    if (!actionsId) return;
+    const menu = actionsPopover.current;
+    const trigger = document.getElementById(`${actionsControl}-trigger-${actionsId}`);
+    if (!menu || !trigger) return;
+    menu.showPopover();
+    const anchor = trigger.getBoundingClientRect();
+    const { width, height } = menu.getBoundingClientRect();
+    const viewport = document.documentElement;
+    const gap = 4;
+    menu.style.left = `${Math.max(gap, Math.min(anchor.right - width, viewport.clientWidth - width - gap))}px`;
+    menu.style.top = `${
+      anchor.bottom + height + gap <= viewport.clientHeight
+        ? anchor.bottom + gap
+        : Math.max(gap, anchor.top - height - gap)
+    }px`;
+    menu.querySelector('button')?.focus({ preventScroll: true });
+    const close = () => menu.hidePopover();
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [actionsControl, actionsId]);
   const focusActions = (id: string) =>
     document.getElementById(`${actionsControl}-trigger-${id}`)?.focus();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -159,7 +185,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
     return () => observer.disconnect();
   }, [filtered.length]);
   return (
-    <section className="locations" aria-label={props.editOnly ? 'Edit stops' : 'Stop inputs'}>
+    <section className="locations" aria-label={props.editOnly ? 'Edit Stops' : 'Stop inputs'}>
       {!props.editOnly && (
         <>
           <p className="hint step-instruction">
@@ -298,7 +324,13 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                   <fieldset
                     id={actionsControl}
                     aria-label="Stop actions"
-                    className="button-row location-actions stop-action-options"
+                    className="stop-actions-popover"
+                    ref={actionsPopover}
+                    popover="auto"
+                    onToggle={(event) => {
+                      if (!event.currentTarget.matches(':popover-open'))
+                        setActionsId((current) => (current === station.id ? null : current));
+                    }}
                     onKeyDown={(event) => {
                       if (event.key !== 'Escape') return;
                       event.stopPropagation();
@@ -457,16 +489,10 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
               Clear All
             </button>
           </div>
-          {props.clearNotice && !props.locations.length && (
-            <div className="clear-stops-status">
-              <span role="status">
-                Cleared {props.clearNotice.count} {props.clearNotice.count === 1 ? 'stop' : 'stops'}
-                .
-              </span>{' '}
-              <button type="button" onClick={props.clearNotice.undo}>
-                Undo
-              </button>
-            </div>
+          {props.clearedCount != null && !props.locations.length && (
+            <p className="clear-stops-status" role="status">
+              Cleared {props.clearedCount} {props.clearedCount === 1 ? 'stop' : 'stops'}.
+            </p>
           )}
           {confirmClear && (
             <Modal title="Clear all stops?" onClose={() => setConfirmClear(false)}>

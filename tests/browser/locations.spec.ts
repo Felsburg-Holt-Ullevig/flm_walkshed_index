@@ -152,8 +152,10 @@ test('clears all locations with an undo offer', async ({ page }) => {
   await expect(items(page)).toHaveCount(0);
   await expect(page.locator('.station-count')).toHaveCount(0);
   const status = page.locator('.clear-stops-status');
-  await expect(status.getByRole('status')).toHaveText('Cleared 2 stops.');
-  await status.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(status).toHaveText('Cleared 2 stops.');
+  const undo = page.getByRole('button', { name: /^Undo(?:$|:)/ });
+  await expect(undo).toHaveCount(1);
+  await undo.click();
   await expect(items(page)).toHaveCount(2);
   await expect(page.locator('.station-count')).toHaveText('2 stops added');
 });

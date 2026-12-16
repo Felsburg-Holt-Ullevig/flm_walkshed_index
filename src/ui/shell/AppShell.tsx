@@ -125,7 +125,7 @@ export function AppShell() {
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const [projectName, setProjectName] = useState('');
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
-  const [exportOpen, setExportOpen] = useState<'walksheds' | 'results' | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [bufferId, setBufferId] = useState<string | null>(null);
   const [exampleRevision, setExampleRevision] = useState(0);
   const [clearedStops, setClearedStops] = useState<number | null>(null);
@@ -804,7 +804,7 @@ export function AppShell() {
                   onRemove={(id) => dispatch({ type: 'remove', id })}
                   onUndo={undo}
                   onRedo={redo}
-                  clearNotice={clearedStops === null ? null : { count: clearedStops, undo }}
+                  clearedCount={clearedStops}
                   onClear={() => {
                     const count = locations.length;
                     dispatch({ type: 'clear' });
@@ -850,10 +850,6 @@ export function AppShell() {
                   networkStatus={
                     <NetworkDisplayStatus network={network} generating={walkshed.panel.running} />
                   }
-                  exportAction={{
-                    enabled: eligibleExportIds.length > 0,
-                    open: () => setExportOpen('walksheds'),
-                  }}
                   bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
                 />
                 {canRunIndex &&
@@ -866,9 +862,10 @@ export function AppShell() {
                   )}
               </div>
               <div className="workflow-footer">
+                <WalkshedOptionalSettings {...panelProps} />
                 {analysisTab === 'walksheds' && locations.length > 0 && (
                   <details className="workflow-disclosure">
-                    <summary>Edit stops</summary>
+                    <summary>Edit Stops</summary>
                     <StationInputs
                       editOnly
                       locations={locations}
@@ -880,7 +877,6 @@ export function AppShell() {
                     />
                   </details>
                 )}
-                <WalkshedOptionalSettings {...panelProps} />
               </div>
             </div>
             <div
@@ -893,7 +889,7 @@ export function AppShell() {
               <div className="step-content workflow-body">
                 <p className="hint step-instruction">
                   {sampleIndex
-                    ? 'After generating walksheds, select Run Walkshed Index to compare sample scores across stops.'
+                    ? 'After creating walksheds in the prior step, run the index analysis to see scoring results.'
                     : 'Enable Use Sample Index Values in Developer Settings to run the sample analysis.'}
                 </p>
                 <button
@@ -1421,7 +1417,7 @@ export function AppShell() {
                     <button
                       type="button"
                       className="export-results"
-                      onClick={() => setExportOpen('results')}
+                      onClick={() => setExportOpen(true)}
                       disabled={!walkshed.savedRun || walkshed.panel.running}
                     >
                       Export Results
@@ -1514,16 +1510,10 @@ export function AppShell() {
           getProject={getProject}
           selected={concept.selected}
           eligibleIds={eligibleExportIds}
-          geometryOnly={exportOpen === 'walksheds'}
           indexEligible={
-            exportOpen === 'results' &&
-            hasIndex &&
-            !concept.stale &&
-            !concept.running &&
-            !walkshed.panel.running &&
-            !moving
+            hasIndex && !concept.stale && !concept.running && !walkshed.panel.running && !moving
           }
-          onClose={() => setExportOpen(null)}
+          onClose={() => setExportOpen(false)}
         />
       )}
       {bufferId && (

@@ -21,14 +21,12 @@ export function ExportResults({
   selected,
   eligibleIds,
   indexEligible,
-  geometryOnly,
   onClose,
 }: {
   getProject: () => WorkspaceDocument;
   selected: readonly string[];
   eligibleIds: readonly string[];
   indexEligible: boolean;
-  geometryOnly: boolean;
   onClose: () => void;
 }) {
   const [scope, setScope] = useState<'all' | 'selected'>('all');
@@ -69,7 +67,7 @@ export function ExportResults({
     const request = ++sequence.current;
     if (!retry) {
       const current = getProject();
-      snapshot.current = structuredClone(geometryOnly ? { ...current, index: null } : current);
+      snapshot.current = structuredClone(current);
       snapshotIds.current = [...ids];
       snapshotEligible.current = [...eligibleIds];
       snapshotName.current = safeFilename(filename);
@@ -114,37 +112,35 @@ export function ExportResults({
   };
   return (
     <Modal
-      title={geometryOnly ? 'Export Walksheds' : 'Export Results'}
+      title="Export Results"
       onClose={() => {
         sequence.current++;
         onClose();
       }}
     >
-      {!geometryOnly && (
-        <fieldset disabled={running}>
-          <legend>Stops to include</legend>
-          <label className="check">
-            <input
-              type="radio"
-              name="export-scope"
-              checked={scope === 'all'}
-              onChange={() => setScope('all')}
-            />
-            All Stops ({project.locations.locations.length})
-          </label>
-          <label className="check">
-            <input
-              type="radio"
-              name="export-scope"
-              disabled={!selected.length}
-              checked={scope === 'selected'}
-              onChange={() => setScope('selected')}
-            />
-            Selected Stops Only ({selected.length} of {project.locations.locations.length} stops
-            currently selected)
-          </label>
-        </fieldset>
-      )}
+      <fieldset disabled={running}>
+        <legend>Stops to include</legend>
+        <label className="check">
+          <input
+            type="radio"
+            name="export-scope"
+            checked={scope === 'all'}
+            onChange={() => setScope('all')}
+          />
+          All Stops ({project.locations.locations.length})
+        </label>
+        <label className="check">
+          <input
+            type="radio"
+            name="export-scope"
+            disabled={!selected.length}
+            checked={scope === 'selected'}
+            onChange={() => setScope('selected')}
+          />
+          Selected Stops Only ({selected.length} of {project.locations.locations.length} stops
+          currently selected)
+        </label>
+      </fieldset>
       <fieldset disabled={running}>
         <legend>File formats</legend>
         {(
@@ -154,49 +150,32 @@ export function ExportResults({
             ['shp', 'Shapefile (.zip)'],
             ['geojson', 'GeoJSON (.geojson)'],
           ] as const
-        )
-          .filter(([format]) => !geometryOnly || format === 'shp' || format === 'geojson')
-          .map(([format, label]) => (
-            <label className="check" key={format}>
-              <input
-                type="checkbox"
-                checked={formats.includes(format)}
-                disabled={(format === 'xlsx' || format === 'csv') && !indexEligible}
-                onChange={(event) => {
-                  const checked = event.currentTarget.checked;
-                  setFormats((current) =>
-                    checked ? [...current, format] : current.filter((item) => item !== format),
-                  );
-                }}
-              />
-              {label}
-            </label>
-          ))}
-        {!geometryOnly && (
-          <label className="check">
-            <input type="checkbox" disabled />
-            PDF (.pdf) — scope approval pending
+        ).map(([format, label]) => (
+          <label className="check" key={format}>
+            <input
+              type="checkbox"
+              checked={formats.includes(format)}
+              disabled={(format === 'xlsx' || format === 'csv') && !indexEligible}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setFormats((current) =>
+                  checked ? [...current, format] : current.filter((item) => item !== format),
+                );
+              }}
+            />
+            {label}
           </label>
-        )}
+        ))}
+        <label className="check">
+          <input type="checkbox" disabled />
+          PDF (.pdf) — scope approval pending
+        </label>
       </fieldset>
-      {!geometryOnly && !indexEligible && (
-        <p className="hint">
-          Spatial exports are available before index analysis. Tabular exports require current index
-          results.
-        </p>
-      )}
-      {geometryOnly ? (
-        <p>
-          Exporting walksheds for {complete} of {ids.length} stops.
-        </p>
-      ) : (
-        <p>
-          {complete} valid geometries · {ids.length - complete} incomplete or outdated
-        </p>
-      )}
-      {!geometryOnly && project.index && (
-        <p className="hint">Index values are illustrative concept samples.</p>
-      )}
+      {!indexEligible && <p className="hint">Tabular exports require current index results.</p>}
+      <p>
+        {complete} valid geometries · {ids.length - complete} incomplete or outdated
+      </p>
+      {project.index && <p className="hint">Index values are illustrative concept samples.</p>}
       <label>
         File name
         <input
@@ -234,7 +213,7 @@ export function ExportResults({
               void run();
             }}
           >
-            {geometryOnly ? 'Download Walksheds' : `Download Results — ${label}`}
+            {`Download Results — ${label}`}
           </button>
         )}
         {successful.length > 0 && !running && (
@@ -252,7 +231,7 @@ export function ExportResults({
             Retry failed formats
           </button>
         )}
-        {!geometryOnly && successful.length > 0 && !running && (
+        {successful.length > 0 && !running && (
           <button
             type="button"
             onClick={() => {

@@ -13,7 +13,7 @@ export const SCORE_COLORS = ['#91c5eb', '#5aaddd', '#2e86c2', '#15558e', '#28467
 // ColorBrewer five-class sequential palettes by Cynthia Brewer, Mark Harrower,
 // and the Pennsylvania State University: https://colorbrewer2.org/
 const SUB_INDEX_PALETTES: Readonly<Record<string, readonly string[]>> = {
-  'component-0': ['#eff3ff', '#bdd7e7', '#6baed6', '#3182bd', '#08519c'],
+  'component-0': ['#edf8e9', '#bae4b3', '#74c476', '#31a354', '#006d2c'],
   'component-1': ['#feedde', '#fdbe85', '#fd8d3c', '#e6550d', '#a63603'],
   'component-2': ['#f2f0f7', '#cbc9e2', '#9e9ac8', '#756bb1', '#54278f'],
 };

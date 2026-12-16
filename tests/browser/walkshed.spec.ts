@@ -62,11 +62,11 @@ async function open(
 
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expect(
-    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
   ).toBeVisible();
   await expect(page.locator('.location-list li')).toHaveCount(seeds.length);
 }
@@ -81,16 +81,6 @@ async function openDebug(page: Page) {
 }
 
 const showStreets = (page: Page) => page.getByLabel('Show reachable streets');
-
-async function expectGeometryExport(page: Page, enabled: boolean) {
-  if (enabled) {
-    await exportWalksheds(page).click();
-    await expect(page.getByRole('button', { name: 'Download Walksheds' })).toBeEnabled();
-    await page.keyboard.press('Escape');
-  } else {
-    await expect(exportWalksheds(page)).toBeDisabled();
-  }
-}
 
 async function builtOne(page: Page) {
   server = await startFeatureServer();
@@ -114,16 +104,16 @@ test('invalid drafts preserve the last valid slider, results and geometry export
   await builtOne(page);
   await page.getByLabel('Walk time (minutes)').fill('99');
   await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
-  await expectGeometryExport(page, true);
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(page.locator('.stale-banner')).toHaveCount(0);
   await expect(build(page)).toBeDisabled();
   await page.getByLabel('Walk time (minutes)').fill('10');
   await expect(
-    page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }),
+    page.locator('summary:visible').getByText('Optional Settings', { exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Walking Speed and Crossing Delay' }).click();
+  await page.locator('summary:visible').getByText('Optional Settings', { exact: true }).click();
   await page.getByLabel('Walking speed (mph)').fill('bad');
-  await expectGeometryExport(page, true);
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(page.locator('.stale-banner')).toHaveCount(0);
   await expect(build(page)).toBeDisabled();
   await page.getByRole('button', { name: 'Reset defaults', exact: true }).click();
@@ -143,7 +133,7 @@ test('canceling a rerun restores calculated walking settings and eligible geomet
   await expect(page.locator('.network-load-status [role="progressbar"]')).toHaveCount(0);
   await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
   await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
-  await expectGeometryExport(page, true);
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(page.locator('.stale-banner')).toHaveCount(0);
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
 });
@@ -163,19 +153,13 @@ test('initial processing shows status without opening a results panel', async ({
   await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
 });
 
-test('adding a station automatically updates the walksheds available for export', async ({
-  page,
-}) => {
+test('adding a station automatically updates the walksheds', async ({ page }) => {
   await builtOne(page);
   await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await importStation(page, 'New station', '40.001', '-104.999');
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2');
-  await exportWalksheds(page).click();
-  await expect(page.getByRole('dialog', { name: 'Export Walksheds' })).toContainText(
-    'Exporting walksheds for 2 of 2 stations.',
-  );
-  await expect(page.getByRole('button', { name: 'Download Walksheds' })).toBeEnabled();
+  await expect(exportWalksheds(page)).toHaveCount(0);
 });
 
 test('map notices stay beside the legend while panels and viewport shrink', async ({ page }) => {
@@ -487,33 +471,27 @@ test('a street can be inspected by object id from the keyboard', async ({ page }
   await expect(inspector(page)).toHaveCount(0);
 });
 
-test('geometry review blocks stale exports until automatic updates finish', async ({ page }) => {
+test('available walkshed geometry can be downloaded from Export Results', async ({ page }) => {
   await builtOne(page);
-  await expect(page.locator('#geometry-results')).toHaveCount(0);
-  await exportWalksheds(page).press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Export Walksheds' });
-  const download = dialog.getByRole('button', { name: 'Download Walksheds' });
+  await expect(exportWalksheds(page)).toHaveCount(0);
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  const button = page.getByRole('button', { name: 'Export Results', exact: true });
+  await expect(button).toBeEnabled();
+  await button.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Export Results' });
+  await dialog.getByRole('checkbox', { name: 'Excel (.xlsx)' }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'GeoJSON (.geojson)' }).check();
   const pending = page.waitForEvent('download');
-  await download.click();
+  await dialog.getByRole('button', { name: /^Download Results/ }).click();
   const file = await (await pending).path();
   if (!file) throw new Error('No geometry download');
   const geometry = JSON.parse(await readFile(file, 'utf8'));
   expect(geometry.type).toBe('FeatureCollection');
-  expect(geometry.features.length).toBeGreaterThan(0);
-  expect(geometry.features[0].properties.name).toBe(A.name);
   expect(
-    geometry.features.some((feature: { geometry: { type: string } }) =>
-      /Polygon/.test(feature.geometry.type),
+    geometry.features.some(
+      (feature: { geometry: { type: string }; properties: { name: string } }) =>
+        /Polygon/.test(feature.geometry.type) && feature.properties.name === A.name,
     ),
   ).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect(exportWalksheds(page)).toBeFocused();
-  await page.getByLabel('Walk time (minutes)').fill('20');
-  await expectGeometryExport(page, false);
-  await page.getByRole('tab', { name: '1 Add Stops' }).click();
-  await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
-  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
-  await expect(exportWalksheds(page)).toBeEnabled();
-  await expectGeometryExport(page, true);
-  await expect(page.locator('.stale-banner')).toHaveCount(0);
 });
