@@ -59,28 +59,26 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   await expect(page.getByRole('button', { name: 'Add on Map' })).toBeVisible();
 });
 
-test('edits with keyboard, rejects invalid coordinates and can undo clearing stops', async ({
-  page,
-}) => {
+test('renames with the keyboard and can undo clearing stops', async ({ page }) => {
   await addStation(page, '39.7', '-105', 'Station 1');
   await page
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
     .click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
-  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
-  await page.getByLabel('Latitude', { exact: true }).fill('39.7');
-  await page.getByLabel('Longitude', { exact: true }).fill('105');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Longitude must be negative');
-  await page.getByLabel('Longitude', { exact: true }).fill('-105');
+  await page.getByRole('button', { name: 'Rename', exact: true }).press('Enter');
+  const name = page.getByRole('textbox', { name: 'Stop name' });
+  await expect(name).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Union Station');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.location-name')).toHaveText('Station 1');
+  await expect(page.locator('.location-name')).toHaveText('Union Station');
   await page.getByRole('button', { name: 'Clear All Stops', exact: true }).click();
   await expect(page.locator('.location-list li')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const undo = page.getByRole('button', { name: 'Undo: clear all stops', exact: true });
+  await expect(undo).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('.location-list li')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Clear All Stops', exact: true })).toBeFocused();
+  await expect(page.locator('.location-name')).toHaveText('Union Station');
 });
 
 test('a map move is a draft until saved and Escape restores the original position', async ({

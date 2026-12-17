@@ -21,6 +21,7 @@ import {
 import { WALKING_TRAIL_COLOR } from '../../adapters/basemaps/variants';
 import { loadPlaceIndex } from '../../adapters/places-index';
 import { projectFingerprint } from '../../adapters/project-file';
+import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
 import type { WorkspaceDocument } from '../../application/workspace-document';
 import {
   initialState,
@@ -28,7 +29,9 @@ import {
   type LocationSet,
   locationsReducer,
   MAX_LOCATIONS,
+  redoChange,
   stopsBeforeClear,
+  undoChange,
   willRedoClearStops,
 } from '../../domain/locations';
 import { type Place, zoomFor } from '../../domain/place-search';
@@ -98,8 +101,12 @@ export function AppShell() {
   const [labels] = useState(() => labelsFromAddress(window.location.search));
   useState(() => prefetchBasemap(basemapId));
   const [basemapState, setBasemapState] = useState<BasemapState>({ kind: 'loading' });
-  const [history, dispatch] = useReducer(locationsReducer, undefined, () => initialState());
+  const [history, dispatch] = useReducer(locationsReducer, undefined, () =>
+    initialState(loadLocations() ?? undefined),
+  );
   const locations = history.present.locations;
+  const [storageAvailable, setStorageAvailable] = useState(true);
+  useEffect(() => setStorageAvailable(saveLocations(history.present)), [history.present]);
   const clearedStopSet = stopsBeforeClear(history);
   const clearedProjects = useRef(new WeakMap<LocationSet, WorkspaceDocument>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -151,6 +158,11 @@ export function AppShell() {
       action(controller.current);
     }
   }, []);
+  // Stops kept from an earlier visit open in view.
+  const savedStops = useRef(locations);
+  useEffect(() => {
+    if (savedStops.current.length) navigate((map) => map.fitLocations(savedStops.current));
+  }, [navigate]);
   const walkshed = useWalkshed(locations, controller);
   const [mapViewport, setMapViewport] = useState<MapViewport | null>(null);
   const readyIds = [
@@ -628,8 +640,7 @@ export function AppShell() {
   };
   const stopEditing = {
     onZoomTo: (stop: Location) => controller.current?.flyTo(stop.lng, stop.lat, undefined, true),
-    onEdit: (id: string, name: string, lng: number, lat: number) =>
-      dispatch({ type: 'edit', id, name, lng, lat }),
+    onRename: (id: string, name: string) => dispatch({ type: 'rename', id, name }),
     onRemove: (id: string) => dispatch({ type: 'remove', id }),
     onStartMove: (stop: Location) => {
       setBoxSelecting(false);
@@ -817,7 +828,11 @@ export function AppShell() {
                   onSelect={selectStation}
                   {...stopEditing}
                   onUndo={undo}
+                  onRedo={redo}
+                  undoChange={undoChange(history)}
+                  redoChange={redoChange(history)}
                   clearedCount={clearedStopSet?.locations.length ?? 0}
+                  storageAvailable={storageAvailable}
                   onClear={() => {
                     clearStopAnalysis();
                     dispatch({ type: 'clear' });

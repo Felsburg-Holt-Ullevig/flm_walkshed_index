@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type Location, MAX_LOCATIONS } from '../../domain/locations';
+import { type Location, MAX_LOCATIONS, type NewLocation } from '../../domain/locations';
 
 // Sampled every half mile from East 6th Avenue along the Denver street centerline.
 // https://services-nocdn.arcgis.com/V6ZHFr6zdgNZuVG0/ArcGIS/rest/services/Denver_Streets_Centerline/FeatureServer/0
@@ -49,7 +49,7 @@ export function TestStationInputs({
   locations: readonly Location[];
   moving: boolean;
   onReplace: (
-    stations: readonly Location[],
+    stations: readonly NewLocation[],
     presetIds: ReadonlySet<string>,
     walkMinutes: number,
   ) => void;

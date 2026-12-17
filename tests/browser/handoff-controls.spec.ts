@@ -141,9 +141,9 @@ test('workflow bar labels each panel and preserves station edits and settings', 
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
     .click();
-  await firstStation.getByRole('button', { name: 'Edit', exact: true }).click();
-  await firstStation.getByLabel('Name', { exact: true }).fill('Updated station');
-  await firstStation.getByRole('button', { name: 'Save', exact: true }).click();
+  await firstStation.getByRole('button', { name: 'Rename', exact: true }).click();
+  await firstStation.getByRole('textbox', { name: 'Stop name' }).fill('Updated station');
+  await firstStation.getByRole('textbox', { name: 'Stop name' }).press('Enter');
   await expect(firstStation).toContainText('Updated station');
   await expect(page.locator('.station-count')).toHaveText('21 stops added');
   await walkshedTab.click();
@@ -521,7 +521,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await clearStops.click();
   await expect(geometry).toHaveAttribute('data-walkshed-count', '0');
   await expect(scores).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.getByRole('button', { name: 'Undo: clear all stops', exact: true }).click();
   await expect(page.locator('.location-list li:visible')).toHaveCount(3);
   await expect(geometry).toHaveAttribute('data-walkshed-count', geometryCount);
   await expect(scores).toHaveText(originalScores);
@@ -991,12 +991,10 @@ test('edits an existing stop from Create Walksheds without enabling bulk import'
   await expect(editStops.getByRole('button', { name: 'Upload File' })).toHaveCount(0);
   await expect(editStops.getByRole('button', { name: 'Actions for Station A' })).toBeVisible();
   await editStops.getByRole('button', { name: 'Actions for Station A' }).press('Enter');
-  await editStops.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
-  await editStops.getByLabel('Name', { exact: true }).fill('Revised stop');
-  await editStops.getByLabel('Latitude').fill('39.75330');
-  await editStops.getByRole('button', { name: 'Save', exact: true }).press('Enter');
+  await editStops.getByRole('button', { name: 'Rename', exact: true }).press('Enter');
+  await editStops.getByRole('textbox', { name: 'Stop name' }).fill('Revised stop');
+  await editStops.getByRole('textbox', { name: 'Stop name' }).press('Enter');
   await expect(editStops.getByRole('button', { name: 'Revised stop', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Update Walksheds' })).toBeEnabled();
   await editStops.getByRole('button', { name: 'Actions for Revised stop' }).press('Enter');
   await editStops.getByRole('button', { name: 'Move', exact: true }).press('Enter');
   await page.locator('.maplibregl-canvas').click({ position: { x: 450, y: 300 } });
@@ -1027,11 +1025,11 @@ test('keeps workflow settings at the sidebar footer and exposes actions on unsel
   expect((await first.boundingBox())?.height).toBe(rowHeight);
   await expect(first.getByRole('group', { name: 'Stop actions' }).getByRole('button')).toHaveText([
     'Zoom to',
-    'Edit',
+    'Rename',
     'Move',
     'Delete',
   ]);
-  await first.getByRole('button', { name: 'Edit', exact: true }).press('Escape');
+  await first.getByRole('button', { name: 'Rename', exact: true }).press('Escape');
   await expect(first.getByRole('button', { name: 'Actions for Station A' })).toBeFocused();
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expectFooterAboveDeveloper('#analysis-panel-walksheds .workflow-footer');

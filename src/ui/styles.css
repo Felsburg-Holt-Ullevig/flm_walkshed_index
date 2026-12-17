@@ -278,9 +278,6 @@ input[type="checkbox"] {
   padding: 0;
   list-style: none;
 }
-.location-list li {
-  border-top: 1px solid var(--border);
-}
 .location-list li[data-selected] {
   background: var(--surface-muted);
   box-shadow: inset 4px 0 0 var(--cdot-dark-blue);

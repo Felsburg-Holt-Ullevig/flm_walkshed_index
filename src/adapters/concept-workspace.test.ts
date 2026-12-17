@@ -16,8 +16,8 @@ function fixture(): WorkspaceDocument {
     locations: {
       nextNumber: 3,
       locations: [
-        { id: 'a', sourceId: '001', name: '=Station A', lng: -105, lat: 39.75 },
-        { id: 'b', name: 'Station B', lng: -105.01, lat: 39.76 },
+        { id: 'a', number: 1, sourceId: '001', name: '=Station A', lng: -105, lat: 39.75 },
+        { id: 'b', number: 2, name: 'Station B', lng: -105.01, lat: 39.76 },
       ],
     },
     settings: { ...DEFAULT_WORKSPACE_SETTINGS },

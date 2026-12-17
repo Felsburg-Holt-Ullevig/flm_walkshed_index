@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { readStationFile } from '../../adapters/station-file';
-import { type Location, MAX_LOCATIONS } from '../../domain/locations';
+import { type Location, MAX_LOCATIONS, type NewLocation } from '../../domain/locations';
 import {
   possibleDuplicate,
   type StationCandidate,
@@ -14,7 +14,7 @@ export function StationUpload({
   onClose,
 }: {
   locations: readonly Location[];
-  onImport: (stations: Location[], mode: 'append' | 'replace') => void;
+  onImport: (stations: NewLocation[], mode: 'append' | 'replace') => void;
   onClose: () => void;
 }) {
   const [rows, setRows] = useState<StationCandidate[]>([]);

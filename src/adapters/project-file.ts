@@ -29,6 +29,17 @@ const location = object(
   },
   ['id', 'name', 'lng', 'lat'],
 );
+const stop = object(
+  {
+    id,
+    number: { type: 'integer', minimum: 1, maximum: 1e9 },
+    name: { type: 'string', minLength: 1, maxLength: 200 },
+    sourceId: { type: 'string', maxLength: 200 },
+    lng: coordinate,
+    lat: coordinate,
+  },
+  ['id', 'number', 'name', 'lng', 'lat'],
+);
 const budgetMode = { enum: ['time', 'distance'] };
 const settings = object({
   mode: budgetMode,
@@ -128,7 +139,7 @@ const schema = object({
   appVersion: text,
   name: { type: 'string', minLength: 1, maxLength: 100 },
   locations: object({
-    locations: array(location),
+    locations: array(stop),
     nextNumber: { type: 'integer', minimum: 1, maximum: 1e9 },
   }),
   settings,
@@ -202,10 +213,12 @@ export function parseProject(text: string): WorkspaceDocument {
     throw Error(
       'Invalid or incompatible FLM concept project. The current workspace has not changed.',
     );
-  const unique = (ids: string[]) => new Set(ids).size === ids.length;
+  const unique = <T>(values: T[]) => new Set(values).size === values.length;
+  const stops = value.locations;
   if (
-    !unique(value.locations.locations.map((row) => row.id)) ||
-    value.locations.locations.some((row) => !inBounds(row.lng, row.lat))
+    !unique(stops.locations.map((row) => row.id)) ||
+    !unique(stops.locations.map((row) => row.number)) ||
+    stops.locations.some((row) => !inBounds(row.lng, row.lat) || row.number >= stops.nextNumber)
   )
     throw Error('Invalid stop IDs or coordinates in project.');
   if (value.run) {

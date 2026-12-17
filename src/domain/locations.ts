@@ -1,4 +1,4 @@
-/** User-placed locations with undo history. Pure: no React, DOM, map or storage access. */
+/** User-placed stops with undo history. Pure: no React, DOM, map or storage access. */
 
 export const MAX_LOCATIONS = 100;
 export const MAX_HISTORY = 50;
@@ -7,25 +7,33 @@ const CLEAR_STOPS_CHANGE = 'clear all stops';
 /** Matches the map's movement limits (Colorado with a margin). */
 export const LOCATION_BOUNDS = { west: -112.5, south: 34.5, east: -97.5, north: 43.5 } as const;
 
+/** A user-defined origin, called a "stop" in the interface (decision 0033). */
 export interface Location {
   sourceId?: string;
   id: string;
+  /** Stable stop number shown on the list badge. Never reused within one numbering sequence. */
+  number: number;
   name: string;
   /** WGS 84 decimal degrees. */
   lng: number;
   lat: number;
 }
 
+/** A stop before the reducer assigns its number, for example from an uploaded file. */
+export type NewLocation = Omit<Location, 'number'>;
+
 export interface LocationSet {
   locations: Location[];
-  /** Number used for the next default name; never reused, so names stay distinct. */
+  /** Number to assign to the next stop in the current numbering sequence. */
   nextNumber: number;
 }
 
 interface HistoryEntry {
   set: LocationSet;
-  /** The change between this entry and the next state, e.g. "delete Location 2". */
+  /** The change between this entry and the next state, e.g. "delete Stop 2". */
   change: string;
+  /** Clearing or replacing all stops starts a new numbering sequence. */
+  resetsNumbering?: true;
 }
 
 export interface LocationsState {
@@ -36,15 +44,15 @@ export interface LocationsState {
 
 export type LocationsAction =
   | { type: 'restore'; set: LocationSet }
-  | { type: 'import'; locations: Location[]; mode: 'append' | 'replace' }
+  | { type: 'import'; locations: readonly NewLocation[]; mode: 'append' | 'replace' }
   | {
       type: 'replace-test-stations';
-      locations: readonly Location[];
+      locations: readonly NewLocation[];
       presetIds: ReadonlySet<string>;
     }
   | { type: 'add'; id: string; lng: number; lat: number; name?: string }
   | { type: 'move'; id: string; lng: number; lat: number }
-  | { type: 'edit'; id: string; name: string; lng: number; lat: number }
+  | { type: 'rename'; id: string; name: string }
   | { type: 'remove'; id: string }
   | { type: 'clear' }
   | { type: 'undo' }
@@ -67,41 +75,64 @@ export function inBounds(lng: number, lat: number): boolean {
   );
 }
 
-/** Validate and name an import before making one atomic history entry. */
+export function defaultStopName(number: number): string {
+  return `Stop ${number}`;
+}
+
+/** Names a stop in messages; a renamed stop keeps its number visible, e.g. "Union (Stop 2)". */
+export function stopReference(stop: Pick<Location, 'number' | 'name'>): string {
+  const label = defaultStopName(stop.number);
+  return stop.name === label ? label : `${stop.name} (${label})`;
+}
+
+/** Validate and number an import before making one atomic history entry. */
 export function importLocations(
   current: LocationSet,
-  incoming: readonly Location[],
+  incoming: readonly NewLocation[],
   mode: 'append' | 'replace',
 ): LocationSet | null {
-  const base = mode === 'append' ? current.locations : [];
-  if (!incoming.length || base.length + incoming.length > MAX_LOCATIONS) return null;
-  const ids = new Set(base.map((row) => row.id));
-  const names = new Set([...base, ...incoming].map((row) => row.name.trim()).filter(Boolean));
-  let nextNumber = mode === 'append' ? current.nextNumber : 1;
+  const base = mode === 'append' ? current : EMPTY_SET;
+  if (
+    !incoming.length ||
+    base.locations.length + incoming.length > MAX_LOCATIONS ||
+    base.nextNumber + incoming.length > Number.MAX_SAFE_INTEGER
+  )
+    return null;
+  const ids = new Set(base.locations.map((row) => row.id));
   const added: Location[] = [];
   for (const row of incoming) {
     if (!inBounds(row.lng, row.lat) || !row.id || ids.has(row.id) || row.name.length > 200)
       return null;
     ids.add(row.id);
-    let name = row.name.trim();
-    if (!name) {
-      while (names.has(`Stop ${nextNumber}`)) nextNumber++;
-      name = `Stop ${nextNumber++}`;
-      names.add(name);
-    }
-    added.push({ ...row, name });
+    const number = base.nextNumber + added.length;
+    added.push({ ...row, number, name: row.name.trim() || defaultStopName(number) });
   }
-  return { locations: [...base, ...added], nextNumber };
+  return { locations: [...base.locations, ...added], nextNumber: base.nextNumber + added.length };
 }
 
-function commit(state: LocationsState, set: LocationSet, change: string): LocationsState {
-  const past = [...state.past, { set: state.present, change }].slice(-MAX_HISTORY);
+function commit(
+  state: LocationsState,
+  set: LocationSet,
+  change: string,
+  resetsNumbering = false,
+): LocationsState {
+  const entry: HistoryEntry = { set: state.present, change };
+  if (resetsNumbering) entry.resetsNumbering = true;
+  const past = [...state.past, entry].slice(-MAX_HISTORY);
   return { present: set, past, future: [] };
 }
 
-function nameOf(set: LocationSet, id: string): string | undefined {
-  return set.locations.find((location) => location.id === id)?.name;
+/** Undo and redo never hand out a number twice, except across a reset of the sequence. */
+function restoreSet(entry: HistoryEntry, present: LocationSet): LocationSet {
+  if (entry.resetsNumbering) return entry.set;
+  return { ...entry.set, nextNumber: Math.max(present.nextNumber, entry.set.nextNumber) };
 }
+
+function find(set: LocationSet, id: string): Location | undefined {
+  return set.locations.find((location) => location.id === id);
+}
+
+const count = (n: number) => `${n} ${n === 1 ? 'stop' : 'stops'}`;
 
 export function locationsReducer(state: LocationsState, action: LocationsAction): LocationsState {
   const { present } = state;
@@ -110,13 +141,11 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       return initialState(action.set);
     case 'import': {
       const next = importLocations(present, action.locations, action.mode);
-      return next
-        ? commit(
-            state,
-            next,
-            `${action.mode === 'append' ? 'append' : 'replace with'} ${action.locations.length} ${action.locations.length === 1 ? 'stop' : 'stops'}`,
-          )
-        : state;
+      if (!next) return state;
+      const n = count(action.locations.length);
+      return action.mode === 'append'
+        ? commit(state, next, `append ${n}`)
+        : commit(state, next, `replace with ${n}`, true);
     }
     case 'replace-test-stations': {
       const retained = present.locations.filter((station) => !action.presetIds.has(station.id));
@@ -124,25 +153,31 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
       return next ? commit(state, next, 'replace test stops') : state;
     }
     case 'add': {
-      if (present.locations.length >= MAX_LOCATIONS || !inBounds(action.lng, action.lat))
+      if (
+        present.locations.length >= MAX_LOCATIONS ||
+        present.nextNumber >= Number.MAX_SAFE_INTEGER ||
+        !inBounds(action.lng, action.lat) ||
+        find(present, action.id)
+      )
         return state;
-      if (nameOf(present, action.id) !== undefined) return state;
-      const name = action.name?.trim() || `Stop ${present.nextNumber}`;
+      const number = present.nextNumber;
+      const stop: Location = {
+        id: action.id,
+        number,
+        name: action.name?.trim() || defaultStopName(number),
+        lng: action.lng,
+        lat: action.lat,
+      };
       return commit(
         state,
-        {
-          locations: [
-            ...present.locations,
-            { id: action.id, name, lng: action.lng, lat: action.lat },
-          ],
-          nextNumber: present.nextNumber + 1,
-        },
-        `add ${name}`,
+        { locations: [...present.locations, stop], nextNumber: number + 1 },
+        `add ${stopReference(stop)}`,
       );
     }
     case 'move': {
-      const name = nameOf(present, action.id);
-      if (name === undefined || !inBounds(action.lng, action.lat)) return state;
+      const stop = find(present, action.id);
+      if (!stop || !inBounds(action.lng, action.lat)) return state;
+      if (stop.lng === action.lng && stop.lat === action.lat) return state;
       return commit(
         state,
         {
@@ -153,56 +188,51 @@ export function locationsReducer(state: LocationsState, action: LocationsAction)
               : location,
           ),
         },
-        `move ${name}`,
+        `move ${stopReference(stop)}`,
       );
     }
-    case 'edit': {
-      const name = nameOf(present, action.id);
-      const next = action.name.trim();
-      if (name === undefined || next === '' || !inBounds(action.lng, action.lat)) return state;
-      const current = present.locations.find((l) => l.id === action.id);
-      if (current?.name === next && current.lng === action.lng && current.lat === action.lat)
-        return state;
+    case 'rename': {
+      const stop = find(present, action.id);
+      const name = action.name.trim();
+      if (!stop || name === '' || name.length > 200 || name === stop.name) return state;
       return commit(
         state,
         {
           ...present,
           locations: present.locations.map((location) =>
-            location.id === action.id
-              ? { ...location, name: next, lng: action.lng, lat: action.lat }
-              : location,
+            location.id === action.id ? { ...location, name } : location,
           ),
         },
-        `edit ${name}`,
+        `rename ${stopReference(stop)}`,
       );
     }
     case 'remove': {
-      const name = nameOf(present, action.id);
-      if (name === undefined) return state;
+      const stop = find(present, action.id);
+      if (!stop) return state;
       return commit(
         state,
         { ...present, locations: present.locations.filter((l) => l.id !== action.id) },
-        `delete ${name}`,
+        `delete ${stopReference(stop)}`,
       );
     }
     case 'clear':
       if (present.locations.length === 0) return state;
-      return commit(state, { ...present, locations: [] }, CLEAR_STOPS_CHANGE);
+      return commit(state, EMPTY_SET, CLEAR_STOPS_CHANGE, true);
     case 'undo': {
       const entry = state.past.at(-1);
       if (!entry) return state;
       return {
-        present: entry.set,
+        present: restoreSet(entry, present),
         past: state.past.slice(0, -1),
-        future: [{ set: present, change: entry.change }, ...state.future],
+        future: [{ ...entry, set: present }, ...state.future],
       };
     }
     case 'redo': {
       const entry = state.future[0];
       if (!entry) return state;
       return {
-        present: entry.set,
-        past: [...state.past, { set: present, change: entry.change }],
+        present: restoreSet(entry, present),
+        past: [...state.past, { ...entry, set: present }],
         future: state.future.slice(1),
       };
     }

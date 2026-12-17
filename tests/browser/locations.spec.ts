@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   await ready(page);
 });
 
-test('adds stations on the map without automatic recovery after reload', async ({ page }) => {
+test('adds stops on the map and keeps them, with their numbers, after reload', async ({ page }) => {
   const add = page.getByRole('button', { name: 'Add on Map' });
   await add.click();
   await expect(page.getByRole('button', { name: 'Done adding' }).first()).toHaveAttribute(
@@ -50,14 +50,25 @@ test('adds stations on the map without automatic recovery after reload', async (
   await expect(page.locator('.station-count')).toContainText('3 stops');
   await page.screenshot({ path: 'data/staging/prototype/locations-desktop.png' });
 
+  await items(page)
+    .nth(1)
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '3']);
+
   await page.reload();
   await ready(page);
-  await expect(items(page)).toHaveCount(0);
-  await expect(page.locator('.station-count')).toHaveCount(0);
-  await expect(page.getByText('No stations yet.')).toHaveCount(0);
+  await expect(items(page)).toHaveCount(2);
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '3']);
+  await expect(page.locator('.station-count')).toContainText('2 stops');
+  // History does not survive a reload; the next stop continues the numbering.
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await addOnMap(page, 500, 300);
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '3', '4']);
 });
 
-test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
+test('selects, drags, renames, deletes, undoes and redoes', async ({ page }) => {
   const canvas = await page.locator('.maplibregl-canvas').boundingBox();
   if (!canvas) throw Error('no map');
   await addOnMap(page, canvas.width / 2, canvas.height / 2);
@@ -91,7 +102,7 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(coords).not.toHaveText(start ?? '');
   await page.getByRole('button', { name: 'Save move' }).click();
   await expect(items(page)).toHaveCount(1);
-  await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo: move Stop 1' })).toBeEnabled();
   await page.locator('body').press('Control+z');
   await page
     .locator('.location-list li[data-selected=true]:visible')
@@ -113,25 +124,29 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
     .click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
-  await page.getByLabel('Name', { exact: true }).fill('Union Station');
-  await page.getByLabel('Latitude').fill('39.7530');
-  await page.getByLabel('Longitude').fill('-105.0002');
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Stop name' });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue('Stop 1');
+  await name.fill('Union Station');
+  await name.press('Enter');
   await expect(row).toContainText('Union Station');
+  await expect(row.locator('.location-number')).toHaveText('1');
+  await expect(row.getByRole('button', { name: /^Actions for / })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Undo: rename Stop 1' })).toBeEnabled();
 
-  await page
-    .locator('.location-list li[data-selected=true]:visible')
-    .getByRole('button', { name: /^Actions for / })
-    .click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(page.getByLabel('Latitude')).toHaveValue('39.75300');
-  await expect(page.getByLabel('Longitude')).toHaveValue('-105.00020');
-  await page.getByLabel('Latitude').fill('51.5');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('in or near Colorado');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await row.getByRole('button', { name: /^Actions for / }).click();
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await name.fill('Abandoned name');
+  await name.press('Escape');
+  await expect(row).toContainText('Union Station');
+  await row.getByRole('button', { name: /^Actions for / }).click();
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await name.fill(' ');
+  await name.press('Enter');
+  await expect(name).toBeFocused();
+  await name.press('Escape');
+  await expect(row).toContainText('Union Station');
 
   await page
     .locator('.location-list li[data-selected=true]:visible')
@@ -145,35 +160,44 @@ test('selects, drags, edits, deletes, undoes and redoes', async ({ page }) => {
   await expect(items(page)).toHaveCount(0);
 });
 
-test('shows a full-width Clear All Stops and offers Undo only after clearing', async ({ page }) => {
-  const controls = page.locator('.clear-stops-controls');
-  const clear = controls.getByRole('button', { name: 'Clear All Stops' });
-  const undo = controls.getByRole('button', { name: 'Undo' });
+test('undoes and redoes every stop change, including Clear All Stops', async ({ page }) => {
+  const controls = page.locator('.stop-history');
+  const clear = controls.getByRole('button', { name: 'Clear All Stops', exact: true });
+  const undo = controls.getByRole('button', { name: /^Undo/ });
+  const redo = controls.getByRole('button', { name: /^Redo/ });
   await expect(controls).toHaveCount(0);
   await addOnMap(page, 400, 300);
   await addOnMap(page, 700, 300);
   await expect(clear).toBeEnabled();
-  await expect(undo).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Redo/ })).toHaveCount(0);
+  await expect(undo).toHaveAccessibleName('Undo: add Stop 2');
+  await expect(redo).toBeDisabled();
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 800 });
     const row = await controls.boundingBox();
     const button = await clear.boundingBox();
     if (!row || !button) throw new Error('Clear All Stops is not visible');
-    expect(button.width).toBeCloseTo(row.width, 0);
+    // Clear All Stops sits at the end of the row, apart from Undo and Redo.
+    expect(button.x + button.width).toBeCloseTo(row.x + row.width, 0);
     if (width === 1366) await controls.screenshot({ path: 'output/dec16-stop-clear-desktop.png' });
   }
   await clear.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(items(page)).toHaveCount(0);
-  await expect(clear).toHaveCount(0);
-  await expect(controls.getByRole('status')).toHaveText('Cleared 2 stops');
+  await expect(clear).toBeDisabled();
+  await expect(page.getByRole('status').filter({ hasText: 'Cleared 2 stops' })).toBeVisible();
   await expect(undo).toBeFocused();
+  await expect(undo).toHaveAccessibleName('Undo: clear all stops');
   await page.screenshot({ path: 'output/dec16-stop-clear-narrow.png' });
   await page.keyboard.press('Enter');
   await expect(items(page)).toHaveCount(2);
-  await expect(undo).toHaveCount(0);
-  await expect(clear).toBeFocused();
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '2']);
+  await expect(redo).toHaveAccessibleName('Redo: clear all stops');
+  await redo.click();
+  await expect(items(page)).toHaveCount(0);
+  // Clearing starts the numbering again.
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await addOnMap(page, 500, 300);
+  await expect(items(page).locator('.location-number')).toHaveText(['1']);
 });
 
 test('works from the keyboard and at phone width', async ({ page }) => {

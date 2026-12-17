@@ -1,93 +1,72 @@
-import { type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { parseCoordinates } from '../../domain/coordinates';
-import { type Location, MAX_LOCATIONS } from '../../domain/locations';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  defaultStopName,
+  type Location,
+  MAX_LOCATIONS,
+  type NewLocation,
+} from '../../domain/locations';
 import { StationUpload } from './StationUpload';
 
-function StationForm({
-  location,
-  onSave,
-  onCancel,
+function RenameForm({
+  stop,
+  onRename,
+  onDone,
 }: {
-  location: Location;
-  onSave: (name: string, lng: number, lat: number) => void;
-  onCancel: () => void;
+  stop: Location;
+  onRename: (name: string) => void;
+  onDone: () => void;
 }) {
-  const [name, setName] = useState(location.name);
-  const [lat, setLat] = useState(location.lat.toFixed(5));
-  const [lng, setLng] = useState(location.lng.toFixed(5));
-  const [error, setError] = useState<string | null>(null);
-  const first = useRef<HTMLInputElement>(null);
-  const errorId = useId();
-  useEffect(() => first.current?.focus(), []);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) return setError('Enter a name.');
-    const parsed = parseCoordinates(lat, lng);
-    if (!parsed.ok) return setError(parsed.error);
-    onSave(
-      name.trim(),
-      lng === location.lng.toFixed(5) ? location.lng : parsed.lng,
-      lat === location.lat.toFixed(5) ? location.lat : parsed.lat,
-    );
+  const input = useRef<HTMLInputElement>(null);
+  const finished = useRef(false);
+  useEffect(() => {
+    input.current?.focus({ preventScroll: true });
+    input.current?.select();
+  }, []);
+  const finish = (save: boolean) => {
+    if (finished.current) return;
+    const name = input.current?.value.trim() ?? '';
+    if (save && !name) {
+      input.current?.setCustomValidity('Enter a name.');
+      input.current?.reportValidity();
+      return;
+    }
+    finished.current = true;
+    if (save && name !== stop.name) onRename(name);
+    onDone();
   };
   return (
     <form
-      className="station-form"
-      onSubmit={submit}
-      noValidate
+      className="location-row stop-rename"
+      onSubmit={(event) => {
+        event.preventDefault();
+        finish(true);
+      }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          onCancel();
-        }
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        finish(false);
       }}
     >
-      <label>
-        Name
-        <input ref={first} value={name} onChange={(event) => setName(event.currentTarget.value)} />
-      </label>
-      <div className="coordinate-fields">
-        <label>
-          Latitude
-          <input
-            inputMode="decimal"
-            value={lat}
-            aria-describedby={error ? errorId : undefined}
-            aria-invalid={error ? true : undefined}
-            onChange={(event) => {
-              setLat(event.currentTarget.value);
-              setError(null);
-            }}
-          />
-        </label>
-        <label>
-          Longitude
-          <input
-            inputMode="decimal"
-            value={lng}
-            aria-describedby={error ? errorId : undefined}
-            aria-invalid={error ? true : undefined}
-            onChange={(event) => {
-              setLng(event.currentTarget.value);
-              setError(null);
-            }}
-          />
-        </label>
-      </div>
-      <p className="hint">WGS 84 decimal degrees. Example: 39.753, -105.000.</p>
-      {error && (
-        <p id={errorId} role="alert" className="field-error">
-          {error}
-        </p>
-      )}
-      <div className="button-row">
-        <button type="submit" className="primary">
-          Save
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
+      <span className="location-number" aria-hidden="true">
+        {stop.number}
+      </span>
+      <input
+        ref={input}
+        type="text"
+        className="stop-rename-input"
+        aria-label="Stop name"
+        defaultValue={stop.name}
+        maxLength={200}
+        autoComplete="off"
+        enterKeyHint="done"
+        required
+        onChange={(event) => event.currentTarget.setCustomValidity('')}
+        onBlur={(event) => {
+          if (event.currentTarget.value.trim()) finish(true);
+          else finish(false);
+        }}
+      />
     </form>
   );
 }
@@ -99,7 +78,7 @@ type StopEditingProps = {
   moving: Location | null;
   onSelect: (id: string | null) => void;
   onZoomTo: (location: Location) => void;
-  onEdit: (id: string, name: string, lng: number, lat: number) => void;
+  onRename: (id: string, name: string) => void;
   onStartMove: (location: Location) => void;
   onFinishMove: (save: boolean) => void;
   onRemove: (id: string) => void;
@@ -108,10 +87,14 @@ type StopEditingProps = {
 type StopEntryProps = {
   editOnly?: false;
   clearedCount: number;
+  storageAvailable: boolean;
   addMode: boolean;
   onToggleAddMode: () => void;
-  onImport: (stations: Location[], mode: 'append' | 'replace') => void;
+  onImport: (stations: NewLocation[], mode: 'append' | 'replace') => void;
+  undoChange: string | undefined;
+  redoChange: string | undefined;
   onUndo: () => void;
+  onRedo: () => void;
   onClear: () => void;
 };
 
@@ -153,7 +136,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
   }, [actionsControl, actionsId]);
   const focusActions = (id: string) =>
     document.getElementById(`${actionsControl}-trigger-${id}`)?.focus();
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const list = useRef<HTMLOListElement>(null);
   const listId = useId();
@@ -163,14 +146,13 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
   useEffect(() => {
     if (!props.locations.length) setListHeight(null);
   }, [props.locations.length]);
-  const clearStopsButton = useRef<HTMLButtonElement>(null);
-  const undoClearButton = useRef<HTMLButtonElement>(null);
   const addTrigger = useRef<HTMLButtonElement>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
   const selectedRow = useRef<HTMLLIElement>(null);
   const full = props.locations.length >= MAX_LOCATIONS;
   useEffect(() => {
     if (props.selectedId) selectedRow.current?.scrollIntoView({ block: 'nearest' });
-    setEditingId(null);
+    setRenamingId(null);
     setActionsId(null);
   }, [props.selectedId]);
   const filtered = props.locations.filter((station) =>
@@ -299,17 +281,33 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                 data-checked={props.checkedIds.includes(station.id) || undefined}
               >
                 <div className="stop-row">
-                  <button
-                    type="button"
-                    className="location-row"
-                    aria-pressed={selected}
-                    onClick={() => props.onSelect(selected ? null : station.id)}
-                  >
-                    <span className="location-number" aria-hidden="true">
-                      {props.locations.indexOf(station) + 1}
-                    </span>
-                    <span className="location-name">{station.name}</span>
-                  </button>
+                  {renamingId === station.id ? (
+                    <RenameForm
+                      stop={station}
+                      onRename={(name) => props.onRename(station.id, name)}
+                      onDone={() => {
+                        setRenamingId(null);
+                        focusActions(station.id);
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="location-row"
+                      aria-pressed={selected}
+                      aria-description={
+                        station.name === defaultStopName(station.number)
+                          ? undefined
+                          : `Stop number ${station.number}`
+                      }
+                      onClick={() => props.onSelect(selected ? null : station.id)}
+                    >
+                      <span className="location-number" aria-hidden="true">
+                        {station.number}
+                      </span>
+                      <span className="location-name">{station.name}</span>
+                    </button>
+                  )}
                   <button
                     id={`${actionsControl}-trigger-${station.id}`}
                     className="stop-action-trigger"
@@ -318,7 +316,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                     aria-expanded={actionsId === station.id}
                     aria-controls={actionsId === station.id ? actionsControl : undefined}
                     onClick={() => {
-                      setEditingId(null);
+                      setRenamingId(null);
                       setActionsId(actionsId === station.id ? null : station.id);
                     }}
                   >
@@ -355,13 +353,12 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                     </button>
                     <button
                       type="button"
-                      disabled={!!props.moving}
                       onClick={() => {
                         setActionsId(null);
-                        setEditingId(station.id);
+                        setRenamingId(station.id);
                       }}
                     >
-                      Edit
+                      Rename
                     </button>
                     <button
                       type="button"
@@ -401,20 +398,6 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                       Delete
                     </button>
                   </fieldset>
-                )}
-                {editingId === station.id && (
-                  <StationForm
-                    location={station}
-                    onSave={(name, lng, lat) => {
-                      props.onEdit(station.id, name, lng, lat);
-                      setEditingId(null);
-                      focusActions(station.id);
-                    }}
-                    onCancel={() => {
-                      setEditingId(null);
-                      focusActions(station.id);
-                    }}
-                  />
                 )}
               </li>
             );
@@ -479,41 +462,51 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
           No stop names match.
         </p>
       )}
-      {!props.editOnly && (props.locations.length > 0 || props.clearedCount > 0) && (
-        <div className="clear-stops-controls">
-          {props.locations.length > 0 && (
-            <button
-              ref={clearStopsButton}
-              className="danger"
-              type="button"
-              disabled={!!props.moving}
-              onClick={() => {
-                props.onClear();
-                setFilter('');
-                requestAnimationFrame(() => undoClearButton.current?.focus());
-              }}
-            >
-              Clear All Stops
-            </button>
-          )}
-          {props.clearedCount > 0 && (
-            <div className="clear-stops-status button-row">
-              <span role="status">
-                Cleared {props.clearedCount} {props.clearedCount === 1 ? 'stop' : 'stops'}
-              </span>
-              <button
-                ref={undoClearButton}
-                type="button"
-                onClick={() => {
-                  props.onUndo();
-                  requestAnimationFrame(() => clearStopsButton.current?.focus());
-                }}
-              >
-                Undo
-              </button>
-            </div>
-          )}
+      {!props.editOnly && (props.locations.length > 0 || props.undoChange || props.redoChange) && (
+        <div className="stop-history button-row">
+          <button
+            ref={undoButton}
+            type="button"
+            disabled={!props.undoChange || !!props.moving}
+            aria-label={props.undoChange ? `Undo: ${props.undoChange}` : 'Undo'}
+            title={props.undoChange ? `Undo: ${props.undoChange}` : undefined}
+            onClick={props.onUndo}
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            disabled={!props.redoChange || !!props.moving}
+            aria-label={props.redoChange ? `Redo: ${props.redoChange}` : 'Redo'}
+            title={props.redoChange ? `Redo: ${props.redoChange}` : undefined}
+            onClick={props.onRedo}
+          >
+            Redo
+          </button>
+          <button
+            className="danger"
+            type="button"
+            disabled={!props.locations.length || !!props.moving}
+            onClick={() => {
+              props.onClear();
+              setFilter('');
+              requestAnimationFrame(() => undoButton.current?.focus());
+            }}
+          >
+            Clear All Stops
+          </button>
         </div>
+      )}
+      {!props.editOnly && props.clearedCount > 0 && (
+        <p className="hint" role="status">
+          Cleared {props.clearedCount} {props.clearedCount === 1 ? 'stop' : 'stops'}. Undo restores
+          them.
+        </p>
+      )}
+      {!props.editOnly && !props.storageAvailable && (
+        <p className="hint storage-warning">
+          Browser storage is unavailable; stops will not be kept after reload.
+        </p>
       )}
     </section>
   );

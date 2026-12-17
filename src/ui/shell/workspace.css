@@ -125,14 +125,6 @@
 .workflow-step {
   border-bottom: 1px solid var(--workspace-line);
 }
-.coordinate-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0.5rem;
-}
-.clear-stops-controls {
-  margin-top: 0.75rem;
-}
 .preview-limits {
   padding: 0.65rem 0.75rem;
   font-size: 0.75rem;
@@ -838,13 +830,6 @@
   display: block;
   font-size: 0.8125rem;
 }
-.workspace .station-form {
-  border: 1px solid var(--workspace-line);
-  background: var(--workspace-soft);
-  padding: 0.55rem;
-  margin: 0.55rem 0;
-  border-radius: 6px;
-}
 .workspace .location-list {
   margin: 0.6rem 0;
   padding: 0;
@@ -862,10 +847,6 @@
 .workspace .location-actions {
   margin: 0;
   padding: 0.3rem 0.5rem 0.6rem;
-}
-.workspace .clear-stops-controls > button {
-  width: 100%;
-  font-size: 0.75rem;
 }
 .workspace .location-list:has(+ .station-list-resize) {
   margin-bottom: 0;
@@ -892,7 +873,19 @@
 .station-list-resize:where([aria-expanded="true"]) span {
   transform: translateY(2px) rotate(225deg);
 }
-.station-list-resize + .clear-stops-controls {
+.workspace .stop-history {
+  margin: 0.6rem 0 0;
+}
+.workspace .stop-history button {
+  font-size: 0.75rem;
+}
+.workspace .stop-history > :last-child {
+  margin-inline-start: auto;
+}
+.workspace .storage-warning {
+  color: #8a4b00;
+}
+.station-list-resize + .stop-history {
   margin-top: 0.4rem;
 }
 .step-navigation {
@@ -1184,20 +1177,6 @@
   padding: 0;
   min-width: 0;
 }
-.workspace .station-form label {
-  display: block;
-  font-size: 0.8125rem;
-}
-.workspace .station-form input {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  margin: 0.2rem 0 0.4rem;
-  padding: 0.3rem;
-  border: 1px solid #7a8797;
-  border-radius: 4px;
-}
 .workspace .station-filter input {
   display: block;
   width: 100%;
@@ -1207,9 +1186,6 @@
   padding: 0.3rem;
   border: 1px solid #7a8797;
   border-radius: 4px;
-}
-.workspace .location-list li {
-  border-bottom: 1px solid var(--workspace-line);
 }
 .workspace .location-actions button {
   font-size: 0.75rem;
@@ -1920,10 +1896,6 @@
   min-height: 32px;
   z-index: 8;
 }
-.clear-stops-status {
-  align-items: center;
-  padding-block: 0.35rem;
-}
 @media (max-width: 48rem) {
   .map-feedback {
     left: 4.25rem;
@@ -1955,6 +1927,20 @@
 .workspace .stop-row .location-row {
   min-width: 0;
   flex: 1;
+}
+.workspace .stop-rename {
+  display: flex;
+  align-items: center;
+  cursor: default;
+}
+.workspace .stop-rename-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid #7a8797;
+  border-radius: 4px;
+  font: inherit;
 }
 .workspace .stop-row .stop-action-trigger {
   flex: none;

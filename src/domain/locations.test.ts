@@ -65,10 +65,12 @@ describe('locationsReducer', () => {
       'test-denver-colorado-1',
     ]);
     expect(updated.present.locations[0]).toBe(initial.present.locations[0]);
-    expect(updated.present.nextNumber).toBe(initial.present.nextNumber);
+    // Every stop takes the next number, named or not.
+    expect(updated.present.locations[1]?.number).toBe(initial.present.nextNumber);
+    expect(updated.present.nextNumber).toBe(initial.present.nextNumber + 1);
     const undone = locationsReducer(updated, { type: 'undo' });
-    expect(undone.present).toBe(initial.present);
-    expect(locationsReducer(undone, { type: 'redo' }).present).toBe(updated.present);
+    expect(undone.present.locations).toBe(initial.present.locations);
+    expect(locationsReducer(undone, { type: 'redo' }).present).toEqual(updated.present);
     expect(locationsReducer(initial, { ...replacement, locations: [] })).toBe(initial);
   });
 
@@ -84,29 +86,50 @@ describe('locationsReducer', () => {
     expect(redoChange(state)).toBeUndefined();
   });
 
-  it('edits name and position as one step and ignores unchanged edits', () => {
+  it('renames a stop as one step and ignores blank or unchanged names', () => {
     let state = run([add('a')]);
     const before = state;
-    state = locationsReducer(state, {
-      type: 'edit',
-      id: 'a',
-      name: 'Stop 1',
-      lng: -105,
-      lat: 39.75,
+    expect(locationsReducer(state, { type: 'rename', id: 'a', name: ' Stop 1 ' })).toBe(before);
+    expect(locationsReducer(state, { type: 'rename', id: 'a', name: '  ' })).toBe(before);
+    state = locationsReducer(state, { type: 'rename', id: 'a', name: ' Union ' });
+    expect(state.present.locations[0]).toMatchObject({ name: 'Union', number: 1, lng: -105 });
+    expect(undoChange(state)).toBe('rename Stop 1');
+    state = locationsReducer(state, { type: 'remove', id: 'a' });
+    expect(undoChange(state)).toBe('delete Union (Stop 1)');
+  });
+
+  it('keeps stop numbers stable through deletes, renames and undo', () => {
+    let state = run([add('a'), add('b'), add('c'), { type: 'remove', id: 'b' }]);
+    expect(state.present.locations.map((l) => l.number)).toEqual([1, 3]);
+    state = run([{ type: 'undo' }, { type: 'undo' }, add('d')], state);
+    // Undoing an addition does not free its number for reuse.
+    expect(state.present.locations.map((l) => [l.id, l.number])).toEqual([
+      ['a', 1],
+      ['b', 2],
+      ['d', 4],
+    ]);
+  });
+
+  it('starts numbering again after clearing or replacing all stops, and undo restores it', () => {
+    let state = run([add('a'), add('b'), { type: 'clear' }, add('c')]);
+    expect(state.present.locations).toEqual([expect.objectContaining({ id: 'c', number: 1 })]);
+    state = run([{ type: 'undo' }, { type: 'undo' }], state);
+    expect(state.present).toEqual({
+      locations: [
+        expect.objectContaining({ id: 'a', number: 1 }),
+        expect.objectContaining({ id: 'b', number: 2 }),
+      ],
+      nextNumber: 3,
     });
-    expect(state).toBe(before);
     state = locationsReducer(state, {
-      type: 'edit',
-      id: 'a',
-      name: ' Union ',
-      lng: -105.1,
-      lat: 39.7,
+      type: 'import',
+      mode: 'replace',
+      locations: [{ id: 'x', name: '', lng: -105, lat: 39.7 }],
     });
-    expect(state.present.locations[0]).toMatchObject({ name: 'Union', lng: -105.1, lat: 39.7 });
-    expect(undoChange(state)).toBe('edit Stop 1');
-    expect(locationsReducer(state, { type: 'edit', id: 'a', name: '', lng: -105, lat: 39 })).toBe(
-      state,
-    );
+    expect(state.present.locations).toEqual([
+      expect.objectContaining({ id: 'x', number: 1, name: 'Stop 1' }),
+    ]);
+    expect(locationsReducer(state, { type: 'undo' }).present.nextNumber).toBe(3);
   });
 
   it('keeps a bounded history', () => {
