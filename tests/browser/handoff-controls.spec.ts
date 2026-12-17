@@ -48,10 +48,10 @@ test('WF01 required controls, keyboard upload preview, invalid correction and at
   await expect(page.getByRole('status').filter({ hasText: 'need correction' })).toContainText(
     '3 valid · 1 need correction',
   );
-  await expect(page.getByLabel('Include record 4')).toBeDisabled();
+  await expect(page.getByLabel('Include record 5')).toBeDisabled();
   await page.screenshot({ path: `${evidence}/wf02-upload.png`, fullPage: true });
-  await page.getByLabel('Longitude for record 4').fill('-105.1');
-  await page.getByLabel('Include record 4').check();
+  await page.getByLabel('Longitude for record 5').fill('-105.1');
+  await page.getByLabel('Include record 5').check();
   await page.getByRole('button', { name: 'Import 4 stops', exact: true }).click();
   await expect(page.locator('.location-list li:visible')).toHaveCount(4);
   await page.locator('body').press('Control+z');
@@ -155,9 +155,9 @@ test('append, duplicate inclusion, replacement cancellation and shapefile upload
 }) => {
   await stations(page);
   await upload(page);
-  await expect(page.getByLabel('Include record 1')).not.toBeChecked();
+  await expect(page.getByLabel('Include record 2')).not.toBeChecked();
   await page.getByRole('radio', { name: 'Replace existing stops' }).check();
-  await page.getByLabel('Include record 1').check();
+  await page.getByLabel('Include record 2').check();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.locator('.location-list li:visible')).toHaveCount(3);
   const shp = await import('@mapbox/shp-write');
@@ -194,9 +194,9 @@ test('switching Append and Replace updates default selections and keeps explicit
     page,
     'id,name,longitude,latitude\n001,Updated Station A,-105,39.753\n004,New station,-105.02,39.76\n004,Repeated in file,-105.03,39.76',
   );
-  const existing = page.getByLabel('Include record 1');
-  const newStation = page.getByLabel('Include record 2');
-  const repeated = page.getByLabel('Include record 3');
+  const existing = page.getByLabel('Include record 2');
+  const newStation = page.getByLabel('Include record 3');
+  const repeated = page.getByLabel('Include record 4');
   const append = page.getByRole('radio', { name: 'Append to 3 stops' });
   const replace = page.getByRole('radio', { name: 'Replace existing stops' });
   await expect(newStation).toBeChecked();

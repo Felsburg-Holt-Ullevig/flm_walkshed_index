@@ -294,6 +294,9 @@
   border-radius: 8px;
   color: var(--workspace-ink);
 }
+.workspace-dialog:has(.upload-drop) {
+  width: min(48rem, calc(100% - 2rem));
+}
 .narrow-guidance {
   display: none;
 }
@@ -796,6 +799,25 @@
   width: 100%;
   margin-top: 0.4rem;
 }
+.upload-formats {
+  margin-block: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+}
+.upload-formats summary {
+  width: fit-content;
+  padding-block: 0.25rem;
+  cursor: pointer;
+}
+.upload-formats :is(h3, p, pre) {
+  margin-block: 0.5rem;
+}
+.upload-formats pre {
+  padding: 0.5rem;
+  border: 1px solid var(--workspace-line);
+  background: var(--workspace-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .upload-preview {
   max-height: 18rem;
   overflow: auto;
@@ -815,6 +837,9 @@
 .upload-preview input:not([type="checkbox"]) {
   width: 7rem;
   padding: 0.3rem;
+}
+.upload-preview td:last-child {
+  min-width: 9rem;
 }
 .upload-preview small {
   display: block;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { readStationFile } from '../../adapters/station-file';
 import { type Location, MAX_LOCATIONS, type NewLocation } from '../../domain/locations';
 import {
+  MAX_IMPORT_RECORDS,
   possibleDuplicate,
   type StationCandidate,
   stationIssue,
@@ -63,6 +64,7 @@ export function StationUpload({
   const selected = preview.filter((record) => record.included).map((record) => record.row);
   const total = selected.length + (mode === 'append' ? locations.length : 0);
   const valid = preview.filter((record) => !record.issue).length;
+  const duplicates = preview.filter((record) => !record.issue && record.duplicate).length;
   const edit = (key: string, change: Partial<StationCandidate>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
   return (
@@ -87,21 +89,53 @@ export function StationUpload({
             }}
           />
         </label>
-        <p className="hint">Drop a zipped shapefile, GeoJSON, CSV or KML here.</p>
+        <p className="hint">Drop a zipped shapefile, CSV, GeoJSON or KML file here.</p>
       </fieldset>
-      <details>
-        <summary>File requirements</summary>
+      <p className="hint">
+        One point per record in WGS 84 decimal degrees (a shapefile may use any coordinate system
+        its .prj file defines). Up to 5 MB and {MAX_IMPORT_RECORDS.toLocaleString('en-US')} records
+        per file. Up to {MAX_LOCATIONS} stops per project.
+      </p>
+      <details className="upload-formats">
+        <summary>File format examples</summary>
+        <h3>CSV</h3>
+        <pre>{'id,name,latitude,longitude\n001,Transit Center,39.7527,-104.9992'}</pre>
         <p>
-          Point stops only. ZIP: matching .shp, .shx, .dbf and .prj files. CSV: longitude, latitude
-          and optional name/id columns in WGS 84 decimal degrees. Maximum file size: 5 MB; maximum
-          workspace: {MAX_LOCATIONS} stops.
+          Latitude: latitude, lat, y. Longitude: longitude, lng, lon, x. Name and ID are optional:
+          name, stop_name or station_name; id, stop_id or station_id.
         </p>
-        <a
-          href="data:text/csv;charset=utf-8,id%2Cname%2Clongitude%2Clatitude%0A001%2CStation%20A%2C-105%2C39.753%0A"
-          download="stop-template.csv"
-        >
+        <a href={`${import.meta.env.BASE_URL}stop-upload-template.csv`} download>
           Download CSV template
         </a>
+        <p>Replace the sample row with your stops.</p>
+        <h3>GeoJSON</h3>
+        <p>Use a FeatureCollection of Points. Longitude comes first.</p>
+        <pre>{`{
+  "type": "FeatureCollection",
+  "features": [{
+    "type": "Feature",
+    "properties": {"name": "Transit Center"},
+    "geometry": {
+      "type": "Point",
+      "coordinates": [-104.9992, 39.7527]
+    }
+  }]
+}`}</pre>
+        <h3>KML</h3>
+        <p>Use one Point per Placemark. Longitude comes first.</p>
+        <pre>{`<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Placemark>
+    <name>Transit Center</name>
+    <Point>
+      <coordinates>-104.9992,39.7527</coordinates>
+    </Point>
+  </Placemark>
+</kml>`}</pre>
+        <h3>Zipped shapefile</h3>
+        <p>
+          A .zip holding one point shapefile with its matching .shp, .shx, .dbf and .prj files. The
+          .prj identifies the coordinate system.
+        </p>
       </details>
       {locations.length > 0 && (
         <fieldset>
@@ -135,29 +169,33 @@ export function StationUpload({
       {rows.length > 0 && (
         <>
           <p role="status">
-            {name} · {valid} valid · {rows.length - valid} need correction · {selected.length}{' '}
-            selected
+            {name} · {valid} valid · {rows.length - valid} need correction
+            {duplicates > 0 &&
+              ` · ${duplicates} possible ${duplicates === 1 ? 'duplicate' : 'duplicates'}`}{' '}
+            · {selected.length} selected
           </p>
-          <div className="upload-preview">
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable table needs a keyboard focus target. */}
+          <section className="upload-preview" aria-label="File records" tabIndex={0}>
             <table>
               <caption className="visually-hidden">Review stop records before importing</caption>
               <thead>
                 <tr>
-                  <th>Include</th>
-                  <th>Name</th>
-                  <th>Longitude</th>
-                  <th>Latitude</th>
-                  <th>Status</th>
+                  <th scope="col">Include</th>
+                  <th scope="col">Record</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Longitude</th>
+                  <th scope="col">Latitude</th>
+                  <th scope="col">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {preview.map(({ row, issue, duplicate, included }, index) => {
+                {preview.map(({ row, issue, duplicate, included }) => {
                   return (
                     <tr key={row.key}>
                       <td>
                         <input
                           type="checkbox"
-                          aria-label={`Include record ${index + 1}`}
+                          aria-label={`Include record ${row.record}`}
                           checked={included}
                           disabled={!!issue}
                           onChange={(event) => {
@@ -168,9 +206,10 @@ export function StationUpload({
                           }}
                         />
                       </td>
+                      <td>{row.record}</td>
                       <td>
                         <input
-                          aria-label={`Name for record ${index + 1}`}
+                          aria-label={`Name for record ${row.record}`}
                           value={row.name}
                           placeholder="Automatic name"
                           onChange={(event) => edit(row.key, { name: event.currentTarget.value })}
@@ -179,7 +218,7 @@ export function StationUpload({
                       </td>
                       <td>
                         <input
-                          aria-label={`Longitude for record ${index + 1}`}
+                          aria-label={`Longitude for record ${row.record}`}
                           inputMode="decimal"
                           value={row.lng ?? ''}
                           disabled={!!row.issue}
@@ -195,7 +234,7 @@ export function StationUpload({
                       </td>
                       <td>
                         <input
-                          aria-label={`Latitude for record ${index + 1}`}
+                          aria-label={`Latitude for record ${row.record}`}
                           inputMode="decimal"
                           value={row.lat ?? ''}
                           disabled={!!row.issue}
@@ -210,20 +249,25 @@ export function StationUpload({
                         />
                       </td>
                       <td>
-                        {issue ?? (duplicate ? 'Possible duplicate — include to keep' : 'Ready')}
+                        {issue ??
+                          (duplicate
+                            ? included
+                              ? 'Possible duplicate · included'
+                              : 'Possible duplicate · check Include to import'
+                            : 'Ready')}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </div>
+          </section>
         </>
       )}
       {total > MAX_LOCATIONS && (
-        <p role="alert">
-          Select at most {MAX_LOCATIONS - (mode === 'append' ? locations.length : 0)} incoming
-          stops, or choose Replace.
+        <p role="alert" className="field-error">
+          Select at most {MAX_LOCATIONS - (mode === 'append' ? locations.length : 0)} records, or
+          choose Replace. The limit is {MAX_LOCATIONS} stops.
         </p>
       )}
       <div className="button-row">
