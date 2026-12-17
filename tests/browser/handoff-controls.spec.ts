@@ -1128,4 +1128,22 @@ test('the Layers list opens in view with the results drawer open and offers simp
   await expect(page).toHaveURL(/labels=original/);
   await labels.check();
   await expect(page).not.toHaveURL(/labels=/);
+  await page.keyboard.press('Escape');
+  // At laptop height, with the score legend open, the legend scrolls on its own and Layers
+  // stays in view. (At 680px the column is too short for both and scrolls as a whole.)
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await expect(page.getByRole('button', { name: 'Legend', exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  expect(
+    await page.locator('.workspace-map-controls').evaluate((column) => {
+      const trigger = column.querySelector('button[aria-controls="workspace-layers"]');
+      const bounds = column.getBoundingClientRect();
+      const box = trigger?.getBoundingClientRect();
+      return (
+        !!box && column.scrollTop === 0 && box.top >= bounds.top && box.bottom <= bounds.bottom
+      );
+    }),
+  ).toBe(true);
 });
