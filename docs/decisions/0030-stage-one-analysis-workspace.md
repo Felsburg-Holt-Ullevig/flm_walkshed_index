@@ -1,4 +1,4 @@
-# 0022. Stage-one analysis workspace
+# 0030. Stage-one analysis workspace
 
 Status: Accepted for the stage-one prototype
 Date: 2026-12-07
@@ -96,4 +96,4 @@ The direct GeoJSON export adds explicit geometry/status/app identity and null
 unestablished method/data-vintage fields. It remains a polygon-only experimental
 download; station-point products and the final export contract are not promoted.
 Scoring, data policies, geometry algorithms, network display scope in decision
-0023, source configuration, imports and project-file scope are unchanged.
+0031, source configuration, imports and project-file scope are unchanged.

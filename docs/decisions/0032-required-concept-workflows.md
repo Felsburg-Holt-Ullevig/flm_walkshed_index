@@ -1,10 +1,11 @@
-# Required concept workflows
+# 0032. Required concept workflows
 
-Date: 2026-12-08. Status: implemented for local interface review; analytical promotion remains pending.
+Status: Implemented for local interface review; analytical promotion pending
+Date: 2026-12-08
 
 The concept includes required input, settings, processing, comparison, detail,
 export and local-project interactions. Earlier stage-one deferrals in decision
-0022 no longer describe the interface scope. The accepted blue palette, 304 px
+0030 no longer describe the interface scope. The accepted blue palette, 304 px
 sidebar, 56 px header and initial 180 px results content height are retained.
 
 Station imports use local adapters for CSV, GeoJSON, KML and zipped point

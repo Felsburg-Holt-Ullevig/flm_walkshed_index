@@ -30,7 +30,7 @@ Define compatibility and migration behavior before introducing stored files. Run
 
 ## Local concept file boundaries
 
-[Decision 0024](decisions/0024-required-concept-workflows.md) records provisional
+[Decision 0032](decisions/0032-required-concept-workflows.md) records provisional
 station/transit imports and the closed `flm-concept-project` version-1 local
 workspace format. These use runtime adapter validation, explicit file limits,
 string source IDs, WGS 84 internal points, missing transit values as null and

@@ -1,4 +1,4 @@
-# 0023. Viewport pedestrian-network display
+# 0031. Viewport pedestrian-network display
 
 Status: Accepted for the local prototype
 Date: 2026-12-07
@@ -49,7 +49,7 @@ after disablement. Real local street data is inspected separately at desktop and
 narrow widths. Source completeness, pedestrian suitability and statewide
 performance remain unestablished. No new runtime dependency is introduced.
 
-This implements the viewport-network display deferred in decision 0022. Data files
+This implements the viewport-network display deferred in decision 0030. Data files
 and local source addresses remain outside public commits; production endpoints,
 licensing and data delivery approval remain separate decisions.
 
