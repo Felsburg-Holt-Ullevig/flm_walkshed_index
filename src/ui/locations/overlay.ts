@@ -1,6 +1,7 @@
 import { LOCAL_FONT_BOLD, LOCAL_FONT_REGULAR } from '../../adapters/basemaps/oit-vector';
 import type { Location } from '../../domain/locations';
 import type { OverlayStyle } from '../map/compose-style';
+import { MAP_COLORS } from '../map/palette';
 
 export const LOCATIONS_SOURCE_ID = 'app-locations';
 export const LOCATION_MARKER_LAYER_ID = 'app/location-marker';
@@ -55,9 +56,14 @@ export function locationsOverlay(
         source: LOCATIONS_SOURCE_ID,
         layout: { 'circle-sort-key': ['case', ['get', 'highlighted'], 1, 0] },
         paint: {
-          'circle-color': '#001970',
+          'circle-color': MAP_COLORS.stop,
           'circle-radius': 6,
-          'circle-stroke-color': ['case', ['get', 'highlighted'], '#e57200', '#ffffff'],
+          'circle-stroke-color': [
+            'case',
+            ['get', 'highlighted'],
+            MAP_COLORS.highlight,
+            MAP_COLORS.stopRing,
+          ],
           'circle-stroke-width': ['case', ['get', 'highlighted'], 3, 2],
         },
       },
@@ -75,7 +81,11 @@ export function locationsOverlay(
           'text-anchor': 'left',
           'text-offset': [1, 0],
         },
-        paint: { 'text-color': '#263b49', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+        paint: {
+          'text-color': MAP_COLORS.label,
+          'text-halo-color': MAP_COLORS.labelHalo,
+          'text-halo-width': 2,
+        },
       },
       {
         id: 'app/location-selected-label',
@@ -91,7 +101,11 @@ export function locationsOverlay(
           'text-offset': [1, 0],
           'text-allow-overlap': true,
         },
-        paint: { 'text-color': '#263b49', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+        paint: {
+          'text-color': MAP_COLORS.label,
+          'text-halo-color': MAP_COLORS.labelHalo,
+          'text-halo-width': 2,
+        },
       },
     ],
     glyphs,

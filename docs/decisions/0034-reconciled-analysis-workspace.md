@@ -44,6 +44,10 @@ The design-integration workspace (decisions 0030 to 0032) is the base. The follo
   - The pointer over the map is an arrow until a drag starts.
 - **Interface palette.** The workspace colours are kept as they are, but which of them to keep is an open question: they were not chosen through a documented process. Every colour is now a named property at the top of `workspace.css`, so a later decision can revise them in one place. Brand properties are no longer redefined to hold other colours.
 - **Type sizes.** Text uses four named sizes: 12, 13 and 16px, plus 20px for icon glyphs. The application and dialog titles become 16px, from about 17 and 19px, and the two sizes below 12px are removed. On a phone the logo is slightly narrower so the title stays on one line at 390px.
+- **Named values.** Values that were repeated as literals now have one source each, with no change to behaviour:
+  - The walk setting limits (1–60 minutes, 0.5–6 mph, 0–60 seconds of crossing delay) are exported from the walkshed settings module and used by the sliders, their bound labels, the error messages and the project-file schema.
+  - Map colours are set once in `src/ui/map/palette.ts`, and the legend reads the same values. The unused band and street colours in the walkshed settings module are removed.
+  - Corner radii, font weights, the focus ring, control sizes and stacking order are named properties, and the phone breakpoint is one script value that a test compares with the stylesheets. Two visible effects: map cards and the stop menu have 4px corners, from 5px, and text at weight 600 is set at 700, which is the same face in the brand font.
 - **Step text.** Steps carry no instruction lines or "coming soon" placeholders; a hint appears only to say why an action is unavailable, as the design guidelines require.
 
 ## Alternatives considered
@@ -70,7 +74,7 @@ This change brings three runtime dependencies to `main`, as recorded in decision
 
 Notices for these libraries and their transitive dependencies (among them `proj4`, `jszip` under its MIT option, `pako` and the Apache-2.0 `but-unzip`) ship in `public/file-format-licenses.txt`.
 
-The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 903.66 kB (259.45 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
+The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 904.68 kB (259.82 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
 
 ## Revisit when
 

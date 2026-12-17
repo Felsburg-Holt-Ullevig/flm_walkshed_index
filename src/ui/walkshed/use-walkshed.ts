@@ -19,9 +19,12 @@ import { geometryInputs, type WorkspaceSettings } from '../../domain/walkshed/in
 import { resultView } from '../../domain/walkshed/results';
 import {
   activeBudgets,
+  DEFAULT_CROSSING_SEC,
+  DEFAULT_DISTANCE_MILES,
   locationSignature,
   MAX_DISTANCE_MILES,
   MIN_DISTANCE_MILES,
+  parseCrossingSeconds,
   parseDistance,
   parseMinutes,
   parseSpeed,
@@ -30,6 +33,7 @@ import {
   WALKSHED_DEFAULTS,
 } from '../../domain/walkshed/settings';
 import type { MapController } from '../map/MapView';
+import { AUTO_UPDATE_DELAY_MS } from '../timing';
 import type { DebugRunTiming, SourceFormError } from './DeveloperSettings';
 import { basemapUsageLine, dataText, sessionUsageLine } from './data-size';
 import { illustrativeReply } from './illustrative-run';
@@ -95,10 +99,10 @@ export function useWalkshed(
   const [validMinutes, setValidMinutes] = useState<number>(WALKSHED_DEFAULTS.visibleMinutes);
   const [validSpeed, setValidSpeed] = useState<number>(WALKSHED_DEFAULTS.walkSpeedMph);
   const [mode, setMode] = useState<'time' | 'distance'>('time');
-  const [distanceText, setDistanceText] = useState('0.5');
-  const [distanceMiles, setDistanceMiles] = useState(0.5);
-  const [crossingText, setCrossingText] = useState('0');
-  const [crossingSeconds, setCrossingSeconds] = useState(0);
+  const [distanceText, setDistanceText] = useState(String(DEFAULT_DISTANCE_MILES));
+  const [distanceMiles, setDistanceMiles] = useState(DEFAULT_DISTANCE_MILES);
+  const [crossingText, setCrossingText] = useState(String(DEFAULT_CROSSING_SEC));
+  const [crossingSeconds, setCrossingSeconds] = useState(DEFAULT_CROSSING_SEC);
 
   const settings = useMemo<WorkspaceSettings>(
     () => ({
@@ -116,10 +120,8 @@ export function useWalkshed(
     parseDistance(distanceText) === null
       ? `Enter a distance from ${MIN_DISTANCE_MILES} to ${MAX_DISTANCE_MILES} miles.`
       : null;
-  const crossingError =
-    /^\d+$/.test(crossingText.trim()) && Number(crossingText) <= 60
-      ? null
-      : 'Enter crossing delay from 0 to 60 seconds.';
+  const crossing = parseCrossingSeconds(crossingText);
+  const crossingError = crossing.ok ? null : crossing.error;
   const sourceForResults = useRef<string | null>(null);
   const restored = useRef(false);
   const buildingKey = useRef('');
@@ -526,7 +528,7 @@ export function useWalkshed(
       return;
     const timer = setTimeout(() => {
       void buildRef.current(true);
-    }, 450);
+    }, AUTO_UPDATE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [
     analysisKey,
@@ -776,7 +778,8 @@ export function useWalkshed(
     crossingError,
     onCrossingText: (text: string) => {
       setCrossingText(text);
-      if (/^\d+$/.test(text.trim()) && Number(text) <= 60) setCrossingSeconds(Number(text));
+      const parsed = parseCrossingSeconds(text);
+      if (parsed.ok) setCrossingSeconds(parsed.value);
     },
     sliderMinutes: validMinutes,
     onMinutesText: changeMinutes,
@@ -789,10 +792,10 @@ export function useWalkshed(
       changeMinutes(String(WALKSHED_DEFAULTS.visibleMinutes));
       changeSpeed(String(WALKSHED_DEFAULTS.walkSpeedMph));
       setMode('time');
-      setDistanceText('0.5');
-      setDistanceMiles(0.5);
-      setCrossingText('0');
-      setCrossingSeconds(0);
+      setDistanceText(String(DEFAULT_DISTANCE_MILES));
+      setDistanceMiles(DEFAULT_DISTANCE_MILES);
+      setCrossingText(String(DEFAULT_CROSSING_SEC));
+      setCrossingSeconds(DEFAULT_CROSSING_SEC);
     },
     speedError: speed.ok ? null : speed.error,
     canBuild:

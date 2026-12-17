@@ -19,7 +19,9 @@ import { basemapById } from '../../adapters/basemaps/registry';
 import type { NetworkBounds } from '../../adapters/featureserver/display-network';
 import type { StreetCollection } from '../../adapters/featureserver/layer';
 import type { Location } from '../../domain/locations';
+import { motionAllowed } from '../breakpoints';
 import { LOCATION_HIT_LAYER_ID, LOCATIONS_SOURCE_ID, locationsGeoJSON } from '../locations/overlay';
+import { MAP_ANIMATION_MS } from '../timing';
 import { WALKSHED_FILL_LAYER_ID } from '../walkshed/overlay';
 import { composeStyle, type OverlayStyle } from './compose-style';
 import { NETWORK_SOURCE_ID } from './network-overlay';
@@ -97,6 +99,10 @@ const INITIAL_BOUNDS: [[number, number], [number, number]] = [
   [-109.1, 36.9],
   [-101.9, 41.1],
 ];
+/** Margin around the statewide extent, in pixels. */
+const STATEWIDE_PADDING_PX = 28;
+/** Margin around the stops when fitting the map to them, in pixels. */
+const STOPS_PADDING_PX = 64;
 
 // Colorado with a margin; the state basemap has no content beyond its borders.
 const MAX_BOUNDS: [[number, number], [number, number]] = [
@@ -170,7 +176,7 @@ export function MapView({
       container: container.current,
       style: composeStyle(null, overlaysRef.current),
       bounds: INITIAL_BOUNDS,
-      fitBoundsOptions: { padding: 28 },
+      fitBoundsOptions: { padding: STATEWIDE_PADDING_PX },
       maxBounds: MAX_BOUNDS,
       dragRotate: false,
       pitchWithRotate: false,
@@ -235,21 +241,24 @@ export function MapView({
         const map = mapRef.current;
         if (map && !map.getBounds().contains([lng, lat]))
           map.panTo([lng, lat], {
-            animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-            duration: 350,
+            animate: motionAllowed(),
+            duration: MAP_ANIMATION_MS,
           });
       },
       zoomIn: () =>
         mapRef.current?.zoomIn({
-          animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+          animate: motionAllowed(),
         }),
       zoomOut: () =>
         mapRef.current?.zoomOut({
-          animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+          animate: motionAllowed(),
         }),
       fitLocations: (items) => {
         if (!items.length) {
-          mapRef.current?.fitBounds(INITIAL_BOUNDS, { padding: 28, animate: false });
+          mapRef.current?.fitBounds(INITIAL_BOUNDS, {
+            padding: STATEWIDE_PADDING_PX,
+            animate: false,
+          });
           return;
         }
         mapRef.current?.fitBounds(
@@ -264,7 +273,7 @@ export function MapView({
             ],
           ],
           {
-            padding: 64,
+            padding: STOPS_PADDING_PX,
             maxZoom: 16,
             animate: false,
           },
@@ -274,8 +283,8 @@ export function MapView({
         mapRef.current?.easeTo({
           center: [lng, lat],
           zoom: zoom ?? Math.max(mapRef.current.getZoom(), 15),
-          animate: animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          duration: 350,
+          animate: animate && motionAllowed(),
+          duration: MAP_ANIMATION_MS,
         }),
       whenIdle: () =>
         new Promise<void>((resolve) => {

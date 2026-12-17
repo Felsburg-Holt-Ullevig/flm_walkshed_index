@@ -63,7 +63,7 @@ Do not place floating elements elsewhere on the map. A new overlay either fits a
 | ≥ 48rem | Full desktop layout |
 | < 48rem | Stacked: header (project controls and links behind a Menu button), workflow bar, larger-screen notice, map, sidebar, results. The legend starts collapsed. Controls are at least 44px. No horizontal scrolling at 320 CSS px. |
 
-The CSS breakpoint and the `isNarrow` query in `AppShell.tsx` must stay identical.
+The breakpoint is `NARROW_MAX_REM` in `src/ui/breakpoints.ts`, which the script's `isNarrow` uses. Media queries cannot read custom properties, so the stylesheets write it as `(max-width: 48rem)` and `(min-width: 48.01rem)`; a unit test checks that they match. Other breakpoints are written in rem.
 
 ---
 
@@ -78,7 +78,7 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
 - `src/ui/styles.css` defines the brand values (`--cdot-dark-blue`, `--cdot-orange`, `--cdot-red`) and the base roles that rules use (`--accent`, `--accent-decoration`, `--on-accent`, `--text`, `--text-muted` and others). Brand properties are never redefined.
 - `src/ui/shell/workspace.css` opens with every workspace colour as a named property, grouped by role: core roles, boundaries, text, fills, warning, the Export button, elevation, and legend swatches. It also sets the base roles to workspace values.
 - Component rules use these properties only, never raw values. Each property records its contrast ratio where one applies.
-- Legend and selection swatches (`--map-*`) mirror map paint in the overlay modules; change both together.
+- Map colours are set once, in `MAP_COLORS` in `src/ui/map/palette.ts`. The map layers read them directly; the legend, stop list and street inspector read them through `--map-*` properties that the palette sets on the workspace root. A unit test checks that no stylesheet defines those properties itself. Only interface-only swatch edges and the drag-selection box are defined in `workspace.css`.
 
 | Role | Property | Value | Use | Never |
 |---|---|---|---|---|
@@ -88,21 +88,21 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
 | Focus | `--focus` | `#2b5875` | Focus ring | — |
 | Header | `--workspace-heading` | `#e4ebf0` | Header and step headings | — |
 | Lines and soft fills | `--workspace-line` / `--workspace-soft` | `#c8d3dc` / `#f4f7f9` | Borders, dividers, inputs on tinted areas | Input borders that must meet 3:1 |
-| Stop marker | map paint | `#001970` | Stop markers and the legend swatch | Interface controls |
-| CDOT orange | map paint | `#e57200` | Selected stop ring; selected walkshed outlines use `#c2410c` | Text, or as the only sign of a state |
+| Stop marker | `MAP_COLORS.stop` | `#001970` | Stop markers and the legend swatch | Interface controls |
+| CDOT orange | `MAP_COLORS.highlight` | `#e57200` | Selected stop rings and selected walkshed outlines | Text, or as the only sign of a state |
 | Danger | `--workspace-danger` | `#a80029` | Destructive labels | Decoration |
 | Warning | `--workspace-warning-*` | `#a97822` line, `#fff6df` fill, `#63400d` and `#8a4b00` text | Out-of-date and move banners, outdated rows, network-layer errors | Interface controls |
 | Export | `--workspace-export` | `#287a50` | Export Results button only | Anything else; under review with the palette |
-| Pedestrian network | map paint | `#8f99a3` | Network display | Interface controls |
-| Walkshed geometry | map paint | `#475569` fill at 18%; `#416984` outline, 2.5px | Unscored walksheds | Interface controls |
-| Score palette | `SCORE_COLORS` in `src/ui/walkshed/overlay.ts` | five blues | Scored walksheds and the score legend | Interface controls |
+| Pedestrian network | `MAP_COLORS.network` | `#8f99a3` | Network display | Interface controls |
+| Walkshed geometry | `MAP_COLORS.walkshedBands`, `.walkshedLine` | `#475569` fill at 18%; `#416984` outline, 2.5px | Unscored walksheds | Interface controls |
+| Score palette | `SCORE_COLORS` in `src/ui/map/palette.ts` | five blues | Scored walksheds and the score legend | Interface controls |
 
 **Rules:**
 
 - Every text pairing meets 4.5:1. Every non-text boundary that identifies a control or state meets 3:1.
 - Record the ratio beside any new pairing in the CSS.
 - A state is never shown by colour alone. Pair it with shape, size, text, an icon or an ARIA state.
-- New interface colours go into named properties in the block at the top of `workspace.css`, never as raw values in component rules. Map paint values live in the overlay modules.
+- New interface colours go into named properties in the block at the top of `workspace.css`, never as raw values in component rules. New map colours go into `MAP_COLORS`.
 - **Known gaps, left for the palette decision:**
   - The button border (`--workspace-border-control`, 2.8:1) is below the 3:1 rule.
   - The walkshed outline uses the accent blue, which the accent's "Never" column rules out. [Decision 0021](../decisions/0021-neutral-walkshed-fill-with-outline.md) specifies a 1.5px outline in the slate band colour.
@@ -114,7 +114,7 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
 
 ## 4. Typography
 
-- **Font.** The CDOT brand stack (`--font-body`: Trebuchet MS first). It has two weights: 400 and 700. Mockups may be drawn in another face; the application does not change font to match a mockup.
+- **Font.** The CDOT brand stack (`--font-body`: Trebuchet MS first). It has two weights, used as `--weight-regular` (400) and `--weight-bold` (700); rules use these properties, never raw values. Mockups may be drawn in another face; the application does not change font to match a mockup.
 - **Scale.** Four sizes, defined in `src/ui/styles.css`. Rules use these properties, never raw `font-size` values; `inherit` is the only other value.
 
   | Property | Size | Use |
@@ -135,10 +135,24 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
 
 ## 5. Space, size and shape
 
-- **Spacing:** multiples of about 4px.
-- **Control heights:** 32px on desktop (36px for primary actions); 44px in the stacked layout.
-- **Minimum target:** 24×24px everywhere (WCAG 2.2, 2.5.8).
-- **Radii:** 4–5px for controls, lists and map cards; 8px for dialogs; round for status pills.
+Sizes, radii, focus and stacking are named properties in `src/ui/styles.css`. A unit test checks that rules use the named radii, layers and focus values.
+
+- **Spacing:** multiples of about 4px. Spacing is not yet a named scale; it is left until the palette is settled.
+- **Control sizes:**
+
+  | Property | Size | Use |
+  |---|---|---|
+  | `--size-target-min` | 24px | Smallest pointer target everywhere (WCAG 2.2, 2.5.8) |
+  | `--size-compact` | 28px | Table header buttons, layer rows, inline rename |
+  | `--size-control` | 32px | Buttons and inputs on desktop |
+  | `--size-control-large` | 36px | Place search and walkshed actions |
+  | `--size-map-button` | 40px | Map tools and zoom |
+  | `--size-row` | 42px | Workflow tabs and disclosure summaries |
+  | `--size-touch` | 44px | Controls in the stacked layout |
+
+- **Radii:** `--radius` (4px) for controls, lists, menus and map cards; `--radius-small` (2px) for swatches, grips and items inside a menu; `--radius-large` (8px) for dialogs; `--radius-pill` and `--radius-round` for pills and dots.
+- **Focus ring:** `--focus-width` (3px) in `--focus`, offset by `--focus-offset` (2px), or inset by `--focus-offset-inset` where controls sit edge to edge.
+- **Stacking:** the `--layer-*` properties list every z-index in order, lowest first: map messages, place search, map controls, map panels (inspector, drag box), map tools, the phone workflow bar, the sidebar toggle, the skip link and the header. Results-table layers apply only inside the table. A new overlay takes a named layer.
 - **Elevation:** map cards and popovers use a soft shadow; sidebar content is flat and uses dividers.
 
 ---
@@ -189,7 +203,7 @@ Use these before creating anything new.
   - Status, basemap and network-layer messages on the map have a dismiss button. The add-on-map instruction stays while the mode is active.
   - Nothing auto-dismisses.
 - **Pointer.** The map shows an arrow, not an open hand, until a drag starts, then MapLibre's grabbing hand. Add on Map shows a crosshair; a stop or walkshed under the pointer shows a pointing hand; a stop being moved shows an open hand.
-- **Motion.** Interface controls do not animate; chevrons change without a transition. The network progress bar and map transitions (MapLibre defaults) stop under `prefers-reduced-motion`.
+- **Motion.** Interface controls do not animate; chevrons change without a transition. The network progress bar and map transitions (pans and eases of `MAP_ANIMATION_MS`) stop under `prefers-reduced-motion`. Interface delays and animation lengths are named in `src/ui/timing.ts`; automatic walkshed and index updates share one delay.
 
 ---
 

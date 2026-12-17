@@ -3,6 +3,7 @@ import {
   activeBudgets,
   budgetKm,
   locationSignature,
+  parseCrossingSeconds,
   parseMinutes,
   parseSpeed,
   reachKm,
@@ -79,6 +80,22 @@ describe('parseSpeed', () => {
       expect(parseSpeed(text)).toEqual({
         ok: false,
         error: 'Enter a walking speed from 0.5 to 6 mph.',
+      });
+    }
+  });
+});
+
+describe('parseCrossingSeconds', () => {
+  it('accepts whole seconds from 0 to 60, ignoring surrounding spaces', () => {
+    expect(parseCrossingSeconds('0')).toEqual({ ok: true, value: 0 });
+    expect(parseCrossingSeconds(' 60 ')).toEqual({ ok: true, value: 60 });
+  });
+
+  it('rejects anything else with the fixed message', () => {
+    for (const text of ['', '61', '2.5', '-1', 'abc']) {
+      expect(parseCrossingSeconds(text)).toEqual({
+        ok: false,
+        error: 'Enter crossing delay from 0 to 60 seconds.',
       });
     }
   });

@@ -9,6 +9,7 @@ import {
   scopeViews,
 } from '../../adapters/featureserver/network-scope';
 import type { FillFeature } from '../../application/walkshed/protocol';
+import { NETWORK_LAYER_DELAY_MS } from '../timing';
 import type { MapViewport } from './MapView';
 
 interface DisplayRequest {
@@ -93,7 +94,7 @@ export function useNetworkLayer(
               });
           },
         );
-    }, 400);
+    }, NETWORK_LAYER_DELAY_MS);
     return () => {
       active = false;
       clearTimeout(timer);

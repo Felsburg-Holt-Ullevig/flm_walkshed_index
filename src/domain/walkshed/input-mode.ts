@@ -1,4 +1,9 @@
-import { type BudgetMode, WALKSHED_DEFAULTS } from './settings';
+import {
+  type BudgetMode,
+  DEFAULT_CROSSING_SEC,
+  DEFAULT_DISTANCE_MILES,
+  WALKSHED_DEFAULTS,
+} from './settings';
 
 export interface WorkspaceSettings {
   mode: BudgetMode;
@@ -11,9 +16,9 @@ export interface WorkspaceSettings {
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   mode: 'time',
   minutes: WALKSHED_DEFAULTS.visibleMinutes,
-  distanceMiles: 0.5,
-  speedMph: 2.8,
-  crossingSeconds: 0,
+  distanceMiles: DEFAULT_DISTANCE_MILES,
+  speedMph: WALKSHED_DEFAULTS.walkSpeedMph,
+  crossingSeconds: DEFAULT_CROSSING_SEC,
   autoUpdate: true,
 };
 

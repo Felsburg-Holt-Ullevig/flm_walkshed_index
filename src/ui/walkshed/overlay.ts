@@ -1,22 +1,18 @@
 import type { Feature, LineString } from 'geojson';
 import type { FillFeature, LineFeature } from '../../application/walkshed/protocol';
-import { STREETS_COLOR } from '../../domain/walkshed/settings';
 import type { OverlayStyle } from '../map/compose-style';
+import {
+  MAP_COLORS,
+  SCORE_COLORS,
+  SCORE_FILL_OPACITY,
+  SUB_INDEX_PALETTES,
+  WALKSHED_FILL_OPACITY,
+} from '../map/palette';
 
 export const WALKSHED_FILL_SOURCE_ID = 'app-walkshed-fill';
 export const WALKSHED_FILL_LAYER_ID = 'app/walkshed-fill';
 export const WALKSHED_OUTLINE_LAYER_ID = 'app/walkshed-outline';
-const BAND_COLORS = ['#475569', '#64748b', '#94a3b8'];
-const FILL_OPACITY = 0.18;
-const SCORE_FILL_OPACITY = 0.62;
-export const SCORE_COLORS = ['#91c5eb', '#5aaddd', '#2e86c2', '#15558e', '#284679'];
-// ColorBrewer five-class sequential palettes by Cynthia Brewer, Mark Harrower,
-// and the Pennsylvania State University: https://colorbrewer2.org/
-const SUB_INDEX_PALETTES: Readonly<Record<string, readonly string[]>> = {
-  'component-0': ['#edf8e9', '#bae4b3', '#74c476', '#31a354', '#006d2c'],
-  'component-1': ['#feedde', '#fdbe85', '#fd8d3c', '#e6550d', '#a63603'],
-  'component-2': ['#f2f0f7', '#cbc9e2', '#9e9ac8', '#756bb1', '#54278f'],
-};
+const BAND_COLORS = MAP_COLORS.walkshedBands;
 
 export function scorePalette(index: string): readonly string[] {
   return SUB_INDEX_PALETTES[index] ?? SCORE_COLORS;
@@ -40,9 +36,6 @@ export const WALKSHED_DOWNLOADED_LAYER_ID = 'app/walkshed-downloaded';
 export const WALKSHED_SELECTED_LAYER_PREFIX = 'app/walkshed-selected';
 /** Clickable street layers, most specific first. */
 export const WALKSHED_INSPECT_LAYER_IDS = [WALKSHED_STREETS_LAYER_ID, WALKSHED_DOWNLOADED_LAYER_ID];
-const DOWNLOADED_COLOR = '#7c3aed';
-const CASING_COLOR = '#ffffff';
-const SELECTED_COLOR = '#c2410c';
 
 export const WALKSHED_SNAP_SOURCE_ID = 'app-walkshed-snap';
 export const WALKSHED_SNAP_LAYER_ID = 'app/walkshed-snap';
@@ -115,9 +108,9 @@ export function walkshedOverlay(
                 ['get', 'locationId'],
                 scored.map((row) => row.id),
                 SCORE_FILL_OPACITY,
-                FILL_OPACITY,
+                WALKSHED_FILL_OPACITY,
               ]
-            : FILL_OPACITY,
+            : WALKSHED_FILL_OPACITY,
         },
       },
       {
@@ -130,7 +123,12 @@ export function walkshedOverlay(
           'line-sort-key': ['case', highlighted, 1, 0] as unknown as number,
         },
         paint: {
-          'line-color': ['case', highlighted, '#e57200', '#416984'] as unknown as string,
+          'line-color': [
+            'case',
+            highlighted,
+            MAP_COLORS.highlight,
+            MAP_COLORS.walkshedLine,
+          ] as unknown as string,
           'line-width': 2.5,
         },
       },
@@ -159,7 +157,11 @@ export function walkshedOverlay(
         type: 'line',
         source,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': CASING_COLOR, 'line-width': width + 2, 'line-opacity': 0.9 },
+        paint: {
+          'line-color': MAP_COLORS.streetCasing,
+          'line-width': width + 2,
+          'line-opacity': 0.9,
+        },
       },
       {
         id,
@@ -175,14 +177,19 @@ export function walkshedOverlay(
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [...downloaded] },
     };
-    lines(WALKSHED_DOWNLOADED_LAYER_ID, WALKSHED_DOWNLOADED_SOURCE_ID, DOWNLOADED_COLOR, 1.5);
+    lines(
+      WALKSHED_DOWNLOADED_LAYER_ID,
+      WALKSHED_DOWNLOADED_SOURCE_ID,
+      MAP_COLORS.downloadedStreets,
+      1.5,
+    );
   }
   if (streets !== null) {
     overlay.sources[WALKSHED_STREETS_SOURCE_ID] = {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [...streets] },
     };
-    lines(WALKSHED_STREETS_LAYER_ID, WALKSHED_STREETS_SOURCE_ID, STREETS_COLOR, 2);
+    lines(WALKSHED_STREETS_LAYER_ID, WALKSHED_STREETS_SOURCE_ID, MAP_COLORS.reachableStreets, 2);
   }
   if (streets !== null && options.snapConnections?.length) {
     overlay.sources[WALKSHED_SNAP_SOURCE_ID] = {
@@ -193,7 +200,7 @@ export function walkshedOverlay(
       id: WALKSHED_SNAP_LAYER_ID,
       type: 'line',
       source: WALKSHED_SNAP_SOURCE_ID,
-      paint: { 'line-color': '#2563eb', 'line-width': 3, 'line-dasharray': [2, 2] },
+      paint: { 'line-color': MAP_COLORS.snapConnection, 'line-width': 3, 'line-dasharray': [2, 2] },
     });
   }
   if (selected !== null) {
@@ -209,7 +216,7 @@ export function walkshedOverlay(
         source,
         filter: ['==', ['get', 'fsId'], selected],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': SELECTED_COLOR, 'line-width': 5, 'line-opacity': 0.9 },
+        paint: { 'line-color': MAP_COLORS.inspectedStreet, 'line-width': 5, 'line-opacity': 0.9 },
       });
     }
   }

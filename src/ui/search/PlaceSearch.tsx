@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
 import { localMatches, localQuery } from '../../adapters/local-search';
 import { kindLabel, MIN_QUERY_LENGTH, type Place, searchPlaces } from '../../domain/place-search';
+import { PLACE_SEARCH_DELAY_MS } from '../timing';
 
 interface PlaceSearchProps {
   places: readonly Place[];
@@ -46,7 +47,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
             });
         },
       );
-    }, 200);
+    }, PLACE_SEARCH_DELAY_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TransitDataset, WorkspaceDocument } from '../../application/workspace-document';
 import type { Location } from '../../domain/locations';
+import { AUTO_UPDATE_DELAY_MS, SAMPLE_INDEX_DELAY_MS } from '../timing';
 import { illustrativeIndexRows } from './illustrative-index';
 
 export function useConceptResults(
@@ -55,7 +56,7 @@ export function useConceptResults(
     previous.current = index;
     setRunning(true);
     const inputs = latestInputs.current;
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await new Promise((resolve) => setTimeout(resolve, SAMPLE_INDEX_DELAY_MS));
     if (sequence.current !== request) return;
     if (inputs !== latestInputs.current) {
       setRunning(false);
@@ -84,7 +85,7 @@ export function useConceptResults(
       return;
     const timer = setTimeout(() => {
       void runRef.current();
-    }, 450);
+    }, AUTO_UPDATE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [auto, index, stale, geometryStale, geometryRunning, running, readyKey, signature]);
   const reset = () => {

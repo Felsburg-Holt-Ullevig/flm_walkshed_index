@@ -1,5 +1,14 @@
 import { type ReactNode, useId } from 'react';
-import { MAX_DISTANCE_MILES, MIN_DISTANCE_MILES } from '../../domain/walkshed/settings';
+import {
+  MAX_CROSSING_SEC,
+  MAX_DISTANCE_MILES,
+  MAX_MINUTES,
+  MAX_SPEED_MPH,
+  MIN_CROSSING_SEC,
+  MIN_DISTANCE_MILES,
+  MIN_MINUTES,
+  MIN_SPEED_MPH,
+} from '../../domain/walkshed/settings';
 import type {
   DeveloperSettingsProps as DeveloperProps,
   DebugLocationRow as DeveloperRow,
@@ -102,6 +111,12 @@ function AssumptionSlider({
   );
 }
 
+const MILE_FRACTIONS: Readonly<Record<number, string>> = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
+const formatMiles = (miles: number) => `${MILE_FRACTIONS[miles] ?? miles} mi`;
+const TIME_TICKS = [15, 30, 45];
+const tickPosition = (minutes: number) =>
+  `${((minutes - MIN_MINUTES) / (MAX_MINUTES - MIN_MINUTES)) * 100}%`;
+
 export function WalkshedPanel(props: WalkshedPanelProps) {
   const { status, debug } = props;
   const ids = useId();
@@ -151,20 +166,20 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
           </label>
           <AssumptionSlider
             label="Walking Time Slider"
-            min={1}
-            max={60}
+            min={MIN_MINUTES}
+            max={MAX_MINUTES}
             increment={5}
             value={props.sliderMinutes}
             onChange={props.onMinutesText}
           />
           <div className="slider-bounds time-ticks" aria-hidden="true">
-            <span>1 min</span>
-            {[15, 30, 45].map((minutes) => (
-              <span key={minutes} style={{ left: `${((minutes - 1) / 59) * 100}%` }}>
+            <span>{`${MIN_MINUTES} min`}</span>
+            {TIME_TICKS.map((minutes) => (
+              <span key={minutes} style={{ left: tickPosition(minutes) }}>
                 {minutes}
               </span>
             ))}
-            <span>60</span>
+            <span>{MAX_MINUTES}</span>
           </div>
           {props.minutesError && (
             <p id={minutesErrorId} className="field-error">
@@ -192,8 +207,8 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             onChange={props.onDistanceText}
           />
           <div className="slider-bounds" aria-hidden="true">
-            <span>¼ mi</span>
-            <span>{MAX_DISTANCE_MILES} mi</span>
+            <span>{formatMiles(MIN_DISTANCE_MILES)}</span>
+            <span>{formatMiles(MAX_DISTANCE_MILES)}</span>
           </div>
           {props.distanceError && (
             <p id={distanceErrorId} role="alert" className="field-error">
@@ -291,15 +306,15 @@ export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
           )}
           <AssumptionSlider
             label="Walking Speed Slider"
-            min={0.5}
-            max={6}
+            min={MIN_SPEED_MPH}
+            max={MAX_SPEED_MPH}
             increment={0.1}
             value={props.sliderSpeed}
             onChange={props.onSpeedText}
           />
           <div className="slider-bounds">
-            <span>0.5 mph</span>
-            <span>6 mph</span>
+            <span>{`${MIN_SPEED_MPH} mph`}</span>
+            <span>{`${MAX_SPEED_MPH} mph`}</span>
           </div>
         </div>
         <div className="assumption-group">
@@ -319,15 +334,15 @@ export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
           )}
           <AssumptionSlider
             label="Street Crossing Delay Slider"
-            min={0}
-            max={60}
+            min={MIN_CROSSING_SEC}
+            max={MAX_CROSSING_SEC}
             increment={1}
             value={props.sliderCrossing}
             onChange={props.onCrossingText}
           />
           <div className="slider-bounds">
-            <span>0 sec</span>
-            <span>60 sec</span>
+            <span>{`${MIN_CROSSING_SEC} sec`}</span>
+            <span>{`${MAX_CROSSING_SEC} sec`}</span>
           </div>
         </div>
 

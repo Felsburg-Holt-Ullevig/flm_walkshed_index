@@ -4,6 +4,7 @@ import type {
   SourceSpecification,
   StyleSpecification,
 } from '../../adapters/basemaps/basemap';
+import { MAP_COLORS } from './palette';
 
 /** Application layers drawn over any basemap. IDs must not start with `basemap`. */
 export interface OverlayStyle {
@@ -38,7 +39,6 @@ export function mergeOverlays(...overlays: OverlayStyle[]): OverlayStyle {
 }
 
 export const BACKGROUND_LAYER_ID = 'app/background';
-export const BACKGROUND_COLOR = '#f2f2f0';
 
 /**
  * Builds the complete style from an optional basemap and the application overlays. The map is
@@ -85,7 +85,7 @@ export function composeStyle(
       {
         id: BACKGROUND_LAYER_ID,
         type: 'background',
-        paint: { 'background-color': BACKGROUND_COLOR },
+        paint: { 'background-color': MAP_COLORS.background },
       },
       ...(quietBasemapTrails
         ? baseLayers.filter((layer) => layer.type !== 'symbol')

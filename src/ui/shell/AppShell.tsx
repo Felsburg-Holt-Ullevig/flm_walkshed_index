@@ -46,7 +46,8 @@ import { TestStationInputs } from '../locations/TestStationInputs';
 import { mergeOverlays } from '../map/compose-style';
 import type { BasemapState, LocationInteraction, MapController, MapViewport } from '../map/MapView';
 import { NetworkDisplayStatus } from '../map/NetworkDisplayStatus';
-import { NETWORK_COLOR, networkOverlay } from '../map/network-overlay';
+import { networkOverlay } from '../map/network-overlay';
+import { mapColorProperties } from '../map/palette';
 import { StationSelectionBox } from '../map/StationSelectionBox';
 import { useNetworkLayer } from '../map/use-network-layer';
 import { ExportResults } from '../results/ExportResults';
@@ -70,6 +71,7 @@ import { Modal } from '../workspace/Modal';
 import { ProjectMenu } from '../workspace/ProjectMenu';
 import { ResizeHandle } from '../workspace/ResizeHandle';
 import './workspace.css';
+import { isNarrow } from '../breakpoints';
 
 const NARROW_NOTICE_DISMISSED = 'flm-walkshed-index:narrow-notice-dismissed';
 
@@ -93,7 +95,6 @@ const stopCount = (n: number) => `${n} ${n === 1 ? 'stop' : 'stops'}`;
 const DEFAULT_SIDEBAR_WIDTH = 304;
 const DEFAULT_RESULTS_HEIGHT = 220;
 const DEFAULT_PROJECT_NAME = 'Untitled project';
-const isNarrow = () => window.matchMedia('(max-width: 48rem)').matches;
 const analysisTabs = [
   { id: 'stations', label: 'Add Stops' },
   { id: 'walksheds', label: 'Create Walksheds' },
@@ -767,6 +768,7 @@ export function AppShell() {
       : readyIds.filter((id) => !panelProps.debug.locations.find((row) => row.id === id)?.outdated);
   const bufferEligibleIds = moving ? [] : walkshed.bufferEligibleIds;
   const style = {
+    ...mapColorProperties(),
     '--workspace-sidebar': sidebarOpen ? `${Math.min(sidebarWidth, sidebarMax)}px` : '3.25rem',
     '--workspace-results': `${narrow ? resultsHeight : Math.min(resultsHeight, resultsMax)}px`,
     '--workspace-results-max': `${availableResultsHeight}px`,
@@ -1408,7 +1410,7 @@ export function AppShell() {
                   </p>
                   {layers.network && walkshed.panel.sourceUrl && (
                     <p>
-                      <span className="legend-network" style={{ background: NETWORK_COLOR }} />
+                      <span className="legend-network" aria-hidden="true" />
                       Pedestrian Network
                     </p>
                   )}

@@ -3,9 +3,11 @@
 export const KM_PER_MILE = 1.609344; // international mile
 export const FT_TO_KM = 0.0003048; // international foot
 export const M2_PER_ACRE = 4046.86;
+export const MIN_MINUTES = 1;
 export const MAX_MINUTES = 60;
 export const MIN_DISTANCE_MILES = 0.25;
 export const MAX_DISTANCE_MILES = 5;
+export const DEFAULT_DISTANCE_MILES = 0.5;
 export type BudgetMode = 'time' | 'distance';
 export const SNAP_MAX_FT = 500;
 // Written as a literal rather than SNAP_MAX_FT * FT_TO_KM so the snap limit is the
@@ -13,10 +15,14 @@ export const SNAP_MAX_FT = 500;
 export const SNAP_MAX_KM = 0.1524;
 export const GRID_REFERENCE_KM = 1.25;
 
-const MIN_SPEED_MPH = 0.5;
-const MAX_SPEED_MPH = 6;
-const MINUTES_ERROR = 'Enter whole minutes from 1 to 60.';
-const SPEED_ERROR = 'Enter a walking speed from 0.5 to 6 mph.';
+export const MIN_SPEED_MPH = 0.5;
+export const MAX_SPEED_MPH = 6;
+export const MIN_CROSSING_SEC = 0;
+export const MAX_CROSSING_SEC = 60;
+export const DEFAULT_CROSSING_SEC = 0;
+const MINUTES_ERROR = `Enter whole minutes from ${MIN_MINUTES} to ${MAX_MINUTES}.`;
+const SPEED_ERROR = `Enter a walking speed from ${MIN_SPEED_MPH} to ${MAX_SPEED_MPH} mph.`;
+const CROSSING_ERROR = `Enter crossing delay from ${MIN_CROSSING_SEC} to ${MAX_CROSSING_SEC} seconds.`;
 
 export interface ShapeSettingsFt {
   holeAcres: number;
@@ -51,10 +57,6 @@ export const WALKSHED_DEFAULTS: {
   crossing: { majorSec: 0, minorSec: 0 },
   flattenOverlaps: false,
 };
-
-export const BAND_COLORS: readonly string[] = ['#1e40af', '#3b82f6', '#93c5fd'];
-export const FILL_OPACITY = 0.3;
-export const STREETS_COLOR = '#16a34a';
 
 /** The worker represents distance budgets as equivalent minutes at the default speed. */
 export function maxBudgetMinutes(mode: BudgetMode = 'time'): number {
@@ -114,7 +116,7 @@ export function parseMinutes(
 ): { ok: true; value: number } | { ok: false; error: string } {
   const trimmed = text.trim();
   const value = Number(trimmed);
-  if (!/^\d+$/.test(trimmed) || value < 1 || value > MAX_MINUTES) {
+  if (!/^\d+$/.test(trimmed) || value < MIN_MINUTES || value > MAX_MINUTES) {
     return { ok: false, error: MINUTES_ERROR };
   }
   return { ok: true, value };
@@ -136,6 +138,18 @@ export function parseSpeed(
   const value = trimmed === '' ? Number.NaN : Number(trimmed);
   if (!Number.isFinite(value) || value < MIN_SPEED_MPH || value > MAX_SPEED_MPH) {
     return { ok: false, error: SPEED_ERROR };
+  }
+  return { ok: true, value };
+}
+
+/** Street crossing delay in whole seconds. */
+export function parseCrossingSeconds(
+  text: string,
+): { ok: true; value: number } | { ok: false; error: string } {
+  const trimmed = text.trim();
+  const value = Number(trimmed);
+  if (!/^\d+$/.test(trimmed) || value < MIN_CROSSING_SEC || value > MAX_CROSSING_SEC) {
+    return { ok: false, error: CROSSING_ERROR };
   }
   return { ok: true, value };
 }

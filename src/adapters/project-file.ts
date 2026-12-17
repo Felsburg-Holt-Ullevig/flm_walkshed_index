@@ -1,7 +1,16 @@
 import Ajv from 'ajv';
 import type { WorkspaceDocument } from '../application/workspace-document';
 import { inBounds } from '../domain/locations';
-import { MAX_DISTANCE_MILES, MIN_DISTANCE_MILES } from '../domain/walkshed/settings';
+import {
+  MAX_CROSSING_SEC,
+  MAX_DISTANCE_MILES,
+  MAX_MINUTES,
+  MAX_SPEED_MPH,
+  MIN_CROSSING_SEC,
+  MIN_DISTANCE_MILES,
+  MIN_MINUTES,
+  MIN_SPEED_MPH,
+} from '../domain/walkshed/settings';
 import { parseLayerUrl } from './featureserver/layer';
 
 const text = { type: 'string', maxLength: 10000 };
@@ -43,10 +52,10 @@ const stop = object(
 const budgetMode = { enum: ['time', 'distance'] };
 const settings = object({
   mode: budgetMode,
-  minutes: { type: 'integer', minimum: 1, maximum: 60 },
+  minutes: { type: 'integer', minimum: MIN_MINUTES, maximum: MAX_MINUTES },
   distanceMiles: { type: 'number', minimum: MIN_DISTANCE_MILES, maximum: MAX_DISTANCE_MILES },
-  speedMph: { type: 'number', minimum: 0.5, maximum: 6 },
-  crossingSeconds: { type: 'integer', minimum: 0, maximum: 60 },
+  speedMph: { type: 'number', minimum: MIN_SPEED_MPH, maximum: MAX_SPEED_MPH },
+  crossingSeconds: { type: 'integer', minimum: MIN_CROSSING_SEC, maximum: MAX_CROSSING_SEC },
   autoUpdate: { type: 'boolean' },
 });
 const crossing = object({ majorSec: numeric, minorSec: numeric });

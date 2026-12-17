@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FillFeature, LineFeature } from '../../application/walkshed/protocol';
+import { SCORE_COLORS } from '../map/palette';
 import {
   bandColorExpression,
-  SCORE_COLORS,
   scoreColor,
   scorePalette,
   WALKSHED_DOWNLOADED_LAYER_ID,
