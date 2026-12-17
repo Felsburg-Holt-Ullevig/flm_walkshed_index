@@ -1,5 +1,10 @@
 # Prototype overview
 
+Purpose: Summarizes in plain language what the offline prototype and browser experiments do and what their results mean.
+Status: Current
+Read when: Explaining the prototype to a reviewer or finding how to run and inspect it.
+Skip when: Implementing a change; use the architecture overview.
+
 The prototype turns a saved OpenStreetMap extract into a pedestrian network, follows that network from a test starting point, draws experimental bands around reached streets, and compares ways of assigning Census population to those bands.
 
 ## What works
@@ -21,7 +26,7 @@ The local demonstration passed developer inspection and a locked-environment rep
 
 ## User-defined origins
 
-The intended app accepts clicks or latitude/longitude points representing stations, stops or other locations. The initial rule connects to the nearest walkable segment position or node within 500 feet, charges no connecting time, and flags/rejects points without an eligible candidate. Exactly equal distances prefer the northernmost snap point. Successful snaps need no warning. See [decision 0011](decisions/0011-user-defined-origins-and-snapping.md). This coordinate-origin workflow is specified but not implemented in the browser harness.
+The intended app accepts clicks or latitude/longitude points representing stations, stops or other locations. The initial rule connects to the nearest walkable segment position or node within 500 feet, charges no connecting time, and flags/rejects points without an eligible candidate. Exactly equal distances prefer the northernmost snap point. Successful snaps need no warning. See [decision 0011](decisions/0011-user-defined-origins-and-snapping.md). The map application accepts points by map click or typed latitude and longitude (decision 0020); snapping follows decision 0017 for the experimental walkshed.
 
 ## Running and inspecting
 

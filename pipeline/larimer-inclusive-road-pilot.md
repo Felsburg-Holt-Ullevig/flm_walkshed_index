@@ -1,5 +1,10 @@
 # Larimer inclusive-road pilot authority
 
+Purpose: Defines the local Larimer inclusive-road pilot policy profile.
+Status: Current
+Read when: Changing or running the Larimer inclusive-road comparison.
+Skip when: Working on the default pedestrian policy.
+
 This local experimental profile is for the `larimer-inclusive-road-pilot-v1`
 comparison only. It is not the default pedestrian policy and is not an
 authoritative statewide methodology.

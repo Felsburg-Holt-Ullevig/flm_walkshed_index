@@ -1,5 +1,10 @@
 # Census ingestion implementation brief
 
+Purpose: Implementation brief for Task 5.5 Census sample ingestion and its recorded outcome.
+Status: Implemented
+Read when: Running, auditing or changing the `census-sample` command or its configuration.
+Skip when: Working on network extraction, routing or the browser UI.
+
 Task 5.5 status: the experiment and local sources are accepted; authenticated ingestion, both county joins and reopened outputs passed. Population is available for all 576 block groups; household/no-vehicle quartets were null throughout, so those indicators remain unavailable. See the local Task 5.5 closeout for execution evidence. Follow the [variable specification](census-variable-spec.md) and [spatial experiments](spatial-allocation-spec.md); this task does not implement spatial allocation.
 
 ## Configuration and execution

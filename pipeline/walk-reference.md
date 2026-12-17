@@ -1,5 +1,10 @@
 # Offline walk-tile reference tests
 
+Purpose: Describes offline reference tests comparing reconstructed walk tiles with the source graph.
+Status: Current
+Read when: Running or changing walk-tile reference comparisons.
+Skip when: Working on tile building only, without reference checks.
+
 These local experimental references compare a reconstructed tile network with its
 unpartitioned source graph. They are separate from the final product routing
 engine. [Decision 0012](../docs/decisions/0012-plan-a-reference-tests.md) records the

@@ -1,5 +1,10 @@
 # Walk tiles version 0: reader guide
 
+Purpose: Reader guide for the walk-tile version 0 file format.
+Status: Current
+Read when: Reading or reconstructing a network from walk-tile files.
+Skip when: Working on tile-building internals.
+
 A walk-tile release stores a pedestrian network as UTF-8 JSON files. Load the
 manifest first, then the network tiles it lists. The routing engine is separate:
 these files supply segment geometry, lengths and allowed directions. They contain

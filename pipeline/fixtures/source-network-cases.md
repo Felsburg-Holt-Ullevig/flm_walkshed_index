@@ -1,5 +1,10 @@
 # Synthetic source-network cases
 
+Purpose: Lists the synthetic source-network cases and required results for `source-network-1` extraction.
+Status: Implemented
+Read when: Writing or checking extractor and exporter tests for source-preservation behavior.
+Skip when: Working on routing, Census or browser code.
+
 Task 2.1 reviewed design cases for `source-network-1`. These are hand-specified source-preservation expectations, not approved analytical benchmarks or executable tests. Task 2.2 must encode them as tiny synthetic OSM fixtures and exercise the actual extraction path. Coordinates below use EPSG:4326; extraction bbox is [0,0,2,2], core [0.5,0.5,1.5,1.5], expanded [-1,-1,3,3]. Each case is independent. Unspecified tags are empty; listed ways have `highway=residential` unless stated otherwise. No relations unless listed.
 
 | Case | Source records | Required result |

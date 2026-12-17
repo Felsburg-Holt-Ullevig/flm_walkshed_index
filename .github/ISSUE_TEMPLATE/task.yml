@@ -16,6 +16,13 @@ body:
     validations:
       required: true
   - type: textarea
+    id: governing-docs
+    attributes:
+      label: Governing documents
+      description: Briefs, decision records, contracts or specifications that govern this task, beyond the reading route in docs/README.md. Leave blank if the route is enough.
+    validations:
+      required: false
+  - type: textarea
     id: acceptance
     attributes:
       label: Acceptance evidence

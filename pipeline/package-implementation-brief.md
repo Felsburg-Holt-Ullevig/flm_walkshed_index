@@ -1,6 +1,9 @@
 # Experimental package implementation briefs
 
-Status: Task 5.1 contract accepted; Task 5.2 local packaging, full offline validation and synthetic-only CI implemented. The regional package reuses accepted, hash-verified frozen upstream artifacts. Task 5.3 implements the runtime adapter and has local synthetic Chromium evidence; Gate 5A developer acceptance is pending. No public release or Census work is authorized by this brief.
+Purpose: Implementation briefs for network package contract, packaging and browser loading (Tasks 5.1 to 5.3).
+Status: Implemented. Task 5.1 contract accepted; Task 5.2 local packaging, full offline validation and synthetic-only CI implemented. The regional package reuses accepted, hash-verified frozen upstream artifacts. Task 5.3 implements the runtime adapter and has local synthetic Chromium evidence; Gate 5A developer acceptance is pending. No public release or Census work is authorized by this brief.
+Read when: Checking how package building and runtime loading were specified.
+Skip when: Working on Census or source-extraction code.
 
 ## Packaging and orchestration boundary
 

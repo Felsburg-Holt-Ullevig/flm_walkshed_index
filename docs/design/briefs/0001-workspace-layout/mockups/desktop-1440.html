@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference mockup: Desktop 1440 × 900 — Points Loaded</title>
+<!-- Static design reference for brief 0001. Not application code. Drawn in Inter for layout
+     only; the application uses the CDOT Trebuchet MS stack. Purple numbered circles are
+     annotation callouts keyed to annotations.html and must not be implemented. -->
+<style>
+body{margin:0}
+a{color:#001970}a:hover{color:#001970}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f172a;font:500 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.btn-p{background:#001970;border-color:#001970;color:#fff}
+.ib{width:36px;padding:0;justify-content:center}
+.co{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:10px;background:#6d28d9;color:#fff;font:700 11px Inter,sans-serif;flex:none}
+.mapgrid{background-color:#e8ecef;background-image:linear-gradient(#dde3e8 1px,transparent 1px),linear-gradient(90deg,#dde3e8 1px,transparent 1px);background-size:48px 48px}
+</style>
+</head>
+<body>
+<div style="width:100%;height:900px;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#0f172a;background:#f8fafc;font-size:14px">
+
+<header style="height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 16px;background:#001970;color:#fff;border-bottom:4px solid #e57200">
+<h1 style="margin:0;font-size:17px;font-weight:600;white-space:nowrap">First/Last Mile Walkshed Index</h1>
+<div style="display:flex;align-items:center;gap:8px"><div style="width:320px;height:36px;background:#fff;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 10px;box-sizing:border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" aria-label="Search places" placeholder="Search places" style="border:none;outline:none;flex:1;min-width:0;font:14px Inter,sans-serif"></div><span class="co" title="Note 8">8</span></div>
+<span style="font-size:12px;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:999px;padding:2px 8px;white-space:nowrap">Development Preview</span>
+<span class="co" title="Note 1">1</span>
+<div style="flex:1"></div>
+<nav aria-label="Help and documentation" style="display:flex;align-items:center;gap:20px;font-size:14px"><button type="button" style="background:none;border:none;padding:0;color:#fff;font:14px Inter,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer">Help</button><a href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/methodology.md" target="_blank" rel="noopener" style="color:#fff;text-underline-offset:3px">Methodology</a><a href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/prototype-overview.md" target="_blank" rel="noopener" style="color:#fff;text-underline-offset:3px">User Guide</a></nav>
+</header>
+
+<div style="flex:1;display:flex;min-height:0">
+
+<aside aria-label="Analysis steps" style="width:360px;flex:none;background:#fff;border-right:1px solid #e2e8f0;overflow:auto;display:flex;flex-direction:column">
+
+<section style="border-bottom:1px solid #e2e8f0">
+<div style="display:flex;align-items:center;gap:10px;padding:14px 16px 10px">
+<span style="width:24px;height:24px;border-radius:12px;background:#001970;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span>
+<h2 style="margin:0;font-size:15px;font-weight:600">Points</h2>
+<span class="co" title="Note 2">2</span>
+<div style="flex:1"></div>
+<button class="btn ib" type="button" aria-label="Collapse Points" aria-expanded="true" style="border:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+</div>
+<div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+<button class="btn btn-p" type="button" aria-pressed="false" style="height:40px;padding:0 16px;font-weight:600;font-size:14px;box-shadow:0 1px 2px rgba(15,23,42,.25)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add Point</button>
+<button class="btn" type="button">Add by Coordinates</button>
+<span class="co" title="Note 3">3</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<label for="flt" style="font-size:12px;font-weight:500;color:#334155">Filter Points</label>
+<div style="display:flex;gap:8px;align-items:center">
+<input id="flt" type="search" placeholder="Name" style="flex:1;height:34px;box-sizing:border-box;border:1px solid #64748b;border-radius:6px;padding:0 10px;font:13px Inter,sans-serif">
+<span style="font-size:12px;color:#475569;white-space:nowrap">3 of 3 points</span>
+<span class="co" title="Note 4">4</span>
+</div>
+</div>
+<ol style="list-style:none;margin:0;padding:0;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
+<li style="display:flex;align-items:center;gap:10px;padding:8px 6px 8px 10px;border-bottom:1px solid #e2e8f0">
+<span style="width:22px;height:22px;border-radius:11px;background:#001970;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">1</span>
+<div style="flex:1;min-width:0"><div style="font-weight:500;font-size:13px">Point A</div><div style="font-size:12px;color:#475569">39.75330, −105.00020</div></div>
+<button class="btn ib" type="button" aria-label="Actions for Point A" style="border:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+</li>
+<li style="display:flex;align-items:center;gap:10px;padding:8px 6px 8px 7px;border-bottom:1px solid #e2e8f0;background:#eef0f8;border-left:4px solid #e57200" aria-current="true">
+<span style="width:22px;height:22px;border-radius:11px;background:#001970;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">2</span>
+<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px">Point B <span style="font-weight:500;color:#001970;font-size:11px">· Selected</span></div><div style="font-size:12px;color:#475569">39.74390, −104.98720</div></div>
+<button class="btn ib" type="button" aria-label="Actions for Point B" style="border:none;background:transparent"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+</li>
+<li style="display:flex;align-items:center;gap:10px;padding:8px 6px 8px 10px">
+<span style="width:22px;height:22px;border-radius:11px;background:#001970;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">3</span>
+<div style="flex:1;min-width:0"><div style="font-weight:500;font-size:13px">Point C</div><div style="font-size:12px;color:#475569">39.73150, −104.99900</div></div>
+<button class="btn ib" type="button" aria-label="Actions for Point C" style="border:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+</li>
+</ol>
+<div style="display:flex;gap:6px;align-items:center">
+<button class="btn" type="button">Undo</button>
+<button class="btn" type="button" disabled style="color:#64748b">Redo</button>
+<div style="flex:1"></div>
+<button class="btn" type="button" style="color:#b91c1c;border-color:#fecaca">Clear All</button>
+</div>
+</div>
+</section>
+
+<section style="border-bottom:1px solid #e2e8f0">
+<div style="display:flex;align-items:center;gap:10px;padding:14px 16px 10px">
+<span style="width:24px;height:24px;border-radius:12px;background:#001970;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span>
+<h2 style="margin:0;font-size:15px;font-weight:600">Walkshed Settings</h2>
+<span class="co" title="Note 5">5</span>
+<div style="flex:1"></div>
+<button class="btn ib" type="button" aria-label="Collapse Walkshed Settings" aria-expanded="true" style="border:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+</div>
+<div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<label for="wt" style="font-size:12px;font-weight:500;color:#334155">Walk Time</label>
+<div style="display:flex;align-items:center;gap:10px">
+<input type="range" min="1" max="60" value="15" aria-label="Walk time" style="flex:1;accent-color:#001970">
+<input id="wt" type="text" inputmode="numeric" value="15" style="width:52px;height:34px;box-sizing:border-box;border:1px solid #64748b;border-radius:6px;text-align:right;padding:0 8px;font:13px Inter,sans-serif">
+<span style="font-size:13px;color:#475569">min</span>
+</div>
+</div>
+<button class="btn" type="button" aria-expanded="false" style="justify-content:space-between;border-style:dashed;color:#334155">Advanced Settings · 2.8 mph <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<button class="btn btn-p" type="button" style="height:40px;justify-content:center;font-weight:600">Generate Walksheds</button>
+</div>
+</section>
+
+<section style="border-bottom:1px solid #e2e8f0">
+<div style="display:flex;align-items:center;gap:10px;padding:14px 16px">
+<span style="width:24px;height:24px;border-radius:12px;background:#cbd5e1;color:#334155;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span>
+<div style="flex:1"><h2 style="margin:0;font-size:15px;font-weight:600;color:#334155">Index Analysis</h2></div>
+<span class="co" title="Note 6">6</span>
+</div>
+</section>
+
+<div style="flex:1"></div>
+<div style="border-top:1px solid #e2e8f0;padding:8px 16px;display:flex;align-items:center;gap:8px">
+<button class="btn" type="button" aria-expanded="false" style="border:none;padding:0;color:#475569"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Developer Settings</button>
+<span class="co" title="Note 7">7</span>
+</div>
+</aside>
+
+<div style="flex:1;display:flex;flex-direction:column;min-width:0">
+<section class="mapgrid" style="flex:1;position:relative;overflow:hidden" aria-label="Map">
+<div style="position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:12px;color:#64748b;pointer-events:none">Map area — basemap not drawn</div>
+
+
+
+<div role="status" style="position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#001970;color:#fff;font-size:13px;padding:8px 14px;border-radius:999px;display:flex;align-items:center;gap:8px">Showing all 3 points. <span class="co" title="Note 10">10</span></div>
+
+<div style="position:absolute;top:16px;right:16px;display:flex;align-items:flex-start;gap:8px">
+<span class="co" title="Note 9">9</span>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;flex-direction:column;background:#fff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,.12)">
+<button class="btn ib" type="button" aria-label="Zoom in" style="border:none;border-radius:0;border-bottom:1px solid #e2e8f0">+</button>
+<button class="btn ib" type="button" aria-label="Zoom out" style="border:none;border-radius:0">−</button>
+</div>
+<button class="btn ib" type="button" aria-label="Zoom to All Points" style="box-shadow:0 1px 3px rgba(15,23,42,.12)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/></svg></button>
+<button class="btn ib" type="button" aria-label="Map Layers" aria-expanded="false" style="box-shadow:0 1px 3px rgba(15,23,42,.12)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+</div>
+</div>
+
+<div style="position:absolute;left:38%;top:34%;width:28px;height:28px;border-radius:14px;background:#001970;border:2px solid #fff;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.3)">1</div>
+<div style="position:absolute;left:55%;top:46%;width:34px;height:34px;border-radius:17px;background:#001970;border:3px solid #fff;outline:3px solid #e57200;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center">2</div>
+<div style="position:absolute;left:55%;top:46%;margin:-30px 0 0 44px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:600">Point B</div>
+<div style="position:absolute;left:44%;top:63%;width:28px;height:28px;border-radius:14px;background:#001970;border:2px solid #fff;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.3)">3</div>
+
+<div style="position:absolute;left:16px;bottom:16px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px;box-shadow:0 1px 3px rgba(15,23,42,.12)">
+<div style="display:flex;align-items:center;gap:8px"><strong style="font-size:12px">Legend</strong><span class="co" title="Note 11">11</span></div>
+<div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:7px;background:#001970;border:2px solid #fff;outline:1px solid #94a3b8"></span>Point</div>
+<div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;border-radius:7px;background:#001970;border:2px solid #fff;outline:2px solid #e57200"></span>Selected Point</div>
+<div style="display:flex;align-items:center;gap:8px;color:#475569"><span style="width:16px;height:12px;border:1.5px solid #94a3b8;background:#f1f5f9"></span>Walkshed (Not Yet Generated)</div>
+</div>
+
+<div style="position:absolute;right:16px;bottom:12px;display:flex;align-items:center;gap:12px;font-size:11px;color:#334155">
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px"><span style="width:80px;height:5px;border:1.5px solid #334155;border-top:none"></span>0.5 mi</div>
+<span style="background:rgba(255,255,255,.85);padding:2px 6px">Basemap: State of Colorado OIT (provisional)</span>
+</div>
+</section>
+
+<div style="height:44px;flex:none;border-top:1px solid #cbd5e1;background:#fff;display:flex;align-items:center;gap:10px;padding:0 16px">
+<button class="btn" type="button" disabled aria-expanded="false" style="border:none;padding:0;color:#475569"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg><strong style="color:#334155">Results</strong></button>
+<span style="font-size:13px;color:#475569">Appear here after you generate walksheds.</span>
+<span class="co" title="Note 12">12</span>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,5 +1,10 @@
 # Local GeoPackage FeatureServer
 
+Purpose: Explains the local GeoPackage FeatureServer helper program.
+Status: Current
+Read when: Running or changing the local FeatureServer helper.
+Skip when: Working on code that does not use a local GeoPackage.
+
 A small program that lets the app read street lines from a GeoPackage file
 (`.gpkg`) on your own computer. It answers the same kind of web requests as an
 ArcGIS "FeatureServer", so the app can treat your file like an online street
@@ -49,7 +54,7 @@ digits and `_` replaced by `_`. Layer 0 is the first line layer.
 
 1. In the project folder, run `pnpm dev` (run `pnpm install` once first).
 2. Open `http://127.0.0.1:5173/` in your browser.
-3. Open **Walksheds → Set street source…**.
+3. Open **Developer Settings → Set Street Source…**.
 4. Paste the Layer 0 address and choose **Save**.
 
 Keep the server window open while you use the app.

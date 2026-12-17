@@ -1,6 +1,6 @@
 # 0016. Remove the "Add at center" button
 
-Status: Accepted for the prototype; keyboard alternative pending
+Status: Accepted for the prototype; keyboard alternative added by [0020](0020-add-points-by-coordinates.md)
 Date: 2026-11-30
 
 ## Context

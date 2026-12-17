@@ -1,96 +1,32 @@
 # Architecture overview
 
-Updated: December 8, 2026. Status: required concept workflows (decision 0024), following the stage-one analysis workspace (decision 0022) with retained map/data integration; experimental browser walkshed polygons from a street layer served by a FeatureServer (decision 0017), alongside: browser map shell with a provisional State of Colorado basemap, browser foundation plus offline source inspection, synthetic-verified extraction/GeoPackage export, supervised synthetic KMZ review packages, experimental pedestrian classification and graph assembly, browser package loading/reachability, and synthetic-verified Census ingestion wiring. Gate 2 is accepted for its documented prototype scope. Pedestrian policy 0.3 now incorporates the accepted kerb refinement for a general pedestrian walkshed; prior 0.2 evidence is historical. Task 5.1's package contract, fixture and provisional limits are accepted; Task 5.2 builds validated ignored local releases. Task 5.3 computes source-node reachability in a browser worker; Gate 5A is accepted for the synthetic local workflow. Task 5.5 completed authenticated local Census ingestion after method/source acceptance: 576 block groups joined with zero mismatches, and both vintage-specific GeoPackages reopened successfully. Population is available; all requested household/no-vehicle fields were null and remain unavailable. Regional analytical promotion remains pending.
+Purpose: Describes the implemented structure, data flow, dependencies and deployment behavior of the application and offline pipeline.
+Status: Current
+Read when: Planning or changing project structure, data flow, adapters, workers or deployment.
+
+Updated: December 11, 2026. Status: workspace refresh implemented with local point uploads, sortable walkshed results, developer-only sample index values and local project files. The browser still generates experimental walkshed polygons from a configured FeatureServer street layer (decision 0017) and shows a provisional State of Colorado basemap. The separate offline prototype supports source inspection, synthetic-verified extraction and GeoPackage export, supervised synthetic KMZ review, experimental pedestrian classification and graph assembly, browser package loading and reachability, and synthetic-verified Census ingestion wiring. Gate 2 is accepted for its documented prototype scope. Pedestrian policy 0.3 now incorporates the accepted kerb refinement for a general pedestrian walkshed; prior 0.2 evidence is historical. Task 5.1's package contract, fixture and provisional limits are accepted; Task 5.2 builds validated ignored local releases. Task 5.3 computes source-node reachability in a browser worker; Gate 5A is accepted for the synthetic local workflow. Task 5.5 completed authenticated local Census ingestion after method/source acceptance: 576 block groups joined with zero mismatches, and both vintage-specific GeoPackages reopened successfully. Population is available; all requested household/no-vehicle fields were null and remain unavailable. Regional analytical promotion remains pending.
 
 ## Implemented structure
 
-The default React workspace retains the accepted muted blues and map dimensions.
-A full-width workflow bar switches among Add Stops, Create Walksheds, and Run
-Index Analysis while retaining the shared map. Add Stops includes local CSV,
-GeoJSON, KML and zipped-shapefile import with validation preview, duplicate
-review, atomic append/replace and undo. Create Walksheds exposes editing and
-draft moves for existing stops through the same location history and result
-invalidation paths. Zoom and fit sit above the map scale. Pan and selection stay
-in the upper-left toolbar across the three steps.
-Map creation and coordinate editing, explicit draft moves, place-search confirmation,
-resizable panels, independent network display and keyboard alternatives remain.
-The Denver, Steamboat Springs and Granby test-station controls are available in
-both development and production builds; switching examples preserves custom stations.
+The workspace header uses a grey background and a provisional CDOT logo served from the application base path. Muted blue identifies interface controls. Navy identifies header text, keyboard focus and numbered point outlines and labels. Numbered points use a white fill. [Decision 0024](docs/decisions/0024-grey-header-cdot-logo-and-muted-blue-accent.md) records the palette and selection treatment.
 
-Developer Settings occupies the sidebar footer across all three steps. The street
-source accepts an optional session-only HTTPS token for both the analysis worker
-and the independent network display. The worker reports traffic for the current
-source and the production service worker measures basemap traffic. These counters
-and credentials are excluded from version 1 project files. The sample index
-starts enabled for concept review and can be disabled in Developer Settings.
-
-The local development search reads named street intersections prepared from
-the configured pedestrian GeoPackage. It can also read a local address index.
-The browser only requests local index files and requires an explicit station
-confirmation. Development indexes are excluded from production builds. See
-DEVELOPER.md for coverage and preparation.
-
-The pedestrian display has no minimum zoom after walkshed generation. Visible
-polygon envelopes are grouped where they overlap and queried separately to avoid downloading gaps between
-distant stations, with the existing shared page/feature/cache limits. A status bar
-below Generate Walksheds starts immediately with generation and shows Developing
-pedestrian network throughout worker processing, display retrieval and map
-preparation, followed by readiness. Numeric worker messages are omitted from the
-ordinary panel; developer diagnostics retain them. The solid indicator travels left to right,
-flowing fully off the right edge before re-entering from the left. It disappears
-after the first successful load for that source and generated walkshed scope;
-panning refreshes data silently without restarting the indicator. Manual map
-navigation also dismisses an unfinished initial indicator, while retrieval continues
-without claiming readiness. Dismissal follows a generation token established
-before geometry exists, so later display stages cannot restart a dismissed bar.
-A new source or generation starts a new initial load. Reduced-motion users see a
-static indicator while developing. It has no counters or
-extra details. Error and empty-view messages remain in the map notice. The bar
-does not estimate a percentage or affect analysis-worker progress.
-
-Time/Distance, crossing delay and automatic updates after the first run feed the existing
-experimental geometry worker through validated settings. Without a configured
-street source, clearly labeled illustrative shapes support concept review.
-An optional developer-local GeoPackage setting starts the read-only loopback
-FeatureServer alongside Vite and supplies its first line layer as the default.
-The configured local source takes precedence at startup. Developer Settings in
-the sidebar can override it for the current tab. Production builds exclude the local default.
-Index Analysis is a separate initiated stage using labeled samples across the
-0–100 range. Samples depend on station identity and eligibility.
-Configure Walksheds offers spatial export after generation. The bottom results
-panel appears once index results are available.
-Comparison, sortable scores, independent export selection, map score display,
-overlap picking and Station Detail share one persistent map workspace. An
-explicit illustrative buffer is offered for confirmed absent nearby network,
-never for retrieval failure. Settings associated with retained results remain
-available in project files and export metadata. Cancellation preserves valid prior results.
-
-File adapters own station/transit imports, XLSX/CSV/SHP/GeoJSON generation and
-bounded AJV validation for local concept project files. Project New/Open/Save
-preserves inputs, saved geometry/results and presentation state, with unsaved-work
-protection and no automatic browser recovery. Saved source URLs are identity
-metadata and are not silently adopted for network access. Export snapshots
-preserve subset scores/ranks and identify unavailable method/data vintages.
-See [decision 0024](docs/decisions/0024-required-concept-workflows.md) for format,
-dependency and methodological limits. Earlier stage-one deferrals are historical.
-
-The independent `?view=network-review` harness, offline Python preparation,
-experimental routing packages and Census ingestion retain their existing
-contracts and approval boundaries. No regional analytical promotion is implied.
+This is one code repository containing a React + TypeScript + Vite web scaffold and an isolated Python package for offline data preparation. The map workspace includes a header with place search, Project, Help, Methodology and User Guide. The analysis sidebar contains Add Points, Create Walksheds, Run Index Analysis and Developer Settings. Users place points on the map, type coordinates, or choose local CSV, GeoJSON or KML files. The file adapter reads and validates file structure in the browser, the domain checks coordinate bounds and possible duplicates, and the dialog previews records before submitting a single undoable add or replace action. [Decision 0025](docs/decisions/0025-point-file-upload.md) records formats and limits. Points keep their assigned number across edits, deletion of other points, undo and reload. Confirming Clear All removes points and derived walkshed and index results and starts numbering at 1. Undo restores points and the previous numbering sequence. Browser storage version 2 records each number and migrates version 1 without changing saved names. The Project menu reads and writes a versioned local JSON file containing the project name, numbered points and visible walking settings. Loading validates all inputs before replacing the project, resets point history and derived results, and leaves the street source in Developer Settings. [Decision 0027](docs/decisions/0027-local-project-files-for-inputs.md) records the file boundary. Point numbers are display labels. Internal point IDs identify points in the application. See [decision 0022](docs/decisions/0022-stable-point-numbers.md). Point rows show the marker and name, and the point action menu starts in-row renaming or opens the shared coordinate form above the list. The Points list has a six-row scroll area on desktop and follows the page in the stacked layout. The desktop sidebar scrolls independently and has a full-height, pointer- and keyboard-operable resize divider. Its width is kept in page state. In the stacked layout the map stays pinned while the page scrolls. Map overlays provide zoom, fit, layer visibility, a legend and status messages. The Walking basemap mutes Interstate shields, omits city dots, and shows major streets from zoom 11.2 and local street lines from zoom 13.5 when present in the source tiles. The default label preset shows local street names from zoom 14. A Results drawer summarizes walkshed generation and opens to a sortable table of current points. The desktop drawer can be dragged open from its collapsed top edge. Its caret opens a preview of up to six rows. Both desktop resize bars reset on double-click or Enter. The table compares each point and the active settings with the last run signature and shares selection with the list and map. Developer Settings enables the Run Index Analysis step for session-only sample values. The UI generates them from eligible point IDs, keeps them in memory against the last walkshed run ID, and displays them in the Results table. The map keeps neutral walkshed colours. [Decision 0026](docs/decisions/0026-sample-index-values-for-interface-testing.md) records the development scope. The experimental network-review harness remains available at `?view=network-review`. The harness fetches a user-selected package through a validated adapter and computes source-node reachability and partial source intervals in a dedicated worker. The local review server exposes only a small synthetic package. The browser computes experimental walkshed polygons only from the configured street layer (not from prepared network packages); it does not compute population or scores. A separate local experimental GIS workflow now builds corridor comparisons and passes geometry measurements to pure TypeScript allocation functions. The Python package validates its environment/configuration, samples local OSM and Census files, inventories local sources, extracts an inventory-linked source subset, exports canonical records to an inspectable GeoPackage, produces supervised KML/KMZ review packages with companion source evidence, and classifies canonical ways and referenced nodes under the accepted experimental pedestrian policy. The evaluator is pure Python; its source adapter streams audit layers and reconciled summaries without using geometry. A separate graph adapter consumes the classification and canonical sources to build and verify directed arcs and GIS views. Task 5.5 adds a strict Census API/cache adapter, quartet normalization, county geometry validation, one-to-one ACS join checks and separate local Census outputs. Extraction, GeoPackage export, KMZ export, pedestrian classification, graph assembly and Census ingestion wiring have synthetic test coverage. The accepted local OSM hash is pinned in an ignored run configuration. A fresh regional inventory, extraction and GeoPackage export have completed; all 23 delivered regional cases passed by developer report; Gate 2 is accepted with documented limitations. Census/catalog hashes are authorized and pinned in an ignored local configuration.
 
 ```text
 index.html -> src/main.tsx -> src/ui/App.tsx -> shell/AppShell.tsx (default)
                                                 -> network-review/NetworkReview.tsx (?view=network-review)
-                              + styles.css
+                              + styles/ (tokens, base, controls, layout, overlays, features)
 
-src/ui/map/                  MapLibre wrapper, style composition and independent viewport pedestrian-network display
-src/ui/locations/            station inputs, coordinate editor and dot-marker overlay with enlarged pointer targets
-src/ui/workspace/            modal dialog, local Project menu and accessible panel resizing
-src/ui/results/              illustrative index lifecycle, comparison/detail, transit inputs and exports
-src/adapters/station-file.ts local station-file parsing, projection and runtime validation
-src/adapters/project-file.ts closed concept-project validation and downloads
-src/adapters/results-export.ts XLSX/CSV/shapefile/GeoJSON and ZIP packaging
-src/ui/shell/workspace.css   stage-one workspace layout and component styles
+src/ui/layout/               shell, steps, menus, messages and results drawer
+src/ui/results/              sortable per-point results and session-only sample index
+src/ui/project/              Project menu, dialogs and input replacement workflow
+src/adapters/project-file.ts versioned local project files, input validation and download
+src/ui/icons.tsx              shared SVG icons
+src/domain/coordinates.ts     typed latitude/longitude parsing and validation
+src/domain/point-import.ts    point candidate rules and duplicate coordinate comparison
+src/adapters/point-file.ts    bounded local CSV, GeoJSON and KML readers
+src/ui/map/                  MapLibre wrapper, style composition (basemap + application overlays)
+src/ui/locations/            points step, coordinate form and numbered-marker overlay
 src/ui/search/               place search combobox
 src/domain/place-search.ts   place-name matching and ranking
 src/adapters/places-index.ts validated loading of the shipped place-name file for search
@@ -99,17 +35,17 @@ src/adapters/storage/        validated, versioned browser storage of locations
 src/adapters/basemaps/       basemap registry; OIT vector style adapter and OIT dynamic map service tiles;
                              style variants (muted, dark, high contrast, minimal, walking, tinted), walkshed
                              label preset and place-name layers
-src/ui/walkshed/            user settings, separate developer tools, state hook and map overlays
+src/ui/walkshed/            Walkshed Settings step, Developer Settings, state hook and overlays (fill and debug street lines)
 src/application/walkshed/   worker protocol, worker client, build engine and square store for background street downloads
 src/workers/walkshed.ts     module worker: street downloads, graph build and polygon calculation off the page's main thread
-src/adapters/featureserver/ FeatureServer client (paged queries, runtime validation), street conversion and bounded display-network cache
+src/adapters/featureserver/ FeatureServer client (paged queries, runtime validation) and street-layer conversion
 src/adapters/storage/walkshed-source-store.ts  street-source address kept per browser
 src/domain/walkshed/        pure snapping, graph, shortest-path flood, sampling, contouring and result modules
 src/domain/prefetch-grid.ts fixed square grid used to plan background street downloads
 tools/featureserver/        local read-only FeatureServer for a GeoPackage, fixture builder and 20 server checks (developer tool, not part of the app)
 public/fonts/                self-hosted Noto Sans label glyphs (SIL OFL)
 public/data/                 place-label points built by scripts/build-place-labels.mjs (Census, USGS GNIS, OpenStreetMap)
-public/sw.js                 service worker caching basemap responses between visits (production builds)
+public/sw.js                 service worker caching basemap responses between visits and counting basemap traffic (production builds)
 
 src/domain/                  pure source-node shortest paths, source interval union, allocation totals and paired rates
 src/adapters/                bounded package loading, shared schema validation, identity checks and worker coordination
@@ -120,9 +56,9 @@ pipeline/tests/              Python config/runtime/GIS/inventory/extraction/expo
 data/                        small-fixture/catalog policy documented; datasets pending
 ```
 
-Experimental walkshed polygons (dependency and runtime): `@turf/*` packages pinned at exactly 7.5.1 supply the geometry operations. Analytical operations run in a separate worker chunk; the page also uses the existing buffer package to prepare the display-only network boundary. The page owns the settings, drawing and timing; the worker downloads street lines, builds the graph and returns band polygons and, on request, reachable street lines. The map shows them as two overlays added through style composition: a fill beneath basemap labels and a debug street-line layer that is off by default. The concept may retain these geometry results in a local project file and automatically rerun initiated stages after valid committed changes (decision 0024). Full record and limits: [decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md).
+Experimental walkshed polygons (dependency and runtime): `@turf/*` packages pinned at exactly 7.5.1 supply the geometry operations and are imported only by worker-side code, so the worker is a separate chunk downloaded when the page first starts it. The page owns the settings, drawing and timing; the worker downloads street lines, builds the graph and returns band polygons and, on request, reachable street lines. The map shows them as two overlays added through style composition: a fill beneath basemap labels and a debug street-line layer that is off by default. Results are not stored and nothing recalculates automatically. Full record and limits: [decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md).
 
-`AGENTS.md` is the shared agent policy. `CLAUDE.md` imports it. `DEVELOPER.md` is the human workflow guide; `docs/requirements.md` lists requirements by ID; `docs/validation.md` is the shared verification matrix. Detailed local planning reports are excluded from Git pending publication review.
+`AGENTS.md` is the shared agent policy. `CLAUDE.md` imports it. `DEVELOPER.md` is the human workflow guide; `docs/requirements.md` lists requirements by ID; `docs/validation.md` is the shared verification matrix and `docs/validation-records.md` holds task-specific evidence. `docs/README.md` indexes every guidance document and gives agents a reading route per task type; `src/domain/`, `src/ui/`, `pipeline/` and `docs/design/` carry short scoped `AGENTS.md` files ([decision 0029](docs/decisions/0029-documentation-headers-and-reading-routes.md)). Detailed local planning reports are excluded from Git pending publication review.
 
 Public change descriptions and comments use neutral technical language focused on outcomes, rationale, verification, and limitations. The shared policy and PR checklist define that writing standard.
 
@@ -133,9 +69,9 @@ Public change descriptions and comments use neutral technical language focused o
 - TypeScript is strict, with unchecked-index and exact-optional-property checks. It emits no sibling JavaScript files.
 - TypeScript checks run under three configurations: browser app (`tsconfig.json`), build tooling (`tsconfig.node.json`), and domain modules without DOM or Node APIs (`tsconfig.domain.json`).
 - `pnpm build` typechecks and generates static output in `dist/`. The build uses relative asset paths (`base: './'`), suitable for root or subdirectory hosting; `BASE_PATH` overrides it for a host requiring an absolute base. The relative base must be checked on the eventual host.
-- The sidebar and Help dialog show the short commit identifier of the build.
+- The page footer shows the short commit identifier of the build.
 - Local development and build previews bind to loopback on ports 5173 and 4173.
-- GitHub CI installs from the frozen lockfile, lints, and runs the production build. Deployment to the Pages preview runs only after verification succeeds and publishes the verified build. Actions are pinned to verified commit revisions.
+- GitHub CI installs from the frozen lockfile, lints, checks documentation conventions (`pnpm docs:check`, `scripts/docs-check.mjs`), and runs the production build. Deployment to the Pages preview runs only after verification succeeds and publishes the verified build. Actions are pinned to verified commit revisions.
 - Offline preparation uses a separate `pipeline/` Python package and a hash-locked Windows x86-64 / CPython 3.12.14 environment. Its `doctor`, bounded `smoke`, full `inventory`, pinned `extract`, `export`, `earth-export`, `classify`, and `graph` commands validate local setup, GIS round-trips, source hashes, archive integrity, Census identifiers, OSM counts, source-network references, inspection layers, and experimental pedestrian classifications. Earth export preserves IDs/tags/coordinates/references, applies explicit size limits, reopens and reconciles KML, and promotes only validated packages under process-tree timeout/RSS supervision. The graph command builds and validates an experimental directed multigraph. The Task 4.4 runner traverses accepted frozen graphs and writes diagnostic reachability evidence. Task 5.2's `pipeline/tools/package_network.py` validates the accepted raw OSM hash and frozen upstream reports, builds JSON/GIS/QA/attribution packages, applies the shared schemas plus cross-file checks, and atomically promotes new ignored release IDs. The package is a source-node diagnostic with coverage unestablished; no browser feature or complete-coverage guarantee is implied. Large raw and generated GIS files remain ignored.
 
 ## Boundaries for subsequent work
@@ -194,7 +130,7 @@ Move from A to B or C only through a decision record backed by measured evidence
 
 ## Where user data travels
 
-Local file parsing stays in the browser. Basemap tile requests tell the State of Colorado and ArcGIS Online which map areas a user views; they carry no station coordinates. Label fonts and place-name points are served with the application. A service worker stores basemap responses in the browser's cache storage for up to seven days. Geocoding and geometry-based service queries send locations to the external service. Walkshed builds send location-area rectangles (small latitude/longitude squares around each location, also downloaded in the background once a street source is set) to the street server whose address the user configured, so that server learns which areas are being analysed; the address is stored only in the user's browser. See [decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md). Do not describe the workflow as local-only when network calls carry analytical inputs.
+Local file parsing stays in the browser. Basemap tile requests tell the State of Colorado and ArcGIS Online which map areas a user views; they carry no station coordinates. Label fonts and place-name points are served with the application. A service worker stores basemap responses in the browser's cache storage for up to seven days, and counts basemap requests and bytes for Developer Settings; it passes requests to the alternate raster basemap host straight to the network after counting them. Geocoding and geometry-based service queries send locations to the external service. Walkshed builds send location-area rectangles (small latitude/longitude squares around each location, also downloaded in the background once a street source is set) to the street server whose address the user configured, so that server learns which areas are being analysed; the normalized layer address is saved in the browser's local storage. The optional ArcGIS token stays in page and worker memory until reload, tab closure, replacement or clearing. It travels only in the authorization header of HTTPS requests to the configured layer for metadata and street queries. Authenticated requests bypass browser caches and the service worker, reject redirects, and use controlled error messages that omit raw service text. [Decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md) covers street-source requests, and [decision 0023](docs/decisions/0023-session-only-arcgis-street-source-tokens.md) covers credential handling. Do not describe the workflow as local-only when network calls carry analytical inputs.
 
 ## Provisional direction and open decisions
 
@@ -238,34 +174,3 @@ and synthetic behavior on 3.12.10. Historical local results retain their recorde
 ## Accepted Census definitions
 
 [Decision 0013](docs/decisions/0013-census-indicator-definitions-and-deferred-methods.md) records the accepted initial Census indicator definitions and source geographies. Density remains contextual; spatial allocation, derived uncertainty, mixed-geography station aggregation and scoring methods remain deferred. These specifications do not change the historical ingestion allowlist or implemented data flow.
-
-## Separate team-review hosting
-
-Static team-review snapshots can also be hosted with Sites independently of the
-GitHub Pages deployment. On the design integration branch, Pages publishing requires a manual CI run on that branch and successful frontend and offline pipeline checks. A successful main deployment can replace the demonstration at the same URL. Source remains on a GitHub feature branch;
-the separately published artifact is built with that source commit identifier.
-Hosting manifests and archives stay in ignored `output/`. This adds no application
-runtime dependency, public data release, or automatic deployment on source push.
-Developer-local street services are excluded from production builds. The main
-integration and GitHub Pages protection rules remain unchanged.
-
-## Sites pedestrian-network hosting
-
-A separate Sites Worker under `tools/network-host/` serves a read-only subset of
-the FeatureServer protocol from immutable R2 spatial partitions. A standard-library
-Python preparer preserves whole source lines and IDs from the local GeoPackage;
-checksummed manifests bind them to its source hash. The browser's existing
-FeatureServer adapter and analysis worker consume this service unchanged.
-Production prototype builds default to the Colorado compact pedestrian network
-on ArcGIS Online. `FLM_PUBLIC_NETWORK_URL` can override that default with a
-validated HTTPS FeatureServer layer at build time.
-Raw data, partition releases, hosting manifests and deployment archives stay in
-ignored local directories. See decision 0025 for identity, activation, attribution,
-coverage and prototype limits; this does not establish authoritative methodology.
-
-
-Pedestrian display loading retains the union of complete cached areas and a
-stable deduplicated street collection. Panning fetches only uncovered rectangles
-and reuses existing map geometry on cache hits. The bounded cache retains up to
-24 regions and 50,000 source records; source identity, cancellation and failure
-handling remain independent of the analysis worker (decision 0023 amendment).

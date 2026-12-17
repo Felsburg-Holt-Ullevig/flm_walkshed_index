@@ -1,6 +1,6 @@
 # 0017. Experimental browser walkshed polygons from a FeatureServer street layer
 
-Status: Accepted for experimental development (developer approval, 2026-12-04)
+Status: Accepted for experimental development; display colours superseded by [0021](0021-neutral-walkshed-fill-with-outline.md) and download limits by [0028](0028-parallel-street-downloads.md)
 Date: 2026-12-04
 
 ## Context
@@ -11,6 +11,7 @@ Developers need to see walkshed polygons around user-placed locations before the
 **Source.**
 - One FeatureServer line layer, entered as an address of the form `…/FeatureServer/<n>` with no query or fragment.
 - The address is stored per browser (`localStorage`, key `flm-walkshed-index:walkshed-source`), never in a shared file. There is no default source.
+- Optional credentials for secured layers follow [decision 0023](0023-session-only-arcgis-street-source-tokens.md).
 - Fields: `highway` is required. `name`, `sidewalk`, `footway`, `way_id`, `from_node_id` and `to_node_id` are optional; missing optional fields are reported in the Debug section.
 - Every line is walkable; no class-based blocking.
 

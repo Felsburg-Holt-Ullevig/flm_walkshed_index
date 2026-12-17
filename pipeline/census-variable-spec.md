@@ -1,6 +1,10 @@
 # Census sample specification
 
-Version: `census-sample-proposal-1`. Status: accepted for the local experiment on November 5, 2026. Gate 5A is accepted by developer report. This document specifies Task 5.5; it does not authorize authoritative indicators, scores, source repinning or publication.
+Version: `census-sample-proposal-1`.
+Purpose: Specifies the Census sample dataset, variables, geography and handling rules for Task 5.5.
+Status: Current. Accepted for the local experiment on November 5, 2026. Gate 5A is accepted by developer report. This document specifies Task 5.5; it does not authorize authoritative indicators, scores, source repinning or publication.
+Read when: Changing or reviewing Census variables, vintages, denominators or sample counties.
+Skip when: Working on network extraction or routing that does not use Census inputs.
 
 ## Dataset and sample
 

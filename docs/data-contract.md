@@ -1,10 +1,12 @@
 # Data contract status and boundaries
 
+Purpose: Records the status and boundaries of the data products and contracts between the offline pipeline and the browser.
+Status: Current. Offline source and internal graph contracts are implemented experimentally. The developer accepted the [version 1 experimental package schemas](../contracts/network-package/v1/README.md), synthetic expectations and provisional limits. Task 5.2 implements offline packaging, full Python schema/cross-file validation, local promotion and synthetic CI. Task 5.3 implements synthetic browser loading and source-node reachability; Gate 5A is accepted. Regional analytical promotion remains blocked.
+Read when: Changing a network package, allocation or Census contract, or loading prepared data in the browser.
+
 The [Larimer GeoPackage](../pipeline/larimer-compact.md) is a local GIS
 derivative with line and node layers, source IDs, and optional original OSM
 way tags. The browser package uses its separately versioned manifest and schema.
-
-Status: offline source and internal graph contracts are implemented experimentally. The developer accepted the [version 1 experimental package schemas](../contracts/network-package/v1/README.md), synthetic expectations and provisional limits. Task 5.2 implements offline packaging, full Python schema/cross-file validation, local promotion and synthetic CI. Task 5.3 implements synthetic browser loading and source-node reachability; Gate 5A is accepted. Regional analytical promotion remains blocked.
 
 ## Separate products
 
@@ -48,6 +50,10 @@ compatibility is promoted beyond the local concept.
 
 The first implementation should use a small reproducible fixture with provenance. Preparation tests and app-loader tests must exercise the same sample product. Refer to [methodology](methodology.md) and [validation](validation.md) before defining a schema.
 
+## Local project inputs
+
+The browser-only `flm-walkshed-project` version 1 file records name, numbered WGS 84 points, walk time in minutes, and walking speed in mph. The runtime validator shares point rules with browser storage and ignores unrecognized fields in version 1. The format carries a save timestamp and application commit label. Street sources, access tokens, derived results, and view state are excluded. The file is separate from the cross-language network and analysis contracts. [Decision 0027](decisions/0027-local-project-files-for-inputs.md)
+
 ## Offline source-network prototype
 
 The [source-network-1 contract](../pipeline/source-network-contract.md) is the authority for the prototype raw regional subset and derived GeoPackage inspection layers. It preserves string source IDs, full raw tags and ordered way references; source connectivity is never inferred from geometric crossings. Its node-in-bbox selection retains complete selected highway ways but does not establish complete routes or intersection-complete coverage. Relations are retained with explicit unresolved-member diagnostics and no interpretation.
@@ -85,26 +91,4 @@ units, zero-area source polygons and unsupported weights fail. Derived uncertain
 is not quantified. Unioned geometry must precede combined unique measurements.
 No Census fields or polygon URLs are added to the current browser manifest.
 
-
-## Local prototype readiness review (November 9, 2026)
-
-The local experiment supports cached Census ingestion, experimental 25/50-foot
-corridors and area/point allocation through pure TypeScript arithmetic. A separate
-locked-environment reproduction matched all four GIS layers exactly in CRS,
-geometry and attributes, and all allocation results. The earlier developer review
-passed nine inspection items, including limited Cherry Creek/railroad observations.
-The browser remains a synthetic source-node harness; it does not display Census
-allocations or establish regional capacity. Frozen routing stages were reused;
-a complete fresh source-to-release rebuild was not demonstrated in this pass.
-
-The inventory lineage was checked: the inventory run report and downstream
-extraction agree with the inventory file hash. A local handoff had mislabeled the
-report hash as the inventory hash; the labels were corrected without changing
-raw sources or generated artifacts. Gate 5B was accepted November 9, 2026 for the reproducible local experimental network and Census demonstration. Unknown
-network candidates, unsupported restrictions, unresolved relation members,
-unverified entrance, unestablished coverage, corridor spillover/gaps, missing
-household quartets and unquantified allocated uncertainty remain limitations.
-Task 5.7 recorded 473 Python, 16 TypeScript and eight Chromium tests passing,
-alongside schema/lint/build and package validation. The readiness review independently
-checked artifact hashes and exact GIS/allocation parity; it did not rerun all suites.
-No authoritative scores, production readiness or distribution approval follows.
+The dated local prototype readiness review (November 9, 2026) is recorded in [validation records](validation-records.md#local-prototype-readiness-review-november-9-2026).

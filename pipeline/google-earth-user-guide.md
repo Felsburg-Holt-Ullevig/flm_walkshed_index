@@ -1,6 +1,10 @@
 # Review the source network in Google Earth
 
-Date: November 3, 2026. Status: exporter and automated synthetic packages are available. The user has opened the synthetic packets in Google Earth browser and reports passing topology and diagnostic checks. The developer approved the revised description readability, completing Task 2.4c synthetic viewer usability.
+Date: November 3, 2026.
+Purpose: Plain-language guide for reviewing the exported source network in Google Earth.
+Status: Current. Exporter and automated synthetic packages are available. The user has opened the synthetic packets in Google Earth browser and reports passing topology and diagnostic checks. The developer approved the revised description readability, completing Task 2.4c synthetic viewer usability.
+Read when: Performing a Google Earth review of an inspection package.
+Skip when: Changing exporter code; use the technical specification instead.
 
 ## What you are reviewing
 

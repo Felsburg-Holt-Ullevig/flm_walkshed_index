@@ -1,7 +1,10 @@
 # Provisional pedestrian policy
 
 Version: `pedestrian-policy-0.3`. Scenario: `public-walk-experiment-0.3`.
-Status: accepted for experimental use by the developer, November 3, 2026, with imperial units required. No evaluator or routing graph is implemented by this document. Gate 2 source inspection is accepted with its documented limitations. This policy does not establish legal permission, safety, accessibility, or approved CDOT methodology.
+Purpose: Defines the accepted experimental pedestrian policy 0.3 rules.
+Status: Current. Accepted for experimental use by the developer, November 3, 2026, with imperial units required. The evaluator (Task 3.2) and graph builder (Task 3.3) apply these rules. Gate 2 source inspection is accepted with its documented limitations. This policy does not establish legal permission, safety, accessibility, or approved CDOT methodology.
+Read when: Changing or reviewing pedestrian eligibility, direction, barrier or cost rules.
+Skip when: Working on code that does not apply pedestrian rules.
 
 The companion [configuration](config/pedestrian-policy.example.toml) identifies the scenario and accepted experimental cost settings. This document is the rule authority; configuration must not introduce unreviewed overrides. A semantic rule change requires a new version and reviewed expectations. Existing source configuration, hashes, canonical data, and inspection products remain unchanged.
 
@@ -174,4 +177,4 @@ The developer accepted the kerb revision and clarified that the primary product 
 
 The only routing rule changed from 0.2 is exact `barrier=kerb`: this tag alone permits traversal, with B_KERB_PASS. Explicit access restrictions, locked nodes, other barriers, conditionals, indoor/level rules, directions, speed, units and relation blockers retain their previous behavior. In particular, `wheelchair=no` alone does not prohibit this general pedestrian scenario. An unrecognized spelling such as `barrier=Kerb` remains unknown. A kerb at a source junction neither creates nor merges node identities.
 
-This revision is accepted for experimental use, not authoritative CDOT methodology. The byte-preserved [0.2 policy](pedestrian-policy-0.2.md) and [0.2 configuration](config/pedestrian-policy-0.2.toml) retain the earlier evidence. The archived configuration is historical and is rejected by the current strict loader; use its recorded authority hash and archived policy when interpreting old runs. Fresh runs use policy 0.3 and the current configuration. Gate 3 remains a separate pending decision; accepting this revision does not accept complete regional walking analysis.
+This revision is accepted for experimental use, not authoritative CDOT methodology. The byte-preserved [0.2 policy](pedestrian-policy-0.2.md) and [0.2 configuration](config/pedestrian-policy-0.2.toml) retain the earlier evidence. The archived configuration is historical and is rejected by the current strict loader; use its recorded authority hash and archived policy when interpreting old runs. Fresh runs use policy 0.3 and the current configuration. Gate 3 is accepted for policy 0.3 with diagnostic limitations (see the [pipeline README](README.md)); accepting this revision does not accept complete regional walking analysis.
