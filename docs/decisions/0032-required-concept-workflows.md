@@ -1,6 +1,6 @@
 # 0032. Required concept workflows
 
-Status: Implemented for local interface review; analytical promotion pending
+Status: Implemented for local interface review; analytical promotion pending; saved stops and upload rules amended by [0034](0034-reconciled-analysis-workspace.md)
 Date: 2026-12-08
 
 The concept includes required input, settings, processing, comparison, detail,

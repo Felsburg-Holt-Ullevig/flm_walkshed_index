@@ -50,6 +50,18 @@ The design-integration workspace (decisions 0030 to 0032) is the base. The follo
 - Sample index values appear by default, so reviewers must read the illustrative status in captions and exports.
 - Some `main` refinements are not in this change: interstate shields, rail fading and trail easing on the basemap.
 
+## Dependencies
+
+This change brings three runtime dependencies to `main`, as recorded in decision 0032:
+
+- `shpjs` 6.2.0 (MIT) reads zipped shapefiles. It loads only when a ZIP is imported: 105.44 kB, 32.03 kB gzip.
+- `@mapbox/shp-write` 0.4.3 writes zipped-shapefile exports. Its package metadata says BSD-2-Clause and its installed licence has the BSD three-clause terms; keep all three conditions. It loads on demand: 147.02 kB, 51.28 kB gzip.
+- `fflate` 0.8.4 (MIT) packages ZIP and XLSX files.
+
+Notices for these libraries and their transitive dependencies (among them `proj4`, `jszip` under its MIT option, `pako` and the Apache-2.0 `but-unzip`) ship in `public/file-format-licenses.txt`.
+
+The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 900.16 kB (258.04 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
+
 ## Revisit when
 
 - The methodology owner approves index values or a buffer comparison rule.

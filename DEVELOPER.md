@@ -84,12 +84,12 @@ See [decision 0014](docs/decisions/0014-map-renderer-and-provisional-basemap.md)
 
 1. Start the local server for a street GeoPackage by following [`tools/featureserver/README.md`](tools/featureserver/README.md). Keep it running.
 2. Run `pnpm dev` and open `http://127.0.0.1:5173/`.
-3. Add points. Open **Developer Settings** at the foot of the side panel, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
-4. In **Create Walksheds**, set the walk time (speed is under **Advanced Settings**) and select **Generate Walksheds**. Changed inputs mark results out of date until the next run.
+3. Add stops. Open **Developer Settings** at the foot of the side panel, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
+4. In **Create Walksheds**, set the walk time or distance (speed and crossing delay are under **Optional Settings**) and select **Create Walksheds**. With automatic updates on, later changes regenerate the walksheds.
 
 For a secured ArcGIS Online test layer, enter the HTTPS layer address without query parameters. Paste a current token into **ArcGIS Access Token (optional)**. The app keeps the token in memory until reload, replacement or clearing; saving an empty field clears it. Remove authorization headers from any network capture before sharing it. [Decision 0023](docs/decisions/0023-session-only-arcgis-street-source-tokens.md) sets the credential policy.
 
-**Show Reachable Streets** and **Show Snap Connections** in Developer Settings draw dashed blue lines from points to their routing starts, for successful runs with a nonzero snap distance. The line is a diagnostic and adds no walk time.
+**Show Reachable Streets** and **Show Snap Connections** in Developer Settings draw dashed blue lines from stops to their routing starts, for successful runs with a nonzero snap distance. The line is a diagnostic and adds no walk time.
 
 ## Roles and review
 

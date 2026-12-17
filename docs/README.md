@@ -21,7 +21,7 @@ Read the route for the task, plus any documents the issue lists under "Governing
 
 | Task type | Read | Also check |
 |---|---|---|
-| Interface change | [Design guidelines](design/guidelines.md); [validation](validation.md) "Verification by change" and "Browsers and accessibility" | Decisions 0018–0027; the active brief if the issue names one |
+| Interface change | [Design guidelines](design/guidelines.md); [validation](validation.md) "Verification by change" and "Browsers and accessibility" | Decisions 0018–0024 and 0028–0034; the active brief if the issue names one |
 | Walkshed engine or street loading | [Architecture overview](../architecture_overview.md) "Runtime analysis options"; decisions [0017](decisions/0017-experimental-browser-walkshed-polygons.md) and [0028](decisions/0028-parallel-street-downloads.md) | Decisions 0011, 0021, 0023 |
 | Domain calculation or scoring | [Methodology](methodology.md); [validation](validation.md) "Analytical benchmark governance" | Decisions 0009–0013; [`src/domain/README.md`](../src/domain/README.md) |
 | Offline pipeline or network package | [Pipeline README](../pipeline/README.md); [data contract](data-contract.md); [network package contract](../contracts/network-package/v1/README.md) | [Pedestrian policy](../pipeline/pedestrian-policy.md); [routing graph contract](../pipeline/routing-graph-contract.md) |
