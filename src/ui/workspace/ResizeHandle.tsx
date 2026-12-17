@@ -29,7 +29,7 @@ export function ResizeHandle({
       onDoubleClick={onReset}
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-controls={controls}
-      aria-valuemin={min}
+      aria-valuemin={Math.min(min, value)}
       aria-valuemax={max}
       aria-valuenow={Math.round(value)}
       aria-valuetext={`${Math.round(value)} pixels`}

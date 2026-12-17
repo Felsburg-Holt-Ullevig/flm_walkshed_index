@@ -262,6 +262,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   const results = page.getByRole('region', { name: 'Walkshed Index Results Table' });
   await expect(comparison).toBeVisible();
   await expect(comparison.locator('thead .column-heading')).toHaveText([
+    'No.',
     'Stop',
     'Overall rank',
     'Overall Index Score',
@@ -276,7 +277,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
     comparison
       .getByRole('columnheader')
       .evaluateAll((headers) =>
-        headers.slice(2).map((header) => header.getBoundingClientRect().width),
+        headers.slice(3).map((header) => header.getBoundingClientRect().width),
       );
   const desktopWidths = await scoreWidths();
   expect(Math.max(...desktopWidths) - Math.min(...desktopWidths)).toBeLessThan(1);
@@ -1046,4 +1047,49 @@ test('keeps workflow settings at the sidebar footer and exposes actions on unsel
     'font-weight',
     await developer.evaluate((el) => getComputedStyle(el).fontWeight),
   );
+});
+
+test('results show stop numbers, follow map selection, mark out-of-date rows and reopen by drag', async ({
+  page,
+}) => {
+  await stations(page);
+  await generate(page);
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  const rows = page.locator('.comparison-table tbody tr');
+  await expect(rows.locator('td.score-overall').first()).not.toHaveText('Pending');
+  await expect(page.locator('.comparison-table thead th.frozen-number')).toContainText('No.');
+
+  // Sorting by number restores the order the stops were added in.
+  const numberHeading = page.getByRole('columnheader', { name: 'No.' });
+  await numberHeading.getByRole('button', { name: 'No.', exact: true }).click();
+  await expect(numberHeading).toHaveAttribute('aria-sort', 'ascending');
+  await expect(rows.locator('td.frozen-number')).toHaveText(['1', '2', '3']);
+
+  // Selecting a stop in the list opens its detail; back in the table its row stays selected.
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  await page.locator('#analysis-panel-stations .location-row').nth(2).click();
+  await expect(page.getByRole('region', { name: 'Stop Detail' })).toContainText('Station C');
+  await page.getByRole('button', { name: 'Back to comparison', exact: true }).click();
+  await expect(rows.nth(2)).toHaveAttribute('data-selected', 'true');
+  await expect(rows.nth(2)).toBeInViewport();
+
+  // Changing an input marks rows out of date until the results catch up.
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
+  await expect(rows.first()).toHaveAttribute('data-outdated', 'true');
+  await expect(rows.first()).not.toHaveAttribute('data-outdated', /.*/, { timeout: 15000 });
+
+  // Dragging the closed drawer upward opens it again.
+  const toggle = page.getByRole('button', { name: /Walkshed Index Results Table/ });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const handle = page.getByRole('separator', { name: 'Resize results panel' });
+  const box = await handle.boundingBox();
+  if (!box) throw Error('Missing results resize handle');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y - 220, { steps: 6 });
+  await page.mouse.up();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 });

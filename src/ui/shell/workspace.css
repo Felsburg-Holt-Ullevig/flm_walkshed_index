@@ -273,6 +273,7 @@
 }
 .workspace-results {
   --check-column-width: 36px;
+  --number-column-width: 56px;
   container-type: inline-size;
   flex: none;
   min-width: 0;
@@ -1632,7 +1633,7 @@
   flex-wrap: wrap;
 }
 .results-selection-count {
-  padding-inline-start: calc(var(--check-column-width) + 0.5rem);
+  padding-inline-start: calc(var(--check-column-width) + var(--number-column-width) + 0.5rem);
 }
 .workspace .results-selection-count button.compare-selected {
   border: 0;
@@ -1665,6 +1666,7 @@
   table-layout: fixed;
   min-width: calc(
     var(--check-column-width) +
+    var(--number-column-width) +
     var(--station-column-width) +
     var(--score-column-count) *
     var(--score-column-min)
@@ -1676,6 +1678,9 @@
 }
 .comparison-table :where(.check-column) {
   width: var(--check-column-width);
+}
+.comparison-table :where(.number-column) {
+  width: var(--number-column-width);
 }
 .comparison-table :where(.station-column) {
   width: var(--station-column-width);
@@ -1750,14 +1755,33 @@
   left: 0;
   z-index: 1;
 }
-.comparison-table :where(.frozen-name) {
+.comparison-table :where(.frozen-number) {
   position: sticky;
   left: var(--check-column-width);
+  z-index: 1;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-table :where(th.frozen-number .column-heading) {
+  white-space: nowrap;
+}
+.comparison-table :where(.frozen-name) {
+  position: sticky;
+  left: calc(var(--check-column-width) + var(--number-column-width));
   white-space: normal;
   z-index: 1;
 }
-.comparison-table :where(th.frozen-check, th.frozen-name) {
+.comparison-table :where(th.frozen-check, th.frozen-number, th.frozen-name) {
   z-index: 3;
+}
+/* Results computed from earlier inputs stay readable but are visibly set apart. */
+.comparison-table :where(tr[data-outdated] td:not(.frozen-check, .frozen-number, .frozen-name)) {
+  color: var(--workspace-muted);
+  font-style: italic;
+}
+.comparison-table :where(.outdated-tag) {
+  display: block;
+  color: #8a4b00;
+  font-size: 0.6875rem;
 }
 @container (min-width: 36rem) {
   .comparison-table :where(.score-rank, .score-overall) {
@@ -1765,10 +1789,19 @@
     z-index: 1;
   }
   .comparison-table :where(.score-rank) {
-    left: calc(var(--check-column-width) + var(--station-column-width));
+    left: calc(
+      var(--check-column-width) +
+      var(--number-column-width) +
+      var(--station-column-width)
+    );
   }
   .comparison-table :where(.score-overall) {
-    left: calc(var(--check-column-width) + var(--station-column-width) + var(--score-column-min));
+    left: calc(
+      var(--check-column-width) +
+      var(--number-column-width) +
+      var(--station-column-width) +
+      var(--score-column-min)
+    );
   }
   .comparison-table :where(th.score-rank, th.score-overall) {
     z-index: 3;

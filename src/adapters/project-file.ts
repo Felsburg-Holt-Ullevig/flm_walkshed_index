@@ -161,7 +161,9 @@ const schema = object({
     detailId: nullable(id),
     exportIds: array(id),
     mappedIndex: { enum: ['overall', 'component-0', 'component-1', 'component-2'] },
-    sortKey: { enum: ['name', 'rank', 'overall', 'component-0', 'component-1', 'component-2'] },
+    sortKey: {
+      enum: ['number', 'name', 'rank', 'overall', 'component-0', 'component-1', 'component-2'],
+    },
     sortDirection: { enum: ['ascending', 'descending'] },
     columns: {
       ...array({ enum: ['component-0', 'component-1', 'component-2'] }, 3),

@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment, useRef } from 'react';
+import { type CSSProperties, Fragment, useEffect, useRef } from 'react';
 import type { SavedWalkshed } from '../../application/walkshed/protocol';
 import type { Location } from '../../domain/locations';
 
@@ -80,33 +80,45 @@ export function ResultsPanel({
 
     const row = indexRows.find((row) => row.stationId === id);
 
-    return key === 'name'
-      ? (station?.name ?? '')
-      : key === 'rank'
-        ? rank(id)
-        : key === 'overall'
-          ? (row?.overall ?? null)
-          : (row?.components[Number(key.split('-')[1])] ?? null);
+    return key === 'number'
+      ? (station?.number ?? null)
+      : key === 'name'
+        ? (station?.name ?? '')
+        : key === 'rank'
+          ? rank(id)
+          : key === 'overall'
+            ? (row?.overall ?? null)
+            : (row?.components[Number(key.split('-')[1])] ?? null);
   };
 
+  // Ties and missing values fall back to stop number, so the order is always stable.
   const sorted = [...visibleStations].sort((a, b) => {
     const av = value(a.id, state.sortKey),
       bv = value(b.id, state.sortKey);
 
-    if (av === null) return bv === null ? 0 : 1;
-
-    if (bv === null) return -1;
+    if (av === null || bv === null)
+      return Number(av === null) - Number(bv === null) || a.number - b.number;
 
     const comparison =
       typeof av === 'number' && typeof bv === 'number'
         ? av - bv
         : String(av).localeCompare(String(bv));
 
-    return state.sortDirection === 'ascending' ? comparison : -comparison;
+    return (state.sortDirection === 'ascending' ? comparison : -comparison) || a.number - b.number;
   });
 
+  // A stop selected on the map scrolls into view in the table.
+  const selectedRow = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (selectedId) selectedRow.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selectedId]);
+
+  const walkshedOutdated = (id: string) =>
+    !running && !!statuses.find((row) => row.id === id)?.outdated;
+  const indexStale = state.stale && !state.running;
+
   const sort = (key: string, direction?: 'ascending' | 'descending') => {
-    const defaultDirection = key === 'name' ? 'ascending' : 'descending';
+    const defaultDirection = key === 'name' || key === 'number' ? 'ascending' : 'descending';
     const nextDirection =
       state.sortKey === key
         ? state.sortDirection === 'descending'
@@ -218,9 +230,11 @@ export function ResultsPanel({
       >
         <caption className="visually-hidden">
           {state.index ? 'Walkshed index comparison' : 'Geometry generation status by stop'}
+          {indexStale && ' (out of date)'}
         </caption>
         <colgroup>
           <col className="check-column" />
+          <col className="number-column" />
           <col className="station-column" />
           {showScores && <col span={COMPARISON_SUB_INDICES.length + 2} />}
         </colgroup>
@@ -242,6 +256,12 @@ export function ResultsPanel({
                 }
               />
             </th>
+            <SortableColumnHeader
+              className="frozen-number"
+              label="No."
+              direction={sortDirection('number')}
+              onSort={(direction) => sort('number', direction)}
+            />
             <SortableColumnHeader
               className="frozen-name"
               label="Stop"
@@ -278,7 +298,9 @@ export function ResultsPanel({
           {sorted.map((station) => (
             <tr
               key={station.id}
+              ref={selectedId === station.id ? selectedRow : undefined}
               data-selected={selectedId === station.id}
+              data-outdated={walkshedOutdated(station.id) || indexStale || undefined}
               onClick={(event) => {
                 if (!(event.target as Element).closest('.frozen-check, button'))
                   onHighlight(station);
@@ -309,6 +331,7 @@ export function ResultsPanel({
                   }
                 />
               </td>
+              <td className="frozen-number">{station.number}</td>
               <td className="frozen-name">
                 <button
                   type="button"
@@ -326,6 +349,7 @@ export function ResultsPanel({
                 >
                   {station.name}
                 </button>
+                {walkshedOutdated(station.id) && <span className="outdated-tag">Out of date</span>}
               </td>
               {showScores && (
                 <>

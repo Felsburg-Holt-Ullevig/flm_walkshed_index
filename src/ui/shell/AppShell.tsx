@@ -1354,30 +1354,36 @@ export function AppShell() {
           </div>
           {hasIndex && (
             <section className="workspace-results" aria-labelledby="results-heading">
-              {resultsOpen && (
-                <ResizeHandle
-                  axis="results"
-                  controls="geometry-results"
-                  min={150}
-                  max={availableResultsHeight}
-                  value={Math.min(resultsHeight, availableResultsHeight)}
-                  onReset={() => {
-                    if (concept.detailId) setDetailResized(true);
-                    setResultsHeight(Math.min(DEFAULT_RESULTS_HEIGHT, resultsMax));
-                  }}
-                  onChange={(height, startHeight) => {
-                    if (height < 100) {
-                      setResultsHeight(startHeight ?? resultsHeight);
-                      setResultsOpen(false);
-                      requestAnimationFrame(() => resultsToggle.current?.focus());
-                      return;
-                    }
-                    if (height < 150) return;
-                    if (concept.detailId) setDetailResized(true);
-                    setResultsHeight(height);
-                  }}
-                />
-              )}
+              {/* Dragging a closed drawer upward opens it; dragging it down closes it. */}
+              <ResizeHandle
+                axis="results"
+                controls="geometry-results"
+                min={150}
+                max={availableResultsHeight}
+                value={resultsOpen ? Math.min(resultsHeight, availableResultsHeight) : 0}
+                onReset={() => {
+                  if (concept.detailId) setDetailResized(true);
+                  setResultsHeight(Math.min(DEFAULT_RESULTS_HEIGHT, resultsMax));
+                  setResultsOpen(true);
+                }}
+                onChange={(height, startHeight) => {
+                  if (!resultsOpen) {
+                    if (height < 100) return;
+                    setResultsOpen(true);
+                    setResultsHeight(Math.max(150, height));
+                    return;
+                  }
+                  if (height < 100) {
+                    setResultsHeight(startHeight ?? resultsHeight);
+                    setResultsOpen(false);
+                    requestAnimationFrame(() => resultsToggle.current?.focus());
+                    return;
+                  }
+                  if (height < 150) return;
+                  if (concept.detailId) setDetailResized(true);
+                  setResultsHeight(height);
+                }}
+              />
               <header>
                 <h2 id="results-heading">
                   <button
