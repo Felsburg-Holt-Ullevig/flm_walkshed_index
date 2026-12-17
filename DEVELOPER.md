@@ -49,6 +49,7 @@ Run these from the repository root.
 | `pnpm format` | Applies automatic formatting and safe lint fixes |
 | `pnpm typecheck` | Reports TypeScript errors, if any, without emitting files |
 | `pnpm build` | Runs typechecking and creates `dist/` static assets |
+| `pnpm build:browser-test` | Same as `pnpm build`, without the default public pedestrian-network layer; use it before `pnpm test:browser` |
 | `pnpm preview` | Serves the built page at `http://127.0.0.1:4173/` until stopped |
 
 Both servers bind to the local computer on fixed ports. If a port is taken, find the process; do not stop an unrelated service. Do not open `index.html` from disk; Vite serves the TypeScript entry point.
@@ -72,7 +73,7 @@ See [decision 0014](docs/decisions/0014-map-renderer-and-provisional-basemap.md)
 
 ### Browser tests
 
-- `pnpm test:browser` serves `dist/`, so run `pnpm build` first.
+- `pnpm test:browser` serves `dist/`, so run `pnpm build:browser-test` first. A production `pnpm build` defaults to the live ArcGIS Online pedestrian layer, which the browser tests block.
 - The map shell tests replace the state services with local stand-ins.
 - To check the real services, run `pnpm build`, set `FLM_LIVE_SERVICES=1`, then run `pnpm test:browser tests/browser/live-basemap.spec.ts`. It reports whether each basemap loaded, the time taken and the hosts contacted. A failure there means a service problem, not an application regression.
 - `tests/browser/walkshed.spec.ts` starts the real Python local server on a synthetic fixture. It needs Python 3.9 or newer, with SQLite built with the R-tree module.
