@@ -33,7 +33,7 @@ import {
   WALKSHED_DEFAULTS,
 } from '../../domain/walkshed/settings';
 import type { MapController } from '../map/MapView';
-import { AUTO_UPDATE_DELAY_MS } from '../timing';
+import { AUTO_UPDATE_DELAY_MS, SAMPLE_BUILD_DELAY_MS } from '../timing';
 import type { DebugRunTiming, SourceFormError } from './DeveloperSettings';
 import { basemapUsageLine, dataText, sessionUsageLine } from './data-size';
 import { illustrativeReply } from './illustrative-run';
@@ -125,6 +125,8 @@ export function useWalkshed(
   const sourceForResults = useRef<string | null>(null);
   const restored = useRef(false);
   const buildingKey = useRef('');
+  /** Stop positions at the last Cancel; automatic updates wait until the stops change again. */
+  const autoPausedFor = useRef<string | null>(null);
   const minutes = parseMinutes(minutesText);
   const speed = parseSpeed(speedText);
   const [running, setRunning] = useState(false);
@@ -372,6 +374,7 @@ export function useWalkshed(
         (mode === 'distance' && distanceError)
       )
         return;
+      if (!automatic) autoPausedFor.current = null;
       const excluded = new Set(
         automatic
           ? run?.record.excludedIds?.filter((id) => locations.some((stop) => stop.id === id))
@@ -408,7 +411,7 @@ export function useWalkshed(
         reply = sourceUrl
           ? await getClient().build(runId, request)
           : await new Promise<BuildReply>((resolve) =>
-              setTimeout(() => resolve(illustrativeReply(runId, request)), 650),
+              setTimeout(() => resolve(illustrativeReply(runId, request)), SAMPLE_BUILD_DELAY_MS),
             );
       } catch (error) {
         if (latestRun.current !== runId) return;
@@ -506,6 +509,7 @@ export function useWalkshed(
 
   const buildRef = useRef(build);
   buildRef.current = build;
+  const stopsKey = JSON.stringify(locations.map(({ id, lng, lat }) => [id, lng, lat]));
   const analysisKey = JSON.stringify([
     locations.map(({ id, lng, lat }) => [id, lng, lat]),
     signatureInput(analysisSource, visibleMinutes, speedMph),
@@ -522,6 +526,7 @@ export function useWalkshed(
       !view.stale ||
       (state === 'error' && buildingKey.current === analysisKey) ||
       running ||
+      autoPausedFor.current === stopsKey ||
       (mode === 'time' && (!minutes.ok || !speed.ok || crossingError)) ||
       (mode === 'distance' && distanceError)
     )
@@ -532,6 +537,7 @@ export function useWalkshed(
     return () => clearTimeout(timer);
   }, [
     analysisKey,
+    stopsKey,
     state,
     running,
     run,
@@ -550,6 +556,7 @@ export function useWalkshed(
     setRunning(false);
     setState(run ? 'done' : 'idle');
     setStatus({ kind: 'idle', text: 'Build cancelled.' });
+    autoPausedFor.current = stopsKey;
     if (run) {
       sourceForResults.current = run.sourceUrl;
       const previous = run.settings;
@@ -563,7 +570,7 @@ export function useWalkshed(
       setCrossingText(String(previous.crossingSeconds));
       setCrossingSeconds(previous.crossingSeconds);
     }
-  }, [getClient, run]);
+  }, [getClient, run, stopsKey]);
 
   const clear = useCallback(() => {
     setGeneration((value) => value + 1);
@@ -915,7 +922,7 @@ export function useWalkshed(
       setCrossingText(String(nextSettings.crossingSeconds));
       setCrossingSeconds(nextSettings.crossingSeconds);
       if (savedRun) {
-        latestRun.current = savedRun.record.runId;
+        latestRun.current = Math.max(latestRun.current, savedRun.record.runId);
         setRun(savedRun);
         setFill(savedRun.reply.fill);
         setFillIds(

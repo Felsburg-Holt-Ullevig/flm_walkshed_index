@@ -21,7 +21,7 @@ import {
 } from '../../adapters/basemaps/registry';
 import { WALKING_TRAIL_COLOR } from '../../adapters/basemaps/variants';
 import { loadPlaceIndex } from '../../adapters/places-index';
-import { projectFingerprint } from '../../adapters/project-file';
+import { PROJECT_NAME_MAX_LENGTH, projectFingerprint } from '../../adapters/project-file';
 import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
 import type { WorkspaceDocument } from '../../application/workspace-document';
 import {
@@ -704,7 +704,7 @@ export function AppShell() {
       }
     : notice && {
         text: notice.text,
-        ...(notice.stops === 'undo' && undoChange(history)
+        ...(notice.stops === 'undo' && undoChange(history) && !moving
           ? { action: { label: 'Undo', run: undo } }
           : noticePlace && locations.length < MAX_LOCATIONS && !moving
             ? {
@@ -872,6 +872,7 @@ export function AppShell() {
                 className="project-name"
                 aria-label="Project Name"
                 placeholder="Add project name"
+                maxLength={PROJECT_NAME_MAX_LENGTH}
                 value={projectName}
                 onChange={(event) => setProjectName(event.currentTarget.value)}
               />
@@ -1758,8 +1759,8 @@ export function AppShell() {
             </li>
             <li>Choose a walking time and select Create Walksheds.</li>
             <li>
-              Review geometry on the map and use Export Walksheds to download it. Run the index to
-              open the results panel.
+              Review geometry on the map and use Export Results or Download Walksheds (GeoJSON) to
+              download it. Run the index to open the results panel.
             </li>
           </ol>
           <h3>Keyboard Shortcuts</h3>

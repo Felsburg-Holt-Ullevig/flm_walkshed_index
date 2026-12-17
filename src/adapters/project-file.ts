@@ -142,11 +142,14 @@ const run = object({
     }),
   }),
 });
+/** Longest project name the version 1 schema accepts. */
+export const PROJECT_NAME_MAX_LENGTH = 100;
+
 const schema = object({
   format: { const: 'flm-concept-project' },
   version: { const: 1 },
   appVersion: text,
-  name: { type: 'string', minLength: 1, maxLength: 100 },
+  name: { type: 'string', minLength: 1, maxLength: PROJECT_NAME_MAX_LENGTH },
   locations: object({
     locations: array(stop),
     nextNumber: { type: 'integer', minimum: 1, maximum: 1e9 },
@@ -203,12 +206,19 @@ const schema = object({
 });
 const validate = new Ajv({ allErrors: false }).compile<WorkspaceDocument>(schema);
 
-/** Session traffic counters are absent from the version 1 project schema. */
+/**
+ * Session traffic counters are absent from the version 1 project schema. The output is
+ * checked with the same validation as Open, so a saved file can always be reopened.
+ */
 export function serializeProject(data: WorkspaceDocument): string {
-  if (!data.run) return JSON.stringify(data);
-  const { reply } = data.run;
-  const { bytes: _bytes, transferBytes: _transferBytes, ...streets } = reply.streets;
-  return JSON.stringify({ ...data, run: { ...data.run, reply: { ...reply, streets } } });
+  let text = JSON.stringify(data);
+  if (data.run) {
+    const { reply } = data.run;
+    const { bytes: _bytes, transferBytes: _transferBytes, ...streets } = reply.streets;
+    text = JSON.stringify({ ...data, run: { ...data.run, reply: { ...reply, streets } } });
+  }
+  parseProject(text);
+  return text;
 }
 
 export function parseProject(text: string): WorkspaceDocument {

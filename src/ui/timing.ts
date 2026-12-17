@@ -10,3 +10,5 @@ export const PLACE_SEARCH_DELAY_MS = 200;
 export const SAMPLE_INDEX_DELAY_MS = 800;
 /** Length of map pans and eases when motion is allowed. */
 export const MAP_ANIMATION_MS = 350;
+/** Simulated run time of the illustrative walkshed build, so its progress state is visible. */
+export const SAMPLE_BUILD_DELAY_MS = 650;

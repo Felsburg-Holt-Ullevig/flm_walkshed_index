@@ -9,6 +9,9 @@ export interface ExportArtifact {
 }
 const xml = (value: unknown) =>
   String(value ?? '')
+    // XML 1.0 forbids these control characters; Excel rejects a workbook that contains them.
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

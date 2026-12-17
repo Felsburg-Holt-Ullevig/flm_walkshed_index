@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { WorkspaceDocument } from '../application/workspace-document';
 import { DEFAULT_WORKSPACE_SETTINGS, geometryInputs } from '../domain/walkshed/input-mode';
-import { parseProject, projectFingerprint } from './project-file';
+import { parseProject, projectFingerprint, serializeProject } from './project-file';
 import { buildResultArtifact, exportRows } from './results-export';
 import { readStationFile } from './station-file';
 import { readTransitFile } from './transit-file';
@@ -119,6 +119,24 @@ describe('concept workspace contracts', () => {
     expect(rows[0]?.lng).toBeCloseTo(-105, 8);
     expect(rows[0]).toMatchObject({ sourceId: '001', name: '=Station A', lat: 39.75 });
   });
+  it('strips XML-forbidden control characters from XLSX text', async () => {
+    const project = fixture();
+    const [first] = project.locations.locations;
+    if (first) first.name = 'Bell\u0007 Stop\u001F';
+    const file = await buildResultArtifact('xlsx', project, ['a'], ['a'], 'test');
+    const sheets = Object.entries(unzipSync(file.bytes))
+      .filter(([key]) => key.startsWith('xl/worksheets/'))
+      .map(([, bytes]) => strFromU8(bytes))
+      .join('');
+    expect(sheets).toContain('Bell Stop');
+    expect(sheets.includes('\u0007') || sheets.includes('\u001F')).toBe(false);
+  });
+
+  it('refuses to save a project that Open would reject', () => {
+    expect(parseProject(serializeProject(fixture())).name).toBe('Test project');
+    expect(() => serializeProject({ ...fixture(), name: 'x'.repeat(101) })).toThrow();
+  });
+
   it('validates transit values without replacing missing values by zero', async () => {
     const result = await readTransitFile(
       new File(['station_id,ridership\n001,\n002,0'], 'transit.csv'),
