@@ -26,7 +26,7 @@ const KIND_LABELS: Record<PlaceKind, string> = {
   municipality: 'City or town',
   community: 'Community',
   neighborhood: 'Neighborhood',
-  location: 'Your location',
+  location: 'Your stop',
   intersection: 'Intersection',
   address: 'Address',
 };

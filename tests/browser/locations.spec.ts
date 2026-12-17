@@ -221,7 +221,7 @@ test('searches shipped place names and user locations', async ({ page }) => {
 
   await importStation(page, 'Golden Test Stop', '39.755', '-105.221');
   await search.fill('Golden Test Stop');
-  await expect(options.first()).toContainText('Your location');
+  await expect(options.first()).toContainText('Your stop');
   await options.first().click();
   await expect(items(page).first()).toHaveAttribute('data-selected', 'true');
 

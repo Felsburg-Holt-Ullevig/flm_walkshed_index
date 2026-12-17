@@ -748,7 +748,7 @@ export function AppShell() {
       </div>
       {!noticeDismissed && (
         <div className="narrow-guidance">
-          For the full workspace, use a larger screen. Station controls remain available here.
+          For the full workspace, use a larger screen. Stop controls remain available here.
           <button
             type="button"
             aria-label="Dismiss larger-screen guidance"
@@ -1091,7 +1091,7 @@ export function AppShell() {
                     !locations.length
                       ? 'Add stops to select'
                       : moving
-                        ? 'Finish moving the station to select'
+                        ? 'Finish moving the stop to select'
                         : 'Select Multiple'
                   }
                   aria-pressed={boxSelecting}
@@ -1505,7 +1505,7 @@ export function AppShell() {
           <p>
             Use Upload File and Edit without interacting with the map. Resize panel separators with
             arrow keys; Home and End choose the limits. Escape cancels map placement or a draft
-            move. Ctrl+Z undoes station edits.
+            move. Ctrl+Z undoes stop edits.
           </p>
           <h3>Concept data</h3>
           <p>

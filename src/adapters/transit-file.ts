@@ -30,7 +30,7 @@ export async function readTransitFile(file: File): Promise<TransitDataset> {
       (text !== '' && (!Number.isFinite(Number(text)) || Number(text) < 0))
     )
       throw Error(
-        `Check station ID and value at row ${index + 2}. IDs must be unique; values must be nonnegative or blank.`,
+        `Check stop ID and value at row ${index + 2}. IDs must be unique; values must be nonnegative or blank.`,
       );
     ids.add(id);
     return { id, value: text === '' ? null : Number(text) };

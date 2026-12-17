@@ -86,7 +86,7 @@ export function parseStationCsv(csvText: string): StationCandidate[] {
 
 export function parseStationGeoJson(value: unknown): StationCandidate[] {
   if (!record(value) || value.type !== 'FeatureCollection' || !Array.isArray(value.features))
-    throw Error('Choose a GeoJSON FeatureCollection of station points.');
+    throw Error('Choose a GeoJSON FeatureCollection of stop points.');
   if (value.crs !== undefined && !JSON.stringify(value.crs).match(/4326|CRS84/i))
     throw Error('Convert the GeoJSON coordinates to WGS 84 (EPSG:4326) before uploading.');
   if (value.features.length > 2000) throw Error('Upload at most 2,000 source records at a time.');
@@ -129,7 +129,7 @@ function checkShapefileZip(bytes: ArrayBuffer): string {
   let size = 0;
   const files: string[] = [];
   if (count > 40 || count < 1)
-    throw Error('ZIP must contain a single station shapefile and its companion files.');
+    throw Error('ZIP must contain a single stop shapefile and its companion files.');
   for (let i = 0; i < count; i++) {
     if (offset + 46 > view.byteLength || view.getUint32(offset, true) !== 0x02014b50)
       throw Error('Invalid ZIP directory.');
@@ -150,9 +150,9 @@ function checkShapefileZip(bytes: ArrayBuffer): string {
     );
     offset = next;
   }
-  if (size > 20 * 1024 * 1024) throw Error('Expanded station files must be smaller than 20 MB.');
+  if (size > 20 * 1024 * 1024) throw Error('Expanded stop files must be smaller than 20 MB.');
   const shapes = files.filter((name) => name.endsWith('.shp') && !name.includes('__macosx'));
-  if (shapes.length !== 1) throw Error('ZIP must contain exactly one station shapefile.');
+  if (shapes.length !== 1) throw Error('ZIP must contain exactly one stop shapefile.');
   const base = shapes[0]?.slice(0, -4);
   if (!['.prj', '.dbf', '.shx'].every((extension) => files.includes(`${base}${extension}`)))
     throw Error(
@@ -163,7 +163,7 @@ function checkShapefileZip(bytes: ArrayBuffer): string {
 
 export async function readStationFile(file: File): Promise<StationCandidate[]> {
   if (file.size > MAX_STATION_FILE_BYTES)
-    throw Error('Station files must be 5 MB or smaller for this prototype.');
+    throw Error('Stop files must be 5 MB or smaller for this prototype.');
   const extension = file.name.split('.').at(-1)?.toLowerCase();
   let rows: StationCandidate[];
   if (extension === 'zip') {
@@ -209,11 +209,11 @@ export async function readStationFile(file: File): Promise<StationCandidate[]> {
         issue:
           points.length === 1 && place.getElementsByTagNameNS('*', 'MultiGeometry').length === 0
             ? null
-            : 'One Point per station is required.',
+            : 'One point per stop is required.',
       };
     });
   } else throw Error('Choose a zipped shapefile, GeoJSON, CSV or KML file.');
-  if (!rows.length) throw Error('No station records were found.');
+  if (!rows.length) throw Error('No stop records were found.');
   if (rows.length > 2000) throw Error('Upload at most 2,000 source records at a time.');
   return rows;
 }

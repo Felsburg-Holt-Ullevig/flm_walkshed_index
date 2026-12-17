@@ -64,7 +64,7 @@ describe('concept workspace contracts', () => {
           },
         }),
       ),
-    ).toThrow('station IDs');
+    ).toThrow('stop IDs');
     const changed = structuredClone(project);
     changed.view.mappedIndex = 'component-1';
     expect(projectFingerprint(changed)).toBe(projectFingerprint(project));
@@ -101,7 +101,7 @@ describe('concept workspace contracts', () => {
   it('writes a four-sheet XLSX with string cells and numeric scores', async () => {
     const file = await buildResultArtifact('xlsx', fixture(), ['a'], ['a'], 'test');
     const entries = unzipSync(file.bytes);
-    expect(strFromU8(entries['xl/workbook.xml'] ?? new Uint8Array())).toContain('Station results');
+    expect(strFromU8(entries['xl/workbook.xml'] ?? new Uint8Array())).toContain('Stop results');
     expect(Object.keys(entries).filter((key) => key.startsWith('xl/worksheets/'))).toHaveLength(4);
     expect(strFromU8(entries['xl/worksheets/sheet2.xml'] ?? new Uint8Array())).toContain(
       '<v>63</v>',

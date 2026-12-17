@@ -21,10 +21,10 @@ const steamboat = [
 ];
 
 const granby = [
-  { id: 'test-granby-1', name: 'Granby Station 1', lng: -105.92678, lat: 40.07335 },
-  { id: 'test-granby-2', name: 'Granby Station 2', lng: -105.93235, lat: 40.08471 },
-  { id: 'test-granby-3', name: 'Granby Station 3', lng: -105.94644, lat: 40.10164 },
-  { id: 'test-granby-4', name: 'Granby Station 4', lng: -105.9014, lat: 40.12225 },
+  { id: 'test-granby-1', name: 'Granby Stop 1', lng: -105.92678, lat: 40.07335 },
+  { id: 'test-granby-2', name: 'Granby Stop 2', lng: -105.93235, lat: 40.08471 },
+  { id: 'test-granby-3', name: 'Granby Stop 3', lng: -105.94644, lat: 40.10164 },
+  { id: 'test-granby-4', name: 'Granby Stop 4', lng: -105.9014, lat: 40.12225 },
 ];
 
 const denver = denverCoordinates.map(([lng, lat], index) => ({

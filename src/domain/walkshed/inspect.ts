@@ -17,7 +17,7 @@ export const REACH_TEXT: Record<StreetReach, string> = {
   reached: 'Reached: every vertex is within the walk time',
   partly: 'Partly reached: some vertices are within the walk time',
   'beyond-budget': 'Not reached: connected, but farther than the walk time',
-  'not-connected': 'Not reached: not connected to the streets reached from this location',
+  'not-connected': 'Not reached: not connected to the streets reached from this stop',
 };
 
 export interface EndNode {

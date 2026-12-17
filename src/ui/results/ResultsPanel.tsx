@@ -217,7 +217,7 @@ export function ResultsPanel({
         }
       >
         <caption className="visually-hidden">
-          {state.index ? 'Walkshed index comparison' : 'Geometry generation status by station'}
+          {state.index ? 'Walkshed index comparison' : 'Geometry generation status by stop'}
         </caption>
         <colgroup>
           <col className="check-column" />

@@ -314,7 +314,7 @@ export class WalkshedEngine {
     });
     const url = this.sourceUrl;
     if (url === null) return fail('No street source is set.', false);
-    if (request.locations.length === 0) return fail('Add at least one location.', false);
+    if (request.locations.length === 0) return fail('Add at least one stop.', false);
     try {
       const speed = request.walkSpeedMph;
       const budgets = activeBudgets(request.visibleMinutes, request.hiddenMinutes, request.mode);

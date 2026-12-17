@@ -468,14 +468,14 @@ export function useWalkshed(
       if (built === 0) {
         setStatus({
           kind: 'error',
-          text: `No walksheds built. Review the ${plural(rejected, 'station')} in the summary.`,
+          text: `No walksheds built. Review the ${plural(rejected, 'stop')} in the summary.`,
         });
       } else {
         setStatus({
           kind: 'done',
           text:
             `Built ${plural(built, 'walkshed')}.` +
-            (rejected > 0 ? ` ${plural(rejected, 'location')} rejected.` : ''),
+            (rejected > 0 ? ` ${plural(rejected, 'stop')} rejected.` : ''),
         });
       }
       console.table(

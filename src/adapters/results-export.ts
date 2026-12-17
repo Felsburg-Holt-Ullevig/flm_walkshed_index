@@ -23,7 +23,7 @@ export function exportSummary(project: WorkspaceDocument, ids: readonly string[]
   return [
     `Project: ${project.name}`,
     `Exported: ${new Date().toISOString()}`,
-    `Scope: ${ids.length} of ${project.locations.locations.length} stations`,
+    `Scope: ${ids.length} of ${project.locations.locations.length} stops`,
     `Geometry: ${project.run?.illustrative ? 'ILLUSTRATIVE CONCEPT SHAPES — not network analysis' : 'Experimental network geometry'}`,
     `Index: ${project.index ? 'ILLUSTRATIVE SAMPLE SCORES' : 'Not calculated'}`,
     `Settings: ${JSON.stringify(project.run?.settings ?? project.settings)}`,
@@ -33,7 +33,7 @@ export function exportSummary(project: WorkspaceDocument, ids: readonly string[]
     `App: ${project.appVersion}`,
     `Existing transit: ${project.transit.existing?.name ?? 'Not available'}`,
     `Forecast: ${project.transit.forecast?.name ?? 'Not available'}`,
-    'Station results may overlap. No combined unique population or area is calculated.',
+    'Stop results may overlap. No combined unique population or area is calculated.',
     'Export subsets retain the original illustrative comparison context.',
   ].join('\n');
 }
@@ -79,8 +79,8 @@ export function exportRows(
     });
 }
 export const RESULT_HEADERS = [
-  'Station ID',
-  'Station',
+  'Stop ID',
+  'Stop',
   'Longitude',
   'Latitude',
   'Overall rank (illustrative)',
@@ -170,7 +170,7 @@ export async function buildResultArtifact(
           name: 'Summary',
           rows: [['Analysis summary'], ...summary.split('\n').map((line) => [line])],
         },
-        { name: 'Station results', rows: [RESULT_HEADERS, ...rows] },
+        { name: 'Stop results', rows: [RESULT_HEADERS, ...rows] },
         {
           name: 'Settings',
           rows: [
@@ -198,7 +198,7 @@ export async function buildResultArtifact(
       properties: {
         station_id: station.sourceId ?? station.id,
         name: station.name,
-        geom_type: 'Station',
+        geom_type: 'Stop',
         status: eligibleIds.includes(station.id) ? 'Ready' : 'Not calculated',
       },
       geometry: { type: 'Point', coordinates: [station.lng, station.lat] },
@@ -239,7 +239,7 @@ export async function buildResultArtifact(
   const bytes = await zip(geojson, {
     outputType: 'uint8array',
     compression: 'STORE',
-    types: { point: 'stations', polygon: 'walksheds' },
+    types: { point: 'stops', polygon: 'walksheds' },
   });
   const files = unzipSync(bytes);
   files['Analysis summary.txt'] = strToU8(summary);

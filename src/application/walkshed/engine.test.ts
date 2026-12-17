@@ -223,7 +223,7 @@ describe('WalkshedEngine', () => {
     expect(budgetKm(displayedMinutes ?? 0, geometry.speedMph)).toBeCloseTo(5 * KM_PER_MILE);
     engine.dispose();
   });
-  it('needs a source and at least one location', async () => {
+  it('needs a source and at least one stop', async () => {
     const { engine, built } = setup(fakeClient());
     await engine.handle({ type: 'build', runId: 1, request: request([A]) });
     expect(built(1)).toMatchObject({
@@ -233,7 +233,7 @@ describe('WalkshedEngine', () => {
     });
     await engine.handle({ type: 'configure', url: URL_A });
     await engine.handle({ type: 'build', runId: 2, request: request([]) });
-    expect(built(2)).toMatchObject({ ok: false, error: 'Add at least one location.' });
+    expect(built(2)).toMatchObject({ ok: false, error: 'Add at least one stop.' });
     engine.dispose();
   });
 

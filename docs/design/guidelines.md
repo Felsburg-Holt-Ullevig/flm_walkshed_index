@@ -190,7 +190,7 @@ Use these before creating anything new. Each lives in `src/ui/layout/` unless no
 ## 8. Copy
 
 - **Terminology.**
-  - "Point" in the interface, for any user-defined origin ([decision 0019](../decisions/0019-point-as-the-interface-term.md)).
+  - "Stop" in the interface, for any user-defined origin ([decision 0033](../decisions/0033-stop-as-the-interface-term.md)).
   - "Add on Map", "Coordinates", "Upload File".
   - "Walkshed", "Walk Time", "Walking Speed (mph)".
   - "Generate" for running analysis; "Update" when re-running stale results.

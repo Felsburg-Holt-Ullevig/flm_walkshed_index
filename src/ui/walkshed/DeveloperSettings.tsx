@@ -284,10 +284,10 @@ export function DeveloperSettings(
           <p className="dev-basemap-usage hint">{debug.basemapLine}</p>
           {debug.locations.length > 0 && (
             <table className="dev-points">
-              <caption>Point Results</caption>
+              <caption>Stop Results</caption>
               <thead>
                 <tr>
-                  <th scope="col">Point</th>
+                  <th scope="col">Stop</th>
                   <th scope="col">Result and Details</th>
                 </tr>
               </thead>

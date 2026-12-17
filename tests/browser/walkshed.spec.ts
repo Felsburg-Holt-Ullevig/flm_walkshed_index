@@ -194,13 +194,13 @@ test('map notices stay beside the legend while panels and viewport shrink', asyn
   }
 });
 
-test('reports rejected locations and why', async ({ page }) => {
+test('reports rejected stops and why', async ({ page }) => {
   server = await startFeatureServer();
   await open(page, [A, B, R], server.layerUrl);
   await build(page).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2');
-  await expect(status(page)).toContainText('1 location(s) rejected');
+  await expect(status(page)).toContainText('1 stop(s) rejected');
   await openDebug(page);
   const row = debug(page).locator('tbody tr', { hasText: R.name });
   await expect(row).toContainText('No walkable street within 500 ft');
@@ -450,7 +450,7 @@ test('clicking a reachable street shows its details, which stay open for copying
   const card = inspector(page);
   await expect(card.getByRole('heading', { level: 2 })).toContainText('Street');
   await expect(card.locator('tr[data-reach="partly"]')).toContainText(
-    'The location snapped onto this street.',
+    'The stop snapped onto this street.',
   );
   await expect(card.getByRole('row', { name: 'highway footway' })).toBeVisible();
   await expect(card.getByRole('row', { name: 'name (null)' })).toBeVisible();

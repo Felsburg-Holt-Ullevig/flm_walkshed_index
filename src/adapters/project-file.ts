@@ -207,7 +207,7 @@ export function parseProject(text: string): WorkspaceDocument {
     !unique(value.locations.locations.map((row) => row.id)) ||
     value.locations.locations.some((row) => !inBounds(row.lng, row.lat))
   )
-    throw Error('Invalid station IDs or coordinates in project.');
+    throw Error('Invalid stop IDs or coordinates in project.');
   if (value.run) {
     const saved = value.run;
     if (saved.sourceUrl !== 'concept:illustrative' && !parseLayerUrl(saved.sourceUrl).ok)
@@ -227,7 +227,7 @@ export function parseProject(text: string): WorkspaceDocument {
           (!ids.has(row.properties.locationId) || excluded.has(row.properties.locationId)),
       )
     )
-      throw Error('Saved geometry does not match its station identities.');
+      throw Error('Saved geometry does not match its stop identities.');
     let points = 0;
     for (const feature of saved.reply.fill) {
       const polygons =

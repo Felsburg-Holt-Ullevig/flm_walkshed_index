@@ -98,7 +98,7 @@ export function StationUpload({
         </p>
         <a
           href="data:text/csv;charset=utf-8,id%2Cname%2Clongitude%2Clatitude%0A001%2CStation%20A%2C-105%2C39.753%0A"
-          download="station-template.csv"
+          download="stop-template.csv"
         >
           Download CSV template
         </a>
@@ -140,7 +140,7 @@ export function StationUpload({
           </p>
           <div className="upload-preview">
             <table>
-              <caption className="visually-hidden">Review station records before importing</caption>
+              <caption className="visually-hidden">Review stop records before importing</caption>
               <thead>
                 <tr>
                   <th>Include</th>
