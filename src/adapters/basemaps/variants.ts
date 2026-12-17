@@ -42,7 +42,7 @@ const OTHER_PUBLIC_LANDS =
 /** Walking focus: park fill, water, trail green, and how far rail is lightened. */
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
-const LAND_GREY = '#F0F0F0';
+const LAND_GREY = '#F5F5F5';
 /** Trail green at overview zooms, also used by the legend; trails lighten when zoomed in. */
 export const WALKING_TRAIL_COLOR = '#5FAF70';
 const TRAIL_GREEN = parseColor(WALKING_TRAIL_COLOR) as Rgba;

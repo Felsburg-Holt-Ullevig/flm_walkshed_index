@@ -14,6 +14,7 @@ In Walking focus:
 - **Interstate shields** use a quieter copy of the source sprite (slate and dusty red, same shape and route numbers). Below zoom 11, shields are at least 850 px apart. From zoom 11, the label preset's spacing applies.
 - **Rail** has no ties. Rail lines are pale grey at 35% of the source opacity through zoom 14.1, rising to 85% at zoom 16, where crossings matter for reading walkshed gaps. Rail lines still appear no earlier than the roads around them.
 - **Trails** are green `#5FAF70` at 1.8 times the published width through zoom 15, easing to `#8FC79B` at 1.2 times by zoom 17. A width already given as zoom stops is scaled by 1.8 without easing. This supersedes 0035's single colour and published width. The legend's Trails sample uses the overview green.
+- **Background** returns to 0015's `#F5F5F5` from the workspace's `#F0F0F0`.
 - Unchanged from 0035: local roads start no later than trails, and trail names stay dark green.
 
 ## Alternatives considered
@@ -25,7 +26,7 @@ In Walking focus:
 
 - Trails read as more prominent than local roads at overview zooms and settle close to road weight when zoomed in.
 - When the pedestrian network display is on, the existing quiet trail style still replaces these trail values.
-- Two other Walking focus differences from 0015 remain unrecorded and need review: the background is `#F0F0F0` rather than `#F5F5F5`, and building footprints start at zoom 14.
+- One other Walking focus difference from 0015 remains unrecorded and needs review: building footprints start at zoom 14.
 
 ## Revisit when
 
