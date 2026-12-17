@@ -255,6 +255,9 @@ input[type="checkbox"] {
   color: var(--text);
   cursor: pointer;
 }
+.notice-action {
+  margin-inline-start: 0.6rem;
+}
 .button-row button:hover:not(:disabled) {
   background: var(--surface-muted);
 }
@@ -481,6 +484,11 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 .map-area .map-canvas {
   position: absolute;
   inset: 0;
+}
+/* An arrow, not MapLibre's open hand, until a drag starts; MapLibre still shows grabbing.
+   Qualified so it outranks MapLibre's own rule. */
+.map-area .maplibregl-interactive:not(:active) {
+  cursor: default;
 }
 .maplibregl-canvas:focus-visible {
   outline: 3px solid var(--focus);

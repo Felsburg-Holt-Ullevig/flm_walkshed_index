@@ -30,11 +30,18 @@ The design-integration workspace (decisions 0030 to 0032) is the base. The follo
   - Add or Replace is one undoable action. Add continues the numbering. Replace starts again at 1.
   - A template CSV is offered.
 - **Results.** The results table has a frozen, sortable "No." column. Rows follow map selection. Rows whose walkshed is out of date are marked. The drawer can be resized, reset and reopened by dragging.
-- **Map messages.** Basemap and network-layer messages can be dismissed.
+- **Map messages.** Basemap and network-layer messages can be dismissed. As on `main`, adding, deleting, importing or clearing stops shows a message with Undo, and opening a project reports its stop count. These messages clear at the next stop change, so Undo always reverses the change the message names. Choosing a search result that is not a stop offers Add Stop Here.
 - **Layers.** The Layers list adds Simplified Basemap Labels and opens above other content so it is never clipped.
 - **Phone layout.** At phone width the project controls and guidance links sit behind a Menu button. A larger-screen notice can be dismissed for the visit. The legend starts collapsed.
 - **Walkshed legend.** The legend entry reads "Walkshed". The slate unscored fill and outline from [0021](0021-neutral-walkshed-fill-with-outline.md) are unchanged. Scored walksheds take the score colours.
-- **Header.** No preview or beta label is shown, consistent with [0024](0024-grey-header-cdot-logo-and-muted-blue-accent.md).
+- **Header.** No preview or beta label is shown, consistent with [0024](0024-grey-header-cdot-logo-and-muted-blue-accent.md). The example stops have no testing label either. The browser tab names the project.
+- **Other details from `main`.**
+  - Create Walksheds says why it is unavailable when there are no stops or a move is in progress.
+  - Deleting a stop moves focus to the next stop.
+  - While the stop list is filtered, its count shows how many stops are shown. A new stop the filter would hide clears the filter.
+  - Help lists the keyboard shortcuts.
+  - The search field has a search icon.
+  - The pointer over the map is an arrow until a drag starts.
 
 ## Alternatives considered
 
@@ -60,7 +67,7 @@ This change brings three runtime dependencies to `main`, as recorded in decision
 
 Notices for these libraries and their transitive dependencies (among them `proj4`, `jszip` under its MIT option, `pako` and the Apache-2.0 `but-unzip`) ship in `public/file-format-licenses.txt`.
 
-The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 900.16 kB (258.04 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
+The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 903.99 kB (259.47 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
 
 ## Revisit when
 

@@ -112,6 +112,22 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
       <label className="visually-hidden" htmlFor={`${id}-input`}>
         Search places
       </label>
+      <span className="place-search__icon" aria-hidden="true">
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          focusable="false"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+      </span>
       <input
         id={`${id}-input`}
         type="search"

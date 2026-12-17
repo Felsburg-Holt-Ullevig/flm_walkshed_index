@@ -63,10 +63,9 @@ export function TestStationInputs({
     stations.every(({ id }) => loaded.some((station) => station.id === id));
   return (
     <div className="test-stations">
-      <h2 className="test-stations-heading">Beta Testing: Add Example Stops</h2>
       <div className="station-entry-actions">
         <label>
-          Use these example stop locations for app testing
+          Example stops
           <select
             value={example.id}
             onChange={(event) => {

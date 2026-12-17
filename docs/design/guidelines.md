@@ -36,12 +36,12 @@ These guidelines describe how the application's interface looks, reads and behav
 
 | Region | Position (≥ 48rem) | Contents | Rules |
 |---|---|---|---|
-| Header | top, full width, 64px minimum height plus a 1px border | CDOT logo, title, project name and unsaved indicator, Project, Methodology, User Guide, Help | Grey background (`--workspace-heading`) with ink text. No preview or beta label. |
+| Header | top, full width, 64px minimum height plus a 1px border | CDOT logo, title, project name and unsaved indicator, Project, Methodology, User Guide, Help | Grey background (`--workspace-heading`) with ink text. No preview or beta label. The browser tab shows the project name before the application title. |
 | Workflow bar | below the header, full width | Add Stops, Create Walksheds, Run Index Analysis tabs | APG tabs; arrow keys, Home and End move between them. |
 | Sidebar | left, 304px by default | The active step's controls, then Developer Settings | Scrolls independently and can be collapsed. Drag the divider on its right edge or focus it and use Left/Right. |
 | Map region | right of the sidebar | Map, overlay slots | Overlays use the slots in 2.2 only. |
 | Results drawer | below the map, right of the sidebar | Comparison table, Stop Detail, export | Appears once index results exist. Drag its top edge or focus it and use Up/Down; dragging up or pressing Enter reopens it when closed. Home/End set the limits. Double-click resets the default height. The table scrolls within its own region. |
-| Dialogs | browser top layer | Help, Upload File, export, project save, replacement and file errors | Modal, native `<dialog>`. |
+| Dialogs | browser top layer | Help, Upload File, export, project save, replacement and file errors | Modal, native `<dialog>`. Help lists the keyboard shortcuts in a table. |
 
 The skip link jumps to the sidebar.
 
@@ -137,7 +137,7 @@ Use these before creating anything new.
 | Fields | Label above input | All text entry | Errors sit under their own field, linked by `aria-describedby`, with `aria-invalid`. |
 | Icons | Inline 24-unit stroke SVG, `currentColor` | Controls and status | Decorative only (`aria-hidden`). The control has visible text or an `aria-label`. Do not import an icon library without a dependency decision. |
 
-- **Stop actions** in Add Stops are Add on Map and Upload File, with example stops below for testing.
+- **Stop actions** in Add Stops are Add on Map and Upload File, with example stops below. The example stops carry no testing or beta label.
 - **Stop rows** show the stop's number badge and its name, with no dividers between rows. Default names use the number. Rename replaces the name with an input in the same row; Enter or leaving the field saves, Escape cancels, and a blank name shows an error. A renamed stop's badge is described as "Stop number N". Undo, Redo and Clear All Stops sit together below the list. [Decision 0022](../decisions/0022-stable-point-numbers.md) defines how numbers are assigned and retained.
 - **Walk settings** offer Time or Distance, with a 10-minute default, and optional crossing delay and automatic updates.
 
@@ -147,7 +147,7 @@ Use these before creating anything new.
 
 - **Modes.** A toggled mode (Add on Map, Move) shows an instruction on the map and ends with Escape, a second press, or Save or Cancel in the stop list. Only one mode is active at a time.
 - **Selection.** The map, stop list and Results table share selection. The selected stop marker gains an orange ring, and the selected Results row scrolls into view.
-- **Filtering** affects lists only. It never changes analysis inputs, numbering or the map.
+- **Filtering** affects lists only. It never changes analysis inputs, numbering or the map. While a filter is active, the stop count adds how many stops are shown. Adding or importing a stop that the filter would hide clears the filter.
 - **Undo.** Every stop change, including Clear All Stops and imports, goes through the undoable reducer. Undo and Redo name the change they reverse. Opening or starting a project resets undo history. Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) work outside text fields.
 - **Escape** closes the innermost open thing: menu, popover, inline form, dialog, then add mode. Each component stops propagation once it has handled Escape.
 - **Focus.**
@@ -158,8 +158,12 @@ Use these before creating anything new.
   - Text is sentence case and short.
   - The cause comes first, then the remedy.
   - An action appears when one fixes the situation (Undo, Update Walksheds).
+  - Adding, deleting, importing or clearing stops shows a message with Undo. Opening a project reports its stop count. These messages clear at the next stop change, so Undo always reverses the change the message names.
+  - Choosing a search result that is not a stop shows "Showing ‹place›." with Add Stop Here.
+  - A control that is unavailable for a reason other than a field error says why beside it, linked by `aria-describedby` (Create Walksheds without stops or during a move).
   - Status, basemap and network-layer messages on the map have a dismiss button. The add-on-map instruction stays while the mode is active.
   - Nothing auto-dismisses.
+- **Pointer.** The map shows an arrow, not an open hand, until a drag starts, then MapLibre's grabbing hand. Add on Map shows a crosshair; a stop or walkshed under the pointer shows a pointing hand; a stop being moved shows an open hand.
 - **Motion.** 150ms for chevrons. Map transitions use MapLibre defaults. All of it is off under `prefers-reduced-motion`.
 
 ---

@@ -211,7 +211,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Littleton');
   await search.press('Enter');
   await expect(search).toHaveValue('Littleton');
-  await expect(page.getByRole('button', { name: 'Add Stop Here' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add Stop Here' })).toBeVisible();
   await expect(items(page)).toHaveCount(8);
   await page.screenshot({ path: 'data/staging/prototype/search-narrow.png' });
 
@@ -238,10 +238,17 @@ test('searches shipped place names and user locations', async ({ page }) => {
   await expect(search).toHaveValue('Golden');
   await expect(search).toHaveAttribute('aria-expanded', 'false');
   await expect(map).not.toHaveAttribute('data-bounds', previousBounds ?? '');
-  await expect(page.getByText('Showing Golden.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Add Stop Here' })).toHaveCount(0);
+  // A place that is not a stop can become one from its message.
+  const message = page.locator('.map-status');
+  await expect(message).toContainText('Showing Golden.');
   await expect(items(page)).toHaveCount(0);
   await page.screenshot({ path: 'data/staging/prototype/search-desktop.png' });
+  await message.getByRole('button', { name: 'Add Stop Here' }).click();
+  await expect(items(page)).toHaveCount(1);
+  await expect(message).toContainText('Added Stop 1.');
+  await message.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(items(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add Stop Here' })).toHaveCount(0);
 
   await importStation(page, 'Golden Test Stop', '39.755', '-105.221');
   await search.fill('Golden Test Stop');
@@ -255,9 +262,7 @@ test('searches shipped place names and user locations', async ({ page }) => {
 
 test('public build loads example walk times and preserves custom stops', async ({ page }) => {
   await importStation(page, 'Custom station', '39.75', '-105');
-  const examples = page.getByRole('combobox', {
-    name: 'Use these example stop locations for app testing',
-  });
+  const examples = page.getByRole('combobox', { name: 'Example stops', exact: true });
   const load = page.getByRole('button', { name: 'Add Example Stops', exact: true });
   const walkMinutes = page.getByLabel('Walk time (minutes)', { exact: true });
   await expect(walkMinutes).toHaveValue('10');
@@ -291,4 +296,94 @@ test('public build loads example walk times and preserves custom stops', async (
   await expect(examples).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'output/test-examples-narrow.png', fullPage: true });
+});
+
+test('confirms stop changes on the map, with Undo for the change it names', async ({ page }) => {
+  const message = page.locator('.map-status');
+  const undo = message.getByRole('button', { name: 'Undo', exact: true });
+  await addOnMap(page, 400, 300);
+  await addOnMap(page, 600, 300);
+  await addOnMap(page, 700, 400);
+  await expect(message).toContainText('Added Stop 3.');
+  await expect(undo).toBeVisible();
+
+  // Deleting moves focus to the next stop.
+  await items(page)
+    .first()
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(message).toContainText('Deleted Stop 1.');
+  await expect(page.getByRole('button', { name: 'Actions for Stop 2' })).toBeFocused();
+  await undo.click();
+  await expect(items(page).locator('.location-number')).toHaveText(['1', '2', '3']);
+  await expect(message).not.toContainText('Deleted');
+
+  // A later change clears the message, so its Undo never reverses something else.
+  await items(page)
+    .nth(2)
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(message).toContainText('Deleted Stop 3.');
+  await expect(page.getByRole('button', { name: 'Actions for Stop 2' })).toBeFocused();
+  await items(page)
+    .first()
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await page.getByLabel('Stop name', { exact: true }).fill('Union');
+  await page.keyboard.press('Enter');
+  await expect(message).not.toContainText('Deleted Stop 3.');
+  await expect(undo).toHaveCount(0);
+
+  // Filtering shows its count, and a new stop the filter would hide clears it.
+  const filter = page.getByLabel('Search stop name');
+  await filter.fill('Union');
+  await expect(page.locator('.station-count')).toHaveText('2 stops added · 1 shown');
+  await expect(items(page)).toHaveCount(1);
+  await addOnMap(page, 500, 450);
+  await expect(filter).toHaveValue('');
+  await expect(items(page)).toHaveCount(3);
+
+  await page.locator('.stop-history').getByRole('button', { name: 'Clear All Stops' }).click();
+  await expect(message).toContainText('Cleared 3 stops.');
+  await undo.click();
+  await expect(items(page)).toHaveCount(3);
+});
+
+test('explains why Create Walksheds is unavailable and names the project in the tab', async ({
+  page,
+}) => {
+  await expect(page).toHaveTitle('First/Last Mile Walkshed Index');
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  const create = page.getByRole('button', { name: 'Create Walksheds', exact: true });
+  await expect(create).toBeDisabled();
+  await expect(create).toHaveAccessibleDescription('Add at least one stop in Step 1.');
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  await addOnMap(page, 400, 300);
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await expect(page.getByText('Add at least one stop in Step 1.')).toHaveCount(0);
+  await page.getByPlaceholder('Add project name').fill('Colfax corridor');
+  await expect(page).toHaveTitle('Colfax corridor – First/Last Mile Walkshed Index');
+});
+
+test('accepts coordinates typed by hand in the upload preview', async ({ page }) => {
+  await page.getByRole('button', { name: 'Upload File', exact: true }).click();
+  await page.getByLabel('Choose stop file').setInputFiles({
+    name: 'stations.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('name,longitude,latitude\nTyped,,39.75\n'),
+  });
+  const longitude = page.getByLabel('Longitude for record 2');
+  const latitude = page.getByLabel('Latitude for record 2');
+  // Partial entries such as "-" and "39." stay as typed.
+  await longitude.pressSequentially('-104.99');
+  await expect(longitude).toHaveValue('-104.99');
+  await latitude.fill('');
+  await latitude.pressSequentially('39.70');
+  await expect(latitude).toHaveValue('39.70');
+  await page.getByRole('button', { name: 'Import 1 stop', exact: true }).click();
+  await expect(items(page)).toHaveCount(1);
+  await expect(page.locator('.map-status')).toContainText('Added 1 stop from stations.csv.');
 });

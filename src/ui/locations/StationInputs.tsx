@@ -86,11 +86,10 @@ type StopEditingProps = {
 
 type StopEntryProps = {
   editOnly?: false;
-  clearedCount: number;
   storageAvailable: boolean;
   addMode: boolean;
   onToggleAddMode: () => void;
-  onImport: (stations: NewLocation[], mode: 'append' | 'replace') => void;
+  onImport: (stations: NewLocation[], mode: 'append' | 'replace', fileName: string) => void;
   undoChange: string | undefined;
   redoChange: string | undefined;
   onUndo: () => void;
@@ -155,9 +154,17 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
     setRenamingId(null);
     setActionsId(null);
   }, [props.selectedId]);
-  const filtered = props.locations.filter((station) =>
-    station.name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
-  );
+  const matchesFilter = (name: string) =>
+    name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase());
+  const filtered = props.locations.filter((station) => matchesFilter(station.name));
+  // A stop added or imported while filtering would be hidden, so the filter clears.
+  const knownIds = useRef(new Set(props.locations.map(({ id }) => id)));
+  useEffect(() => {
+    const added = props.locations.filter(({ id }) => !knownIds.current.has(id));
+    knownIds.current = new Set(props.locations.map(({ id }) => id));
+    const query = filter.trim().toLocaleLowerCase();
+    if (query && added.some(({ name }) => !name.toLocaleLowerCase().includes(query))) setFilter('');
+  }, [props.locations, filter]);
   useEffect(() => {
     const el = list.current;
     if (!el || !filtered.length) return;
@@ -176,7 +183,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
       {!props.editOnly && (
         <>
           <p className="hint step-instruction">
-            Add stops on the map, upload a file, or load a test example.
+            Add stops on the map, upload a file, or load example stops.
           </p>
           <div className="station-entry-actions station-tools">
             <button
@@ -232,12 +239,19 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
         <>
           <div className="station-count">
             {props.locations.length} {props.locations.length === 1 ? 'stop' : 'stops'} added
+            {filter.trim() && (
+              <span id={`${listId}-shown`} className="station-filter-count">
+                {' '}
+                · {filtered.length} shown
+              </span>
+            )}
           </div>
           <label className="station-filter">
             <input
               type="search"
               aria-label="Search stop name"
               placeholder="Search stop name"
+              aria-describedby={filter.trim() ? `${listId}-shown` : undefined}
               value={filter}
               onChange={(event) => setFilter(event.currentTarget.value)}
             />
@@ -377,16 +391,14 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                       onClick={(event) => {
                         setActionsId(null);
                         props.onRemove(station.id);
-                        if (!props.editOnly) {
-                          addTrigger.current?.focus();
-                          return;
-                        }
+                        // Focus moves to the next stop, or the previous one at the end.
                         const neighbor = filtered[index + 1] ?? filtered[index - 1];
                         const summary = event.currentTarget
                           .closest('details')
                           ?.querySelector('summary');
                         requestAnimationFrame(() => {
                           if (neighbor) focusActions(neighbor.id);
+                          else if (!props.editOnly) addTrigger.current?.focus();
                           else if (summary?.isConnected) summary.focus();
                           else
                             document
@@ -496,12 +508,6 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
             Clear All Stops
           </button>
         </div>
-      )}
-      {!props.editOnly && props.clearedCount > 0 && (
-        <p className="hint" role="status">
-          Cleared {props.clearedCount} {props.clearedCount === 1 ? 'stop' : 'stops'}. Undo restores
-          them.
-        </p>
       )}
       {!props.editOnly && !props.storageAvailable && (
         <p className="hint storage-warning">

@@ -38,6 +38,8 @@ export interface WalkshedPanelProps {
   onReset: () => void;
   speedError: string | null;
   canBuild: boolean;
+  /** Why Create Walksheds is unavailable, when the reason is not a settings error. */
+  buildBlockedReason?: string | null;
   running: boolean;
   hasResults: boolean;
   stale: boolean;
@@ -209,7 +211,14 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
               Cancel
             </button>
           ) : (
-            <button type="button" disabled={!props.canBuild} onClick={props.onBuild}>
+            <button
+              type="button"
+              disabled={!props.canBuild}
+              aria-describedby={
+                !props.canBuild && props.buildBlockedReason ? 'build-blocked-reason' : undefined
+              }
+              onClick={props.onBuild}
+            >
               {props.hasResults && props.stale ? 'Update Walksheds' : 'Create Walksheds'}
             </button>
           )}
@@ -221,6 +230,11 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             Clear walksheds
           </button>
         </div>
+        {!props.running && !props.canBuild && props.buildBlockedReason && (
+          <p id="build-blocked-reason" className="hint">
+            {props.buildBlockedReason}
+          </p>
+        )}
         {status.kind === 'error' && statusMessage}
         {rejected.length > 0 && (
           <ul className="walkshed-rejections" aria-label="Stops without walksheds">

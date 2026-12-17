@@ -1048,20 +1048,6 @@
     background: Highlight;
   }
 }
-.workspace .test-stations-heading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 0 0.5rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid #d6ac54;
-  border-radius: 4px;
-  background: #fce5ae;
-  color: #674300;
-  font: inherit;
-  font-weight: 700;
-  text-align: center;
-}
 .test-stations label {
   display: block;
   max-width: 100%;
@@ -1323,10 +1309,19 @@
 .workspace .build {
   margin-top: 0;
 }
+.workspace .place-search__icon {
+  position: absolute;
+  left: 0.65rem;
+  top: 18px;
+  transform: translateY(-50%);
+  display: flex;
+  color: var(--workspace-muted);
+  pointer-events: none;
+}
 .workspace .place-search input {
   width: 100%;
   min-height: 36px;
-  padding: 0.4rem 0.65rem;
+  padding: 0.4rem 0.65rem 0.4rem 2.1rem;
   border: 1px solid #7a8797;
   box-shadow: 0 2px 8px #0002;
 }
@@ -2133,4 +2128,17 @@
   .workspace .hint.step-instruction {
     padding-inline-end: 2.4rem;
   }
+}
+.help-shortcuts {
+  border-collapse: collapse;
+  margin-block: 0.25rem 0.75rem;
+}
+.help-shortcuts :is(th, td) {
+  padding: 0.3rem 0.75rem 0.3rem 0;
+  border-bottom: 1px solid var(--workspace-line);
+  text-align: left;
+  vertical-align: top;
+}
+.help-shortcuts th {
+  white-space: nowrap;
 }

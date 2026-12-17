@@ -15,10 +15,12 @@ export function StationUpload({
   onClose,
 }: {
   locations: readonly Location[];
-  onImport: (stations: NewLocation[], mode: 'append' | 'replace') => void;
+  onImport: (stations: NewLocation[], mode: 'append' | 'replace', fileName: string) => void;
   onClose: () => void;
 }) {
   const [rows, setRows] = useState<StationCandidate[]>([]);
+  // Coordinate text as typed, so partial entries such as "-" or "39." stay editable.
+  const [coordinateText, setCoordinateText] = useState<Map<string, string>>(new Map());
   const [selectionOverrides, setSelectionOverrides] = useState<Map<string, boolean>>(new Map());
   const [mode, setMode] = useState<'append' | 'replace'>('append');
   const [name, setName] = useState('');
@@ -37,6 +39,7 @@ export function StationUpload({
     setLoading(true);
     setError(null);
     setRows([]);
+    setCoordinateText(new Map());
     setSelectionOverrides(new Map());
     setName(file.name);
     try {
@@ -67,6 +70,26 @@ export function StationUpload({
   const duplicates = preview.filter((record) => !record.issue && record.duplicate).length;
   const edit = (key: string, change: Partial<StationCandidate>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
+  const coordinateInput = (row: StationCandidate, axis: 'lng' | 'lat') => {
+    const label = axis === 'lng' ? 'Longitude' : 'Latitude';
+    const textKey = `${row.key}:${axis}`;
+    const value = row[axis];
+    return (
+      <input
+        aria-label={`${label} for record ${row.record}`}
+        inputMode="decimal"
+        autoComplete="off"
+        spellCheck={false}
+        value={coordinateText.get(textKey) ?? (value === null ? '' : String(value))}
+        disabled={!!row.issue}
+        onChange={(event) => {
+          const text = event.currentTarget.value;
+          setCoordinateText((current) => new Map(current).set(textKey, text));
+          edit(row.key, { [axis]: text.trim() === '' ? null : Number(text.trim()) });
+        }}
+      />
+    );
+  };
   return (
     <Modal title="Upload Stop File" onClose={onClose}>
       <fieldset
@@ -216,38 +239,8 @@ export function StationUpload({
                         />
                         <small>{row.sourceId && `ID ${row.sourceId}`}</small>
                       </td>
-                      <td>
-                        <input
-                          aria-label={`Longitude for record ${row.record}`}
-                          inputMode="decimal"
-                          value={row.lng ?? ''}
-                          disabled={!!row.issue}
-                          onChange={(event) =>
-                            edit(row.key, {
-                              lng:
-                                event.currentTarget.value.trim() === ''
-                                  ? null
-                                  : Number(event.currentTarget.value),
-                            })
-                          }
-                        />
-                      </td>
-                      <td>
-                        <input
-                          aria-label={`Latitude for record ${row.record}`}
-                          inputMode="decimal"
-                          value={row.lat ?? ''}
-                          disabled={!!row.issue}
-                          onChange={(event) =>
-                            edit(row.key, {
-                              lat:
-                                event.currentTarget.value.trim() === ''
-                                  ? null
-                                  : Number(event.currentTarget.value),
-                            })
-                          }
-                        />
-                      </td>
+                      <td>{coordinateInput(row, 'lng')}</td>
+                      <td>{coordinateInput(row, 'lat')}</td>
                       <td>
                         {issue ??
                           (duplicate
@@ -285,6 +278,7 @@ export function StationUpload({
                 ...(row.sourceId ? { sourceId: row.sourceId } : {}),
               })),
               mode,
+              name,
             );
             onClose();
           }}

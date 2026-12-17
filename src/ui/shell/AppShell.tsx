@@ -25,12 +25,15 @@ import { projectFingerprint } from '../../adapters/project-file';
 import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
 import type { WorkspaceDocument } from '../../application/workspace-document';
 import {
+  defaultStopName,
+  inBounds,
   initialState,
   type Location,
   type LocationSet,
   locationsReducer,
   MAX_LOCATIONS,
   redoChange,
+  stopReference,
   stopsBeforeClear,
   undoChange,
   willRedoClearStops,
@@ -75,8 +78,18 @@ const MapView = lazy(() =>
 );
 interface Notice {
   text: string;
-  action?: { label: string; run: () => void };
+  /**
+   * A message about a stop change: 'undo' offers Undo. Either kind clears at the next stop
+   * change, so Undo always reverses the change the message describes.
+   */
+  stops?: 'undo' | 'track';
+  /** The stops the message describes, recorded once its change has applied. */
+  present?: LocationSet;
+  /** A search result not yet a stop: the message offers to add a stop there. */
+  place?: { lng: number; lat: number };
 }
+const APP_TITLE = 'First/Last Mile Walkshed Index';
+const stopCount = (n: number) => `${n} ${n === 1 ? 'stop' : 'stops'}`;
 const DEFAULT_SIDEBAR_WIDTH = 304;
 const DEFAULT_RESULTS_HEIGHT = 220;
 const DEFAULT_PROJECT_NAME = 'Untitled project';
@@ -136,6 +149,13 @@ export function AppShell() {
   const [addMode, setAddMode] = useState(false);
   const [moving, setMoving] = useState<Location | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  useEffect(() => {
+    setNotice((current) => {
+      if (!current?.stops) return current;
+      if (!current.present) return { ...current, present: history.present };
+      return current.present === history.present ? current : null;
+    });
+  }, [history.present]);
   const [sampleIndex, setSampleIndex] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -211,6 +231,10 @@ export function AppShell() {
   const dismissMessage = (text: string) =>
     setDismissedMessages((current) => new Set(current).add(text));
   const [projectName, setProjectName] = useState('');
+  useEffect(() => {
+    const name = projectName.trim();
+    document.title = name ? `${name} – ${APP_TITLE}` : APP_TITLE;
+  }, [projectName]);
   const [projectRevision, setProjectRevision] = useState(0);
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
@@ -339,7 +363,10 @@ export function AppShell() {
     setSelectedId(document.view.selectedId);
     setMoving(null);
     setAddMode(false);
-    setNotice(null);
+    setNotice({
+      text: `Opened ${document.name}: ${stopCount(document.locations.locations.length)}.`,
+      stops: 'track',
+    });
     setSavedFingerprint(projectFingerprint(document));
     requestAnimationFrame(() => {
       navigate((map) => map.restoreView(document.view.bounds, document.view.zoom));
@@ -406,13 +433,19 @@ export function AppShell() {
     },
     [locations, concept.setDetailId, hasIndex],
   );
-  const add = useCallback((lng: number, lat: number, name?: string) => {
-    const id = crypto.randomUUID();
-    dispatch({ type: 'add', id, lng, lat, ...(name ? { name } : {}) });
-    setSelectedId(id);
-    setLayers((current) => ({ ...current, stations: true }));
-    setNotice(null);
-  }, []);
+  const add = useCallback(
+    (lng: number, lat: number, name?: string) => {
+      const { locations: current, nextNumber } = history.present;
+      if (current.length >= MAX_LOCATIONS || !inBounds(lng, lat)) return;
+      const id = crypto.randomUUID();
+      dispatch({ type: 'add', id, lng, lat, ...(name ? { name } : {}) });
+      setSelectedId(id);
+      setLayers((layers) => ({ ...layers, stations: true }));
+      const stop = { number: nextNumber, name: name?.trim() || defaultStopName(nextNumber) };
+      setNotice({ text: `Added ${stopReference(stop)}.`, stops: 'undo' });
+    },
+    [history.present],
+  );
   const clearStopAnalysis = () => {
     clearedProjects.current.set(history.present, getProject());
     walkshed.panel.onClear();
@@ -635,8 +668,12 @@ export function AppShell() {
   const choosePlace = (place: Place) => {
     navigate((map) => map.flyTo(place.lng, place.lat, zoomFor(place)));
     setAddMode(false);
-    if (place.locationId) setSelectedId(place.locationId);
-    setNotice(null);
+    if (place.locationId) {
+      setSelectedId(place.locationId);
+      setNotice(null);
+      return;
+    }
+    setNotice({ text: `Showing ${place.name}.`, place: { lng: place.lng, lat: place.lat } });
   };
   const activeBasemap = layers.basemap ? basemapId : 'none';
   const basemapText =
@@ -649,12 +686,25 @@ export function AppShell() {
         : basemapState.kind === 'unavailable'
           ? `Basemap unavailable (${basemapState.reason}). Stops still display.`
           : 'Loading basemap.';
-  const shownNotice = addMode
+  const noticePlace = notice?.place;
+  const shownNotice: { text: string; action?: { label: string; run: () => void } } | null = addMode
     ? {
         text: 'Click the map to add a stop.',
         action: { label: 'Done adding', run: () => setAddMode(false) },
       }
-    : notice;
+    : notice && {
+        text: notice.text,
+        ...(notice.stops === 'undo' && undoChange(history)
+          ? { action: { label: 'Undo', run: undo } }
+          : noticePlace && locations.length < MAX_LOCATIONS && !moving
+            ? {
+                action: {
+                  label: 'Add Stop Here',
+                  run: () => add(noticePlace.lng, noticePlace.lat),
+                },
+              }
+            : {}),
+      };
   const mapStatusText = shownNotice?.text ?? basemapText;
   const mapStatusHidden =
     (!shownNotice && basemapState.kind === 'ready') ||
@@ -688,6 +738,11 @@ export function AppShell() {
       walkshed.panel.onCancel();
     },
     canBuild: walkshed.panel.canBuild && !moving,
+    buildBlockedReason: !locations.length
+      ? 'Add at least one stop in Step 1.'
+      : moving
+        ? 'Save or cancel the stop move first.'
+        : null,
     debug: {
       ...walkshed.panel.debug,
       canDownload:
@@ -721,7 +776,12 @@ export function AppShell() {
   const stopEditing = {
     onZoomTo: (stop: Location) => controller.current?.flyTo(stop.lng, stop.lat, undefined, true),
     onRename: (id: string, name: string) => dispatch({ type: 'rename', id, name }),
-    onRemove: (id: string) => dispatch({ type: 'remove', id }),
+    onRemove: (id: string) => {
+      const stop = locations.find((item) => item.id === id);
+      if (!stop) return;
+      dispatch({ type: 'remove', id });
+      setNotice({ text: `Deleted ${stopReference(stop)}.`, stops: 'undo' });
+    },
     onStartMove: (stop: Location) => {
       setBoxSelecting(false);
       setAddMode(false);
@@ -936,7 +996,7 @@ export function AppShell() {
                     if (!addMode && isNarrow())
                       document.querySelector('.map-area')?.scrollIntoView({ block: 'nearest' });
                   }}
-                  onImport={(stations, mode) => {
+                  onImport={(stations, mode, fileName) => {
                     dispatch({ type: 'import', locations: stations, mode });
                     if (mode === 'replace') {
                       walkshed.panel.onClear();
@@ -949,6 +1009,10 @@ export function AppShell() {
                     navigate((map) =>
                       map.fitLocations(mode === 'append' ? [...locations, ...stations] : stations),
                     );
+                    setNotice({
+                      text: `${mode === 'replace' && locations.length ? 'Replaced stops with' : 'Added'} ${stopCount(stations.length)} from ${fileName}.`,
+                      stops: 'undo',
+                    });
                   }}
                   onSelect={selectStation}
                   {...stopEditing}
@@ -956,11 +1020,12 @@ export function AppShell() {
                   onRedo={redo}
                   undoChange={undoChange(history)}
                   redoChange={redoChange(history)}
-                  clearedCount={clearedStopSet?.locations.length ?? 0}
                   storageAvailable={storageAvailable}
                   onClear={() => {
+                    const count = locations.length;
                     clearStopAnalysis();
                     dispatch({ type: 'clear' });
+                    setNotice({ text: `Cleared ${stopCount(count)}.`, stops: 'undo' });
                   }}
                 />
                 {locations.length > 0 && !moving && (
@@ -1445,7 +1510,7 @@ export function AppShell() {
                 >
                   {shownNotice ? (
                     <>
-                      {shownNotice.text}
+                      {shownNotice.text}{' '}
                       {shownNotice.action && (
                         <button
                           type="button"
@@ -1682,12 +1747,29 @@ export function AppShell() {
               open the results panel.
             </li>
           </ol>
-          <h3>Keyboard access</h3>
-          <p>
-            Use Upload File and Rename without interacting with the map. Resize panel separators
-            with arrow keys; Home and End choose the limits. Escape cancels map placement or a draft
-            move. Ctrl+Z undoes stop edits.
-          </p>
+          <h3>Keyboard shortcuts</h3>
+          <table className="help-shortcuts">
+            <caption className="visually-hidden">Keyboard shortcuts</caption>
+            <tbody>
+              <tr>
+                <th scope="row">Esc</th>
+                <td>Stop adding stops, cancel a move, or close a menu or dialog</td>
+              </tr>
+              <tr>
+                <th scope="row">Ctrl+Z (⌘Z on Mac)</th>
+                <td>Undo a stop change</td>
+              </tr>
+              <tr>
+                <th scope="row">Ctrl+Shift+Z or Ctrl+Y (⇧⌘Z on Mac)</th>
+                <td>Redo</td>
+              </tr>
+              <tr>
+                <th scope="row">Arrow keys, Home, End</th>
+                <td>Resize a focused panel separator; Home and End choose its limits</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>Upload File and Rename work without the map.</p>
           <h3>Concept data</h3>
           <p>
             Uploads and local project files work in this concept. With a configured street source,

@@ -67,9 +67,7 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   const indexTab = tabs.getByRole('tab', { name: '3 Run Index Analysis' });
   await expect(stationTab).toHaveAttribute('aria-selected', 'true');
   await expect(tabs).toHaveCSS('display', 'flex');
-  await expect(
-    page.locator('#sidebar-content > [role="tabpanel"] h2:not(.test-stations-heading)'),
-  ).toHaveCount(0);
+  await expect(page.locator('#sidebar-content > [role="tabpanel"] h2')).toHaveCount(0);
   await expect(stationTab).toHaveCSS('border-bottom-color', 'rgb(52, 86, 109)');
   const activeNumber = stationTab.locator('.analysis-tab-number');
   await expect(activeNumber).toHaveCSS('border-radius', '50%');
