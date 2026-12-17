@@ -20,6 +20,19 @@ Read when: Choosing checks for a change, writing a verification report, or revie
 
 CI runs these on pull requests; see "Automated checks and deployment" in [`DEVELOPER.md`](../DEVELOPER.md).
 
+## Before pushing
+
+Run the checks that apply to the whole change being pushed, in this order. They match the CI jobs **Verify foundation** and **Verify offline pipeline**.
+
+| Change | Commands |
+|---|---|
+| Any change | `pnpm lint`; `pnpm docs:check`. When the pull request base is known, set `DOCS_CHECK_BASE` to the up-to-date base ref (for example `DOCS_CHECK_BASE=origin/main pnpm docs:check`), as pull request CI does. |
+| Application, map, configuration or dependencies | `pnpm schema:check`; `pnpm test`; `pnpm build` (includes the typecheck); then `pnpm build:browser-test` and `pnpm test:browser`. The browser-test build replaces `dist/`, so run it after `pnpm build`. If Chromium is missing, run `pnpm exec playwright install chromium` first. |
+| Synthetic network fixture | The browser suite reads it. Generate it if missing with `python pipeline/tools/package_network.py build-synthetic --release-id synthetic-f01-task52-20261104-e`, and rebuild it before the browser suite for pipeline, network-package or schema changes. |
+| Pipeline, network package or schema | Also `python -m pytest pipeline/tests pipeline/tools/tests -q` in the locked Windows Python environment. |
+| Interface | Also inspect the running app at desktop width and at 390 and 320 CSS pixels, and check keyboard access to the changed controls. Report the widths and what was checked. |
+| Documentation only | `pnpm docs:check`, with `DOCS_CHECK_BASE` as above. |
+
 ## Verification by change
 
 | Change | Required evidence |
