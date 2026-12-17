@@ -47,7 +47,7 @@ test('adds stops on the map and keeps them, with their numbers, after reload', a
 
   await addOnMap(page, 600, 250);
   await expect(items(page)).toHaveCount(3);
-  await expect(page.locator('.station-count')).toContainText('3 stops');
+  await expect(page.locator('.location-list > li')).toHaveCount(3);
   await page.screenshot({ path: 'data/staging/prototype/locations-desktop.png' });
 
   await items(page)
@@ -61,7 +61,7 @@ test('adds stops on the map and keeps them, with their numbers, after reload', a
   await ready(page);
   await expect(items(page)).toHaveCount(2);
   await expect(items(page).locator('.location-number')).toHaveText(['1', '3']);
-  await expect(page.locator('.station-count')).toContainText('2 stops');
+  await expect(page.locator('.location-list > li')).toHaveCount(2);
   // History does not survive a reload; the next stop continues the numbering.
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await addOnMap(page, 500, 300);
@@ -340,7 +340,7 @@ test('confirms stop changes on the map, with Undo for the change it names', asyn
   // Filtering shows its count, and a new stop the filter would hide clears it.
   const filter = page.getByLabel('Search Stop Names');
   await filter.fill('Union');
-  await expect(page.locator('.station-count')).toHaveText('2 stops added · 1 shown');
+  await expect(page.locator('.station-count')).toHaveText('1 of 2 shown');
   await expect(items(page)).toHaveCount(1);
   await addOnMap(page, 500, 450);
   await expect(filter).toHaveValue('');

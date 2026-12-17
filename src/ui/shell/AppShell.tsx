@@ -1075,7 +1075,7 @@ export function AppShell() {
                     analysisTab === 'walksheds' &&
                     locations.length > 0 && (
                       <details className="workflow-disclosure">
-                        <summary>Edit Existing Stops</summary>
+                        <summary>Edit Stops</summary>
                         <StationInputs
                           editOnly
                           locations={locations}
@@ -1599,21 +1599,29 @@ export function AppShell() {
                   setResultsOpen(true);
                 }}
                 onChange={(height, startHeight) => {
-                  if (!resultsOpen) {
-                    if (height < 100) return;
-                    setResultsOpen(true);
+                  // A pointer drag follows the pointer at any height; onEnd settles it.
+                  if (startHeight !== undefined) {
+                    if (concept.detailId) setDetailResized(true);
+                    if (!resultsOpen && height > 0) setResultsOpen(true);
+                    setResultsHeight(height);
+                    return;
+                  }
+                  if (concept.detailId) setDetailResized(true);
+                  setResultsHeight(height);
+                }}
+                onEnd={(height, startHeight) => {
+                  if (height >= 100) {
                     setResultsHeight(Math.max(150, height));
                     return;
                   }
-                  if (height < 100) {
-                    setResultsHeight(startHeight ?? resultsHeight);
-                    setResultsOpen(false);
-                    requestAnimationFrame(() => resultsToggle.current?.focus());
-                    return;
-                  }
-                  if (height < 150) return;
-                  if (concept.detailId) setDetailResized(true);
-                  setResultsHeight(height);
+                  const wasOpen = startHeight > 0;
+                  setResultsHeight(
+                    wasOpen
+                      ? Math.max(150, startHeight)
+                      : Math.min(DEFAULT_RESULTS_HEIGHT, resultsMax),
+                  );
+                  setResultsOpen(false);
+                  if (wasOpen) requestAnimationFrame(() => resultsToggle.current?.focus());
                 }}
               />
               <header>

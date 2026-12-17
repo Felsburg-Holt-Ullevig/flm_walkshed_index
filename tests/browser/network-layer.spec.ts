@@ -69,11 +69,11 @@ test('starts a solid status bar with generation and shows no numeric worker prog
     await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
     const editStops = page
       .locator('#analysis-panel-walksheds summary')
-      .filter({ hasText: /^Edit Existing Stops$/ });
+      .filter({ hasText: /^Edit Stops$/ });
     const panel = page.locator('#analysis-panel-walksheds .workflow-body');
     const editStopsOffset = async () => {
       const [edit, body] = await Promise.all([editStops.boundingBox(), panel.boundingBox()]);
-      if (!edit || !body) throw new Error('Edit Existing Stops or workflow panel is missing');
+      if (!edit || !body) throw new Error('Edit Stops or workflow panel is missing');
       return edit.y - body.y + (await panel.evaluate((element) => element.scrollTop));
     };
     const desktopOffset = await editStopsOffset();
@@ -81,8 +81,7 @@ test('starts a solid status bar with generation and shows no numeric worker prog
       panel.getByRole('button', { name: 'Clear Walksheds', exact: true }).boundingBox(),
       editStops.boundingBox(),
     ]);
-    if (!clearWalksheds || !editBeforeBuild)
-      throw new Error('Clear or Edit Existing Stops is missing');
+    if (!clearWalksheds || !editBeforeBuild) throw new Error('Clear or Edit Stops is missing');
     expect(editBeforeBuild.y - (clearWalksheds.y + clearWalksheds.height)).toBeLessThan(16);
     await generate(page);
     const status = page.locator('#analysis-panel-walksheds .network-load-status');
@@ -118,7 +117,7 @@ test('starts a solid status bar with generation and shows no numeric worker prog
     await expect(progress).toHaveCount(0);
     expect(await editStopsOffset()).toBeCloseTo(loadingOffset, 0);
     const [button, edit] = await Promise.all([next.boundingBox(), editStops.boundingBox()]);
-    if (!button || !edit) throw new Error('Next Step or Edit Existing Stops is missing');
+    if (!button || !edit) throw new Error('Next Step or Edit Stops is missing');
     expect(edit.y + edit.height).toBeLessThan(button.y);
   } finally {
     releaseAnalysis?.();
@@ -163,7 +162,7 @@ test('shows network only after generation with an independent keyboard layer tog
   await page.keyboard.press('Space');
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   expect(queries).toBe(count);
-  await expect(page.getByLabel('Stop inputs').locator('.station-count')).toHaveText('1 stop added');
+  await expect(page.getByLabel('Stop inputs').locator('.location-list > li')).toHaveCount(1);
   await page.screenshot({ path: 'data/staging/prototype/network-layer-desktop.png' });
   await page.getByRole('button', { name: 'Clear Walksheds', exact: true }).click();
   await expect(area(page)).toHaveAttribute('data-network-state', 'walkshed');

@@ -164,7 +164,7 @@ Use these before creating anything new.
 | Component | Where | Use for | Notes |
 |---|---|---|---|
 | Workflow tabs | `src/ui/shell/AppShell.tsx` | Add Stops, Create Walksheds, Run Index Analysis | APG tabs with arrow keys, Home and End. |
-| Disclosures | Button with `aria-expanded` or native `details` | Optional settings, Developer Settings, Legend, Edit Existing Stops, phone header menu | Opening does not move focus. Escape and an outside click close the phone header menu, and focus returns to Menu. |
+| Disclosures | Button with `aria-expanded` or native `details` | Optional settings, Developer Settings, Legend, Edit Stops, phone header menu | Opening does not move focus. Escape and an outside click close the phone header menu, and focus returns to Menu. |
 | Layers list | `popover="manual"` fieldset | Map layers and Simplified Basemap Labels | Positioned against its button and kept in the window. Escape and outside click close it; focus returns to the button. |
 | Action menus | Button + group of actions | Stop actions (Zoom To, Rename, Move, Delete) and the Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. Menus stay inside the viewport. |
 | `Modal` | `src/ui/workspace/Modal.tsx`, native `<dialog>` | Help, Upload File, export, project save, replacement and file errors | Focus returns to the opener. |

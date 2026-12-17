@@ -7,6 +7,7 @@ export function ResizeHandle({
   max,
   onChange,
   onReset,
+  onEnd,
   controls,
 }: {
   axis: 'sidebar' | 'results';
@@ -16,8 +17,16 @@ export function ResizeHandle({
   onChange: (value: number, startValue?: number) => void;
   controls: string;
   onReset: () => void;
+  /** Called once when a pointer drag ends, with the last dragged value and the starting value. */
+  onEnd?: (value: number, startValue: number) => void;
 }) {
-  const drag = useRef<{ position: number; value: number } | null>(null);
+  const drag = useRef<{ position: number; value: number; last: number } | null>(null);
+  const finish = () => {
+    const ended = drag.current;
+    drag.current = null;
+    delete document.documentElement.dataset.panelResizing;
+    if (ended) onEnd?.(ended.last, ended.value);
+  };
   const clamp = (next: number) => Math.max(min, Math.min(max, next));
   const vertical = axis === 'sidebar';
   return (
@@ -38,25 +47,25 @@ export function ResizeHandle({
         event.preventDefault();
         event.currentTarget.focus();
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { position: vertical ? event.clientX : event.clientY, value };
+        drag.current = { position: vertical ? event.clientX : event.clientY, value, last: value };
+        // The map keeps its content still while a panel is dragged (see MapView).
+        document.documentElement.dataset.panelResizing = 'true';
       }}
       onPointerMove={(event) => {
         if (!drag.current) return;
         const delta = (vertical ? event.clientX : event.clientY) - drag.current.position;
         const next = drag.current.value + (vertical ? delta : -delta);
-        onChange(vertical ? clamp(next) : Math.max(0, Math.min(max, next)), drag.current.value);
+        const bounded = vertical ? clamp(next) : Math.max(0, Math.min(max, next));
+        drag.current.last = bounded;
+        onChange(bounded, drag.current.value);
       }}
       onPointerUp={(event) => {
-        drag.current = null;
+        finish();
         if (event.currentTarget.hasPointerCapture(event.pointerId))
           event.currentTarget.releasePointerCapture(event.pointerId);
       }}
-      onPointerCancel={() => {
-        drag.current = null;
-      }}
-      onLostPointerCapture={() => {
-        drag.current = null;
-      }}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           event.preventDefault();

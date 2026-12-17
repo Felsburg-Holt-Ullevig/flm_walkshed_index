@@ -187,7 +187,22 @@ export function MapView({
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
     map.addControl(new ScaleControl({ unit: 'imperial', maxWidth: 120 }), 'bottom-right');
-    const observeSize = new ResizeObserver(() => map.resize());
+    // While a panel is dragged, keep the map content still on screen instead of keeping
+    // its centre, which would slide the map by half the change on every frame. Window
+    // resizes and panel toggles keep the centre.
+    let lastRect = container.current.getBoundingClientRect();
+    const observeSize = new ResizeObserver(() => {
+      const element = container.current;
+      if (!element) return;
+      const rect = element.getBoundingClientRect();
+      const shiftX = rect.left + rect.width / 2 - (lastRect.left + lastRect.width / 2);
+      const shiftY = rect.top + rect.height / 2 - (lastRect.top + lastRect.height / 2);
+      const hadSize = lastRect.width > 0 && lastRect.height > 0;
+      lastRect = rect;
+      map.resize();
+      if (hadSize && document.documentElement.dataset.panelResizing && (shiftX || shiftY))
+        map.panBy([shiftX, shiftY], { animate: false });
+    });
     observeSize.observe(container.current);
     // Keep overlays above the scale and attribution, which wraps as the map width changes.
     const attributionCorner = container.current.querySelector('.maplibregl-ctrl-bottom-right');

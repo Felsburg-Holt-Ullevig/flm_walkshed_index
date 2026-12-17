@@ -176,10 +176,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
     return () => observer.disconnect();
   }, [filtered.length]);
   return (
-    <section
-      className="locations"
-      aria-label={props.editOnly ? 'Edit Existing Stops' : 'Stop inputs'}
-    >
+    <section className="locations" aria-label={props.editOnly ? 'Edit Stops' : 'Stop inputs'}>
       {!props.editOnly && (
         <>
           <div className="station-entry-actions station-tools">
@@ -234,15 +231,13 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
       )}
       {props.locations.length > 0 && (
         <>
-          <div className="station-count">
-            {props.locations.length} {props.locations.length === 1 ? 'stop' : 'stops'} added
-            {filter.trim() && (
+          {filter.trim() && (
+            <div className="station-count">
               <span id={`${listId}-shown`} className="station-filter-count">
-                {' '}
-                · {filtered.length} shown
+                {filtered.length} of {props.locations.length} shown
               </span>
-            )}
-          </div>
+            </div>
+          )}
           <label className="station-filter">
             <input
               type="search"

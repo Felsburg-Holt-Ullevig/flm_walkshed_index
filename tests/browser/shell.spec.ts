@@ -81,11 +81,16 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   expect(new Set(requested)).toEqual(new Set([VECTOR_HOST]));
   expect(errors).toEqual([]);
 
-  // The scale bar stays visible and clear of the attribution line, which can wrap.
+  // The scale bar sits on the bottom edge of the map with the attribution immediately left of it.
   const scale = await page.locator('.maplibregl-ctrl-scale').boundingBox();
   const credit = await page.locator('.maplibregl-ctrl-attrib').boundingBox();
-  expect(scale && credit).toBeTruthy();
-  if (scale && credit) expect(scale.y + scale.height).toBeLessThan(credit.y);
+  const map = await page.getByTestId('map').boundingBox();
+  expect(scale && credit && map).toBeTruthy();
+  if (scale && credit && map) {
+    expect(map.y + map.height - (scale.y + scale.height)).toBeLessThan(4);
+    expect(credit.x + credit.width).toBeLessThanOrEqual(scale.x);
+    expect(scale.x - (credit.x + credit.width)).toBeLessThan(12);
+  }
   await page.screenshot({ path: 'data/staging/prototype/shell-desktop.png' });
 });
 

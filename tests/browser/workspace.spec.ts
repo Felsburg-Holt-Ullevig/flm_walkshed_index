@@ -151,7 +151,7 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
   expect(layersBeforeOpen.y + layersBeforeOpen.height).toBeLessThan(layerOptions.y);
   await page.getByRole('checkbox', { name: 'Stops', exact: true }).uncheck();
   await expect(page.locator('.map-area')).toHaveAttribute('data-stations-visible', 'false');
-  await expect(page.locator('.station-count')).toContainText('2 stops');
+  await expect(page.locator('.station-count')).toHaveText('1 of 2 shown');
   await page.keyboard.press('Escape');
   await expect(layers).toBeFocused();
 

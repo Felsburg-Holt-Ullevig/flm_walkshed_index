@@ -208,7 +208,7 @@
   cursor: col-resize;
 }
 .resize-handle--results {
-  height: 16px;
+  height: 8px;
   cursor: row-resize;
 }
 .resize-handle--results:hover {
@@ -423,6 +423,9 @@
   flex: none;
   width: var(--size-control);
   padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--workspace-ink);
   font-size: var(--type-icon);
   line-height: 1;
 }
@@ -463,7 +466,7 @@
   width: 36px;
   height: 2px;
   left: calc(50% - 18px);
-  top: calc(50% - 1px);
+  top: 3px;
 }
 .workspace-map-controls > button {
   box-shadow: var(--workspace-shadow-card);
@@ -2170,8 +2173,9 @@
   border-radius: 0;
   background: transparent;
 }
-.workspace .stop-row .stop-action-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  background: var(--workspace-soft);
+.workspace .stop-row:hover > :is(.location-row, .stop-action-trigger),
+.workspace .stop-row .stop-action-trigger[aria-expanded="true"] {
+  background: var(--workspace-hover);
 }
 
 .workspace .stop-actions-popover {
@@ -2211,10 +2215,13 @@
   .workspace .panel {
     position: relative;
   }
+  /* Centred on the first row of controls (Add on Map, Upload File). */
   .workspace .panel > .sidebar-toggle {
     position: absolute;
-    inset: 0.2rem 0.25rem auto auto;
+    inset: 0.6rem 0.6rem auto auto;
     margin: 0;
+    /* A bare caret, drawn larger than the other icon glyphs. */
+    scale: 1.4;
   }
   /* The first row of each step leaves room for the collapse button above it. */
   .workspace .station-tools,
@@ -2234,4 +2241,21 @@
 }
 .help-shortcuts th {
   white-space: nowrap;
+}
+/* The scale sits on the bottom edge with the attribution button immediately to its left;
+   the attribution text opens leftward from there. */
+.workspace .maplibregl-ctrl-bottom-right {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+}
+.workspace .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-scale {
+  margin: 0 10px 0 0;
+}
+.workspace .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib {
+  margin: 0 4px 0 0;
+}
+.workspace .panel > .sidebar-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--workspace-blue);
 }

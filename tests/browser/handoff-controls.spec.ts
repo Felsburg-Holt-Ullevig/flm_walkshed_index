@@ -88,7 +88,7 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   );
   await upload(page, ['id,name,longitude,latitude', ...records].join('\n'));
   await page.getByRole('button', { name: 'Import 21 Stops', exact: true }).click();
-  await expect(page.locator('.station-count')).toHaveText('21 stops added');
+  await expect(page.locator('.location-list > li')).toHaveCount(21);
   const handle = page.locator('.station-list-resize');
   const listHeight = () => page.locator('.location-list').evaluate((el) => el.clientHeight);
   const compact = await listHeight();
@@ -143,7 +143,7 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   await firstStation.getByRole('textbox', { name: 'Stop Name' }).fill('Updated station');
   await firstStation.getByRole('textbox', { name: 'Stop Name' }).press('Enter');
   await expect(firstStation).toContainText('Updated station');
-  await expect(page.locator('.station-count')).toHaveText('21 stops added');
+  await expect(page.locator('.location-list > li')).toHaveCount(21);
   await walkshedTab.click();
   await expect(page.getByLabel('Walk Time (min)')).toHaveValue('17');
 });
@@ -605,7 +605,7 @@ test('automatic updates and invalid project protect current workspace', async ({
   });
   await expect(page.getByRole('dialog')).toContainText('incompatible');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.locator('summary').getByText('Edit Existing Stops', { exact: true }).press('Enter');
+  await page.locator('summary').getByText('Edit Stops', { exact: true }).press('Enter');
   await expect(page.locator('.location-list li:visible')).toHaveCount(3);
 });
 test('narrow layout and upload dialog remain usable without page overflow', async ({ page }) => {
@@ -854,13 +854,13 @@ test('box selection adds stations, returns to pan and clears comparison', async 
   await expect(clear).toBeHidden();
 });
 
-test('deletes a stop and its walkshed from Edit Existing Stops', async ({ page }) => {
+test('deletes a stop and its walkshed from Edit Stops', async ({ page }) => {
   await stations(page);
   const createTab = page.getByRole('tab', { name: '2 Create Walksheds' });
   await createTab.click();
-  const editStops = page.locator('summary').getByText('Edit Existing Stops', { exact: true });
+  const editStops = page.locator('summary').getByText('Edit Stops', { exact: true });
   await editStops.press('Enter');
-  const editor = page.getByRole('region', { name: 'Edit Existing Stops' });
+  const editor = page.getByRole('region', { name: 'Edit Stops' });
   const firstActions = editor.getByRole('button', { name: 'Actions for Station A' });
   const secondActions = editor.getByRole('button', { name: 'Actions for Station B' });
   const menu = editor.getByRole('group', { name: 'Stop actions' });
@@ -987,8 +987,8 @@ test('edits an existing stop from Create Walksheds without enabling bulk import'
 }) => {
   await stations(page);
   await generate(page);
-  const editSummary = page.locator('summary').getByText('Edit Existing Stops', { exact: true });
-  const editStops = page.getByRole('region', { name: 'Edit Existing Stops', exact: true });
+  const editSummary = page.locator('summary').getByText('Edit Stops', { exact: true });
+  const editStops = page.getByRole('region', { name: 'Edit Stops', exact: true });
   await expect(editStops).toBeHidden();
   await editSummary.press('Enter');
   await expect(editStops.getByRole('button', { name: 'Upload File' })).toHaveCount(0);
@@ -1036,10 +1036,10 @@ test('keeps workflow settings at the sidebar footer and exposes actions on unsel
   await expect(first.getByRole('button', { name: 'Actions for Station A' })).toBeFocused();
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await expectFooterAboveDeveloper('#analysis-panel-walksheds .workflow-footer');
-  await expect(page.getByRole('region', { name: 'Edit Existing Stops' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Edit Stops' })).toBeHidden();
   const summaries = page.locator('#analysis-panel-walksheds summary:visible');
   await expect(summaries).toHaveText([
-    'Edit Existing Stops',
+    'Edit Stops',
     /Optional Settings\s+Walking Speed and Street Crossing Delay/,
   ]);
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
