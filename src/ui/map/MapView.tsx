@@ -202,6 +202,8 @@ export function MapView({
       map.resize();
       if (hadSize && document.documentElement.dataset.panelResizing && (shiftX || shiftY))
         map.panBy([shiftX, shiftY], { animate: false });
+      // Resizing clears the canvas; repaint now so the cleared frame never reaches the screen.
+      map.redraw();
     });
     observeSize.observe(container.current);
     // Keep overlays above the scale and attribution, which wraps as the map width changes.
