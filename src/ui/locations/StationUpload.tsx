@@ -76,7 +76,7 @@ export function StationUpload({
     const value = row[axis];
     return (
       <input
-        aria-label={`${label} for record ${row.record}`}
+        aria-label={`${label} for Record ${row.record}`}
         inputMode="decimal"
         autoComplete="off"
         spellCheck={false}
@@ -102,7 +102,7 @@ export function StationUpload({
         }}
       >
         <label>
-          Choose stop file
+          Choose Stop File
           <input
             type="file"
             accept=".zip,.geojson,.json,.csv,.kml"
@@ -120,7 +120,7 @@ export function StationUpload({
         per file. Up to {MAX_LOCATIONS} stops per project.
       </p>
       <details className="upload-formats">
-        <summary>File format examples</summary>
+        <summary>File Format Examples</summary>
         <h3>CSV</h3>
         <pre>{'id,name,latitude,longitude\n001,Transit Center,39.7527,-104.9992'}</pre>
         <p>
@@ -128,7 +128,7 @@ export function StationUpload({
           name, stop_name or station_name; id, stop_id or station_id.
         </p>
         <a href={`${import.meta.env.BASE_URL}stop-upload-template.csv`} download>
-          Download CSV template
+          Download CSV Template
         </a>
         <p>Replace the sample row with your stops.</p>
         <h3>GeoJSON</h3>
@@ -154,7 +154,7 @@ export function StationUpload({
     </Point>
   </Placemark>
 </kml>`}</pre>
-        <h3>Zipped shapefile</h3>
+        <h3>Zipped Shapefile</h3>
         <p>
           A .zip holding one point shapefile with its matching .shp, .shx, .dbf and .prj files. The
           .prj identifies the coordinate system.
@@ -162,7 +162,7 @@ export function StationUpload({
       </details>
       {locations.length > 0 && (
         <fieldset>
-          <legend>Existing stops</legend>
+          <legend>Existing Stops</legend>
           <label className="check">
             <input
               type="radio"
@@ -170,7 +170,7 @@ export function StationUpload({
               checked={mode === 'append'}
               onChange={() => setMode('append')}
             />
-            Append to {locations.length} stops
+            Append to {locations.length} Stops
           </label>
           <label className="check">
             <input
@@ -179,7 +179,7 @@ export function StationUpload({
               checked={mode === 'replace'}
               onChange={() => setMode('replace')}
             />
-            Replace existing stops
+            Replace Existing Stops
           </label>
         </fieldset>
       )}
@@ -218,7 +218,7 @@ export function StationUpload({
                       <td>
                         <input
                           type="checkbox"
-                          aria-label={`Include record ${row.record}`}
+                          aria-label={`Include Record ${row.record}`}
                           checked={included}
                           disabled={!!issue}
                           onChange={(event) => {
@@ -232,7 +232,7 @@ export function StationUpload({
                       <td>{row.record}</td>
                       <td>
                         <input
-                          aria-label={`Name for record ${row.record}`}
+                          aria-label={`Name for Record ${row.record}`}
                           value={row.name}
                           placeholder="Automatic name"
                           onChange={(event) => edit(row.key, { name: event.currentTarget.value })}
@@ -284,7 +284,7 @@ export function StationUpload({
           }}
         >
           {mode === 'replace' && locations.length > 0 ? 'Replace' : 'Import'}{' '}
-          {selected.length || ''} {selected.length === 1 ? 'stop' : 'stops'}
+          {selected.length || ''} {selected.length === 1 ? 'Stop' : 'Stops'}
         </button>
         <button type="button" onClick={onClose}>
           Cancel

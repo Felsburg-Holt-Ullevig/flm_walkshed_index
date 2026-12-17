@@ -110,7 +110,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
   return (
     <div className="place-search">
       <label className="visually-hidden" htmlFor={`${id}-input`}>
-        Search places
+        Search Places
       </label>
       <span className="place-search__icon" aria-hidden="true">
         <svg

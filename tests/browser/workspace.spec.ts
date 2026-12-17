@@ -19,8 +19,8 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   const select = page.getByRole('button', { name: 'Select Multiple' });
   await expect(select).toBeDisabled();
   await expect(select).toHaveAttribute('title', 'Add stops to select');
-  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
-  await page.getByRole('button', { name: 'Reset to statewide view' }).press('Enter');
+  await page.getByRole('button', { name: 'Zoom In', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset to Statewide View' }).press('Enter');
   const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
     ?.split(',')
     .map(Number);
@@ -45,12 +45,12 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   await expect(page.getByRole('button', { name: 'Walkshed Index Results Table' })).toHaveCount(0);
   await expect(page.getByRole('separator', { name: 'Resize results panel' })).toHaveCount(0);
   await expect(page.getByText('Analysis workspace', { exact: true })).toHaveCount(0);
-  const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
-  await expect(collapse).toHaveAttribute('title', 'Collapse sidebar');
+  const collapse = page.getByRole('button', { name: 'Collapse Sidebar' });
+  await expect(collapse).toHaveAttribute('title', 'Collapse Sidebar');
   await collapse.press('Enter');
   await expect(page.getByRole('button', { name: 'Add on Map' })).toBeHidden();
-  const expand = page.getByRole('button', { name: 'Expand sidebar' });
-  await expect(expand).toHaveAttribute('title', 'Expand sidebar');
+  const expand = page.getByRole('button', { name: 'Expand Sidebar' });
+  await expect(expand).toHaveAttribute('title', 'Expand Sidebar');
   const walksheds = page.getByRole('tab', { name: '2 Create Walksheds' });
   await expect(walksheds).toBeInViewport();
   await walksheds.click();
@@ -66,7 +66,7 @@ test('renames with the keyboard and can undo clearing stops', async ({ page }) =
     .getByRole('button', { name: /^Actions for / })
     .click();
   await page.getByRole('button', { name: 'Rename', exact: true }).press('Enter');
-  const name = page.getByRole('textbox', { name: 'Stop name' });
+  const name = page.getByRole('textbox', { name: 'Stop Name' });
   await expect(name).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Union Station');
@@ -102,7 +102,7 @@ test('a map move is a draft until saved and Escape restores the original positio
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(coords).toHaveText(original ?? '');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Save move' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save Move' })).toHaveCount(0);
   await page.locator('body').press('Control+z');
   await expect(page.locator('.location-list li')).toHaveCount(0);
 });
@@ -112,13 +112,13 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
 }) => {
   await addStation(page);
   await addStation(page, '40.1', '-105.2', 'North');
-  const filter = page.getByLabel('Search stop name');
+  const filter = page.getByLabel('Search Stop Names');
   await expect(filter).toHaveAttribute('placeholder', 'Search stop name');
   await filter.fill('No matching station');
   await expect(page.getByText('No stop names match.')).toBeVisible();
   await filter.fill('Union');
   await expect(page.locator('.location-list li')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Fit map to stops' }).click();
+  await page.getByRole('button', { name: 'Fit Map to Stops' }).click();
   await expect
     .poll(async () => {
       const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))
@@ -168,7 +168,7 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
 
 test('the Project menu fits on a phone and closes with Escape or Tab', async ({ page }) => {
   const trigger = page.getByRole('button', { name: 'Project', exact: true });
-  const projectName = page.getByRole('textbox', { name: 'Project name' });
+  const projectName = page.getByRole('textbox', { name: 'Project Name' });
   const brandBox = await page.locator('.app-brand').boundingBox();
   const controlsBox = await page.locator('.project-controls').boundingBox();
   const guidanceBox = await page.getByRole('navigation', { name: 'Guidance' }).boundingBox();
@@ -226,7 +226,7 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
 
 test('Start Over protects unsaved work and returns to an empty Add Stops', async ({ page }) => {
   await addStation(page);
-  const projectName = page.getByRole('textbox', { name: 'Project name' });
+  const projectName = page.getByRole('textbox', { name: 'Project Name' });
   await projectName.fill('Review project');
   const indexTab = page.getByRole('tab', { name: '3 Run Index Analysis' });
   await indexTab.click();
@@ -277,7 +277,7 @@ test('a phone shows a header menu, a dismissible notice and a collapsed legend',
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
-  const projectName = page.getByRole('textbox', { name: 'Project name' });
+  const projectName = page.getByRole('textbox', { name: 'Project Name' });
   const methodology = page.getByRole('link', { name: /^Methodology/ });
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await expect(projectName).toBeHidden();
@@ -300,7 +300,7 @@ test('a phone shows a header menu, a dismissible notice and a collapsed legend',
 
   const notice = page.getByRole('note');
   await expect(notice).toContainText('This tool is designed for larger screens.');
-  await notice.getByRole('button', { name: 'Dismiss notice' }).click();
+  await notice.getByRole('button', { name: 'Dismiss Notice' }).click();
   await expect(notice).toHaveCount(0);
   await expect(menu).toBeFocused();
   await page.reload();
@@ -324,7 +324,7 @@ test('Help returns focus and the workspace reflows at zoom-equivalent widths', a
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Zoom In' })).toBeVisible();
     const tabs = page.getByRole('tablist', { name: 'Analysis steps' }).getByRole('tab');
     for (const tab of await tabs.all()) {
       await tab.click();
@@ -349,7 +349,7 @@ test('selecting an offscreen station pans to it without changing the zoom', asyn
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
     .click();
-  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await page.getByRole('button', { name: 'Zoom To', exact: true }).click();
   await expect
     .poll(async () => {
       const bounds = (await page.getByTestId('map').getAttribute('data-bounds'))

@@ -1,14 +1,79 @@
+/*
+ * Workspace colours. Component rules use these properties, never raw values, so the palette can
+ * be revised here in one place. The palette is provisional: the values below were carried over
+ * unchanged and are an open question (decision 0034). Ratios are WCAG contrast against the
+ * background named; disabled states are exempt from the minimums.
+ */
 .workspace {
-  --workspace-ink: #263b49;
-  --workspace-muted: #526575;
-  --workspace-line: #c8d3dc;
+  /* Core roles (decisions 0024 and 0032). */
+  --workspace-ink: #263b49; /* 11.6:1 on white */
+  --workspace-muted: #526575; /* 6.0:1 on white */
+  --workspace-line: #c8d3dc; /* decoration only: dividers */
   --workspace-soft: #f4f7f9;
-  --workspace-blue: #416984;
+  --workspace-blue: #416984; /* white text 5.9:1 */
   --workspace-blue-hover: #34566d;
   --workspace-heading: #e4ebf0;
-  --cdot-dark-blue: var(--workspace-blue);
-  --cdot-orange: var(--workspace-blue);
   --focus: #2b5875;
+
+  /* Boundaries. */
+  --workspace-border-field: #7a8797; /* inputs, dialogs: 3.7:1 on white */
+  --workspace-border-control: #8c9bae; /* buttons: 2.8:1 on white, below the 3:1 rule */
+  --workspace-border-card: #9ba8b6; /* map cards: 2.4:1; the shadow also separates them */
+  --workspace-border-quiet: #aabcc9; /* header controls and rule, progress track: 1.6–2.0:1 */
+  --workspace-border-disabled: #c5ced9;
+  --workspace-border-disabled-header: #b8c6d1;
+
+  /* Text. */
+  --workspace-placeholder: #626a72; /* 5.5:1 on white, 4.6:1 on the header */
+  --workspace-text-disabled: #657183; /* 4.1–4.3:1 on disabled fills */
+  --workspace-text-disabled-header: #637483; /* 4.0:1 on the header */
+  --workspace-danger: #a80029; /* 7.8:1 on white */
+  --workspace-dev-rejected: #a11; /* 7.0:1 on the soft fill; Developer Settings only */
+
+  /* Fills. */
+  --workspace-hover: #eef2f7;
+  --workspace-hover-header: #d1dfe9;
+  --workspace-selected: #e7eff5; /* ink 10.0:1 */
+  --workspace-fill-disabled: #edf0f4;
+  --workspace-fill-disabled-primary: #e4e9f0;
+  --workspace-table-head: #edf2f7;
+  --workspace-table-hover: #f3f7fa;
+  --workspace-table-selected: #edf3f7;
+  --workspace-handle: #e4eaf1;
+  --workspace-handle-hover: #cfdee9;
+  --workspace-handle-grip: #8e9daf;
+  --workspace-guidance: #eef1fb; /* phone larger-screen notice; ink 10.3:1 */
+  --workspace-backdrop: #17243780;
+
+  /* Warning: out-of-date and move banners, outdated rows, network errors, unsaved changes. */
+  --workspace-warning-line: #a97822; /* 3.9:1 on white, 3.6:1 on the warning fill */
+  --workspace-warning-fill: #fff6df;
+  --workspace-warning-ink: #63400d; /* 8.6:1 on the warning fill */
+  --workspace-warning-text: #8a4b00; /* 6.8:1 on white */
+  --workspace-unsaved: #854400; /* 6.2:1 on the header */
+
+  /* Export Results button: the only green in the interface, outside the colour roles. */
+  --workspace-export: #287a50; /* white text 5.3:1 */
+  --workspace-export-hover: #20613f;
+
+  /* Elevation. */
+  --workspace-shadow-card: 0 2px 8px #0002;
+  --workspace-shadow-menu: 0 3px 10px #0002;
+  --workspace-shadow-sort: 0 3px 10px #20324430;
+  --workspace-shadow-popover: 0 4px 14px #0003;
+
+  /* Legend and selection swatches. They mirror map paint in the overlay modules; change both. */
+  --map-stop: #001970;
+  --map-stop-outline: #667085;
+  --map-walkshed-fill: rgb(71 85 105 / 18%);
+  --map-walkshed-line: #416984;
+  --map-trail-casing: #fff;
+  --map-selection-line: #15558e;
+  --map-selection-fill: rgb(46 134 194 / 18%);
+
+  /* Base roles from styles.css, set to the workspace palette. */
+  --accent: var(--workspace-blue);
+  --accent-decoration: var(--workspace-blue);
   --text: var(--workspace-ink);
   --text-muted: var(--workspace-muted);
   height: 100dvh;
@@ -43,14 +108,14 @@
   min-width: 0;
   min-height: 32px;
   padding: 0.25rem 0.45rem;
-  border: 1px solid #aabcc9;
+  border: 1px solid var(--workspace-border-quiet);
   border-radius: 4px;
   background: var(--workspace-soft);
   color: var(--workspace-ink);
   font-weight: 600;
 }
 .workspace .project-name::placeholder {
-  color: #626a72;
+  color: var(--workspace-placeholder);
   font-weight: 400;
   opacity: 1;
 }
@@ -59,7 +124,7 @@
   background: white;
 }
 .project-save-status {
-  color: #854400;
+  color: var(--workspace-unsaved);
   font-weight: 600;
   font-size: 0.75rem;
   white-space: nowrap;
@@ -86,7 +151,7 @@
   min-width: 10rem;
   border: 1px solid var(--workspace-line);
   background: white;
-  box-shadow: 0 3px 10px #0002;
+  box-shadow: var(--workspace-shadow-menu);
 }
 .project-actions button {
   display: block;
@@ -133,7 +198,7 @@
   margin: 0;
   border: 0;
   flex: none;
-  background: #e4eaf1;
+  background: var(--workspace-handle);
   touch-action: none;
   position: relative;
 }
@@ -146,7 +211,7 @@
   cursor: row-resize;
 }
 .resize-handle--results:hover {
-  background: #cfdee9;
+  background: var(--workspace-handle-hover);
 }
 .map-and-results {
   display: flex;
@@ -186,7 +251,7 @@
   padding: 0;
   border: 0;
   z-index: 7;
-  box-shadow: 0 2px 8px #0002;
+  box-shadow: var(--workspace-shadow-card);
 }
 .workspace-map-controls > button {
   display: flex;
@@ -207,9 +272,9 @@
   flex: none;
   padding: 0.25rem 0.5rem;
   background: white;
-  border: 1px solid #9ba8b6;
+  border: 1px solid var(--workspace-border-card);
   border-radius: 5px;
-  box-shadow: 0 2px 8px #0002;
+  box-shadow: var(--workspace-shadow-card);
 }
 .map-feedback {
   position: absolute;
@@ -233,10 +298,10 @@
   position: static;
   max-width: 34rem;
   padding: 0.7rem;
-  border: 1px solid #a97822;
+  border: 1px solid var(--workspace-warning-line);
   border-radius: 5px;
-  background: #fff6df;
-  color: #63400d;
+  background: var(--workspace-warning-fill);
+  color: var(--workspace-warning-ink);
   z-index: 3;
   font-size: 0.8125rem;
 }
@@ -244,10 +309,10 @@
   position: static;
   max-width: 34rem;
   padding: 0.7rem;
-  border: 1px solid #a97822;
+  border: 1px solid var(--workspace-warning-line);
   border-radius: 5px;
-  background: #fff6df;
-  color: #63400d;
+  background: var(--workspace-warning-fill);
+  color: var(--workspace-warning-ink);
   z-index: 3;
   font-size: 0.8125rem;
 }
@@ -258,22 +323,22 @@
   overflow-y: auto;
   scrollbar-width: thin;
   padding: 0.45rem 0.6rem;
-  border: 1px solid #9ba8b6;
+  border: 1px solid var(--workspace-border-card);
   border-radius: 5px;
   background: white;
-  box-shadow: 0 2px 8px #0002;
+  box-shadow: var(--workspace-shadow-card);
   font-size: 0.75rem;
 }
 .legend-station {
   border-radius: 50%;
-  background: #001970;
+  background: var(--map-stop);
   border: 2px solid white;
-  box-shadow: 0 0 0 1px #667085;
+  box-shadow: 0 0 0 1px var(--map-stop-outline);
 }
 .legend-walkshed {
   border-radius: 2px;
-  background: rgb(71 85 105 / 18%);
-  border: 2.5px solid #416984;
+  background: var(--map-walkshed-fill);
+  border: 2.5px solid var(--map-walkshed-line);
 }
 .workspace-results {
   --check-column-width: 36px;
@@ -295,7 +360,7 @@
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   padding: 1.4rem;
-  border: 1px solid #7a8797;
+  border: 1px solid var(--workspace-border-field);
   border-radius: 8px;
   color: var(--workspace-ink);
 }
@@ -314,7 +379,7 @@
 .workspace button:not(:where(.maplibregl-ctrl-attrib-button)) {
   min-height: 32px;
   padding: 0.3rem 0.55rem;
-  border: 1px solid #8c9bae;
+  border: 1px solid var(--workspace-border-control);
   border-radius: 4px;
   background: white;
   color: var(--workspace-ink);
@@ -376,7 +441,7 @@
   display: block;
   width: 100%;
   min-height: 30px;
-  accent-color: var(--cdot-dark-blue);
+  accent-color: var(--accent);
 }
 .time-slider input:where(:focus-visible) {
   outline-offset: -5px;
@@ -384,7 +449,7 @@
 .resize-handle::after {
   content: "";
   position: absolute;
-  background: #8e9daf;
+  background: var(--workspace-handle-grip);
   border-radius: 2px;
 }
 .resize-handle--sidebar::after {
@@ -400,7 +465,7 @@
   top: calc(50% - 1px);
 }
 .workspace-map-controls > button {
-  box-shadow: 0 2px 8px #0002;
+  box-shadow: var(--workspace-shadow-card);
 }
 .map-pointer-tools {
   pointer-events: none;
@@ -414,7 +479,7 @@
 .station-selection-tools {
   justify-self: start;
   display: flex;
-  box-shadow: 0 2px 8px #0002;
+  box-shadow: var(--workspace-shadow-card);
 }
 .workspace .station-selection-tools button[aria-pressed="true"] {
   background: var(--workspace-blue);
@@ -442,8 +507,8 @@
 .station-selection-box > div {
   position: absolute;
   pointer-events: none;
-  border: 2px dashed #15558e;
-  background: rgb(46 134 194 / 18%);
+  border: 2px dashed var(--map-selection-line);
+  background: var(--map-selection-fill);
 }
 :where(.station-selection-box) ~ .workspace-map-controls,
 .station-selection-box ~ .map-search {
@@ -529,7 +594,7 @@
   font-size: 0.8125rem;
 }
 .workspace-results th {
-  background: #edf2f7;
+  background: var(--workspace-table-head);
   position: sticky;
   top: 0;
 }
@@ -544,7 +609,7 @@
   overflow-wrap: anywhere;
 }
 .workspace-dialog::backdrop {
-  background: #17243780;
+  background: var(--workspace-backdrop);
 }
 .workspace-dialog header {
   display: flex;
@@ -583,7 +648,7 @@
   padding: 0.4rem 0.85rem;
   background: var(--workspace-heading);
   color: var(--workspace-ink);
-  border-bottom: 1px solid #aabcc9;
+  border-bottom: 1px solid var(--workspace-border-quiet);
 }
 .workspace .app-body {
   display: flex;
@@ -738,7 +803,7 @@
   margin-bottom: 4px;
 }
 .dev-result[data-result="Rejected"] {
-  color: #a11;
+  color: var(--workspace-dev-rejected);
 }
 
 .workspace .station-tools :where(button) {
@@ -929,7 +994,7 @@
   margin-inline-start: auto;
 }
 .workspace .storage-warning {
-  color: #8a4b00;
+  color: var(--workspace-warning-text);
 }
 .station-list-resize + .stop-history {
   margin-top: 0.4rem;
@@ -947,14 +1012,14 @@
 }
 .workspace button.next-step,
 .workspace .results-actions button.export-results {
-  background: #287a50;
-  border-color: #287a50;
+  background: var(--workspace-export);
+  border-color: var(--workspace-export);
   color: white;
 }
 .workspace button.next-step:hover:not(:disabled),
 .workspace .results-actions button.export-results:is(:hover, :focus-visible):not(:disabled) {
   color: white;
-  background: #20613f;
+  background: var(--workspace-export-hover);
 }
 .next-step span {
   position: absolute;
@@ -1009,7 +1074,7 @@
   width: 100%;
   height: 0.6rem;
   overflow: hidden;
-  border: 1px solid #aabcc9;
+  border: 1px solid var(--workspace-border-quiet);
   border-radius: 4px;
   background: var(--workspace-heading);
 }
@@ -1061,9 +1126,6 @@
   line-height: 1.4;
   font-size: 0.8125rem;
   margin: 0.4rem 0;
-}
-.workspace .hint.step-instruction {
-  margin: 0 0 0.55rem;
 }
 .workspace .panel-content {
   padding: 0.55rem 0.75rem 0.7rem;
@@ -1152,7 +1214,7 @@
   background: white;
   font-size: 0.8125rem;
   line-height: 1.4;
-  box-shadow: 0 2px 8px #0002;
+  box-shadow: var(--workspace-shadow-card);
 }
 /* A map message is as wide as its text, with its action and dismiss button on the same line. */
 .workspace .map-status:not(.visually-hidden),
@@ -1166,12 +1228,11 @@
 }
 .map-feedback .network-display-status {
   border: 1px solid var(--border);
-  border-left: 5px solid var(--cdot-dark-blue);
+  border-left: 5px solid var(--accent);
   border-radius: 4px;
 }
 .map-feedback .network-display-status[data-kind="error"] {
-  /* The amber of the out-of-date and move banners; --cdot-orange is blue in the workspace. */
-  border-left-color: #a97822;
+  border-left-color: var(--workspace-warning-line);
 }
 .map-feedback :is(.map-status, .network-display-status) button {
   flex: none;
@@ -1211,18 +1272,18 @@
   color: var(--workspace-muted);
 }
 .workspace button:not(:where(.maplibregl-ctrl-attrib-button)):disabled {
-  color: #657183;
-  background: #edf0f4;
-  border-color: #c5ced9;
+  color: var(--workspace-text-disabled);
+  background: var(--workspace-fill-disabled);
+  border-color: var(--workspace-border-disabled);
   cursor: not-allowed;
 }
 .workspace button:not(:where(.maplibregl-ctrl-attrib-button)).primary {
-  background: var(--cdot-dark-blue);
+  background: var(--accent);
   color: white;
-  border-color: var(--cdot-dark-blue);
+  border-color: var(--accent);
 }
 .workspace button:not(:where(.maplibregl-ctrl-attrib-button)).danger {
-  color: #a80029;
+  color: var(--workspace-danger);
 }
 .workspace .app-header h1 {
   font-size: 1.05rem;
@@ -1243,7 +1304,7 @@
 }
 .workspace .app-header button {
   color: var(--workspace-ink);
-  border-color: #aabcc9;
+  border-color: var(--workspace-border-quiet);
   background: transparent;
 }
 .workspace .app-header .help-link {
@@ -1258,7 +1319,7 @@
   min-height: 32px;
   margin: 0.2rem 0 0.4rem;
   padding: 0.3rem;
-  border: 1px solid #7a8797;
+  border: 1px solid var(--workspace-border-field);
   border-radius: 4px;
 }
 .workspace .location-actions button {
@@ -1320,11 +1381,6 @@
   border-block-start: 1px solid transparent;
   padding-block-start: 0.75rem;
 }
-.workspace .assumption-group > .research-note {
-  margin: 0.125rem 0 0;
-  font-style: italic;
-  font-size: 0.75rem;
-}
 .budget-mode {
   display: flex;
   margin: 0 0 0.6rem;
@@ -1361,11 +1417,11 @@
   width: 100%;
   min-height: 36px;
   padding: 0.4rem 0.65rem 0.4rem 2.1rem;
-  border: 1px solid #7a8797;
-  box-shadow: 0 2px 8px #0002;
+  border: 1px solid var(--workspace-border-field);
+  box-shadow: var(--workspace-shadow-card);
 }
 .workspace-results tr[data-selected="true"] {
-  background: #e7eff5;
+  background: var(--workspace-selected);
 }
 .workspace .walkshed button:has(+ button) {
   min-height: 36px;
@@ -1392,20 +1448,20 @@
   border: 0;
 }
 .workspace button:not(:where(.maplibregl-ctrl-attrib-button)):hover:not(:disabled) {
-  background: #eef2f7;
+  background: var(--workspace-hover);
 }
 .workspace button:not(:where(.maplibregl-ctrl-attrib-button)).primary:disabled {
-  background: #e4e9f0;
-  color: #657183;
-  border-color: #c5ced9;
+  background: var(--workspace-fill-disabled-primary);
+  color: var(--workspace-text-disabled);
+  border-color: var(--workspace-border-disabled);
 }
 .workspace .app-header button:disabled {
-  color: #637483;
-  border-color: #b8c6d1;
+  color: var(--workspace-text-disabled-header);
+  border-color: var(--workspace-border-disabled-header);
 }
 .workspace .location-list li[data-checked="true"],
 .workspace .location-list li[data-selected="true"] {
-  background: #e7eff5;
+  background: var(--workspace-selected);
   box-shadow: inset 3px 0 var(--workspace-blue);
 }
 .workspace .walkshed button:only-child {
@@ -1415,15 +1471,15 @@
   outline-color: var(--focus);
 }
 .workspace .app-header button:hover:not(:disabled) {
-  background: #d1dfe9;
+  background: var(--workspace-hover-header);
 }
 .workspace .walkshed-section .button-row button:first-child {
-  background: var(--cdot-dark-blue);
+  background: var(--accent);
   color: white;
 }
 .workspace .walkshed-section .button-row button:disabled {
-  background: #e4e9f0;
-  color: #657183;
+  background: var(--workspace-fill-disabled-primary);
+  color: var(--workspace-text-disabled);
 }
 #geometry-results {
   height: var(--workspace-results);
@@ -1594,7 +1650,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.25rem 0.25rem 0.25rem 0.75rem;
-    background: #eef1fb;
+    background: var(--workspace-guidance);
     font-size: 0.75rem;
   }
   .narrow-guidance span {
@@ -1612,7 +1668,7 @@
     width: 44px;
     margin-inline-start: auto;
     padding: 0;
-    border: 1px solid #aabcc9;
+    border: 1px solid var(--workspace-border-quiet);
     border-radius: 4px;
   }
   .header-menu {
@@ -1689,7 +1745,7 @@
 .workspace-legend .legend-network,
 .workspace-legend .legend-trail {
   height: 3px;
-  box-shadow: 0 0 0 1px #fff;
+  box-shadow: 0 0 0 1px var(--map-trail-casing);
 }
 .workspace .message-dismiss {
   float: inline-end;
@@ -1846,7 +1902,7 @@
   border-radius: 4px;
   background: white;
   color: var(--workspace-ink);
-  box-shadow: 0 3px 10px #20324430;
+  box-shadow: var(--workspace-shadow-sort);
 }
 .column-sort-popover:not([data-positioned]) {
   visibility: hidden;
@@ -1885,7 +1941,7 @@
 }
 .comparison-table :where(.outdated-tag) {
   display: block;
-  color: #8a4b00;
+  color: var(--workspace-warning-text);
   font-size: 0.6875rem;
 }
 @container (min-width: 36rem) {
@@ -1919,10 +1975,10 @@
   cursor: pointer;
 }
 .comparison-table tbody tr:is(:hover, :focus-visible) td {
-  background: #f3f7fa;
+  background: var(--workspace-table-hover);
 }
 .workspace-results .comparison-table tr[data-selected="true"] td {
-  background: #edf3f7;
+  background: var(--workspace-table-selected);
 }
 .station-detail :where(.table-station) {
   text-decoration: underline;
@@ -2096,7 +2152,7 @@
   min-width: 0;
   min-height: 28px;
   padding: 0.15rem 0.35rem;
-  border: 1px solid #7a8797;
+  border: 1px solid var(--workspace-border-field);
   border-radius: 4px;
   font: inherit;
 }
@@ -2126,7 +2182,7 @@
   border-radius: 0.35rem;
   background: white;
   color: var(--workspace-ink);
-  box-shadow: 0 4px 14px #0003;
+  box-shadow: var(--workspace-shadow-popover);
 }
 .workspace .locations .stop-actions-popover[popover] > button {
   display: block;
@@ -2155,8 +2211,10 @@
     inset: 0.2rem 0.25rem auto auto;
     margin: 0;
   }
-  .workspace .hint.step-instruction {
-    padding-inline-end: 2.4rem;
+  /* The first row of each step leaves room for the collapse button above it. */
+  .workspace .station-tools,
+  .workspace .budget-mode {
+    margin-inline-end: 2.4rem;
   }
 }
 .help-shortcuts {

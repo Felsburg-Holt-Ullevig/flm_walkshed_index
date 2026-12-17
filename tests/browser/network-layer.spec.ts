@@ -78,7 +78,7 @@ test('starts a solid status bar with generation and shows no numeric worker prog
     };
     const desktopOffset = await editStopsOffset();
     const [clearWalksheds, editBeforeBuild] = await Promise.all([
-      panel.getByRole('button', { name: 'Clear walksheds', exact: true }).boundingBox(),
+      panel.getByRole('button', { name: 'Clear Walksheds', exact: true }).boundingBox(),
       editStops.boundingBox(),
     ]);
     if (!clearWalksheds || !editBeforeBuild)
@@ -149,7 +149,7 @@ test('shows network only after generation with an independent keyboard layer tog
   await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  const toggle = page.getByRole('checkbox', { name: 'Pedestrian network', exact: true });
+  const toggle = page.getByRole('checkbox', { name: 'Pedestrian Network', exact: true });
   await expect(toggle).toBeChecked();
   const before = await page.locator('.maplibregl-canvas').screenshot();
   await toggle.focus();
@@ -165,7 +165,7 @@ test('shows network only after generation with an independent keyboard layer tog
   expect(queries).toBe(count);
   await expect(page.getByLabel('Stop inputs').locator('.station-count')).toHaveText('1 stop added');
   await page.screenshot({ path: 'data/staging/prototype/network-layer-desktop.png' });
-  await page.getByRole('button', { name: 'Clear walksheds', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear Walksheds', exact: true }).click();
   await expect(area(page)).toHaveAttribute('data-network-state', 'walkshed');
   await expect(area(page)).toHaveAttribute('data-network-count', '0');
 });
@@ -181,13 +181,13 @@ test('retains analytical geometry while navigating and toggling the display', as
   await generate(page);
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   expect(boxes.size).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+  await page.getByRole('button', { name: 'Zoom Out', exact: true }).click();
 
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Pedestrian network', exact: true }).uncheck();
+  await page.getByRole('checkbox', { name: 'Pedestrian Network', exact: true }).uncheck();
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
 });
@@ -197,8 +197,8 @@ test('keeps streets visible while panning and while a wider display request is p
 }) => {
   await page.goto('/');
   await addAtFixture(page);
-  const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
-  const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
+  const zoomIn = page.getByRole('button', { name: 'Zoom In', exact: true });
+  const zoomOut = page.getByRole('button', { name: 'Zoom Out', exact: true });
   const zoom = () => page.getByTestId('map').getAttribute('data-zoom');
   for (const target of ['17.00', '18.00']) {
     await zoomIn.click();
@@ -269,7 +269,7 @@ test('keeps streets visible while panning and while a wider display request is p
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
 });
 
-for (const action of ['Zoom in', 'Zoom out', 'keyboard pan', 'drag pan']) {
+for (const action of ['Zoom In', 'Zoom Out', 'keyboard pan', 'drag pan']) {
   test(`dismisses initial progress on ${action} even before the first display response`, async ({
     page,
   }) => {
@@ -321,7 +321,7 @@ for (const action of ['Zoom in', 'Zoom out', 'keyboard pan', 'drag pan']) {
         }).observe(document.body, { subtree: true, childList: true });
         return appearances;
       });
-      await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+      await page.getByRole('button', { name: 'Zoom Out', exact: true }).click();
       await expect.poll(() => queries).toBeGreaterThan(0);
       await expect(progress).toHaveCount(0);
       release?.();
@@ -330,8 +330,8 @@ for (const action of ['Zoom in', 'Zoom out', 'keyboard pan', 'drag pan']) {
         'Walkshed pedestrian network ready',
       );
       expect(await reappeared.jsonValue()).toEqual([]);
-      if (action === 'Zoom in') {
-        await page.getByRole('button', { name: 'Clear walksheds', exact: true }).click();
+      if (action === 'Zoom In') {
+        await page.getByRole('button', { name: 'Clear Walksheds', exact: true }).click();
         await generate(page);
         await expect(progress).toBeVisible();
         await expect(page.locator('.network-load-status')).toHaveText(
@@ -362,8 +362,8 @@ test('display retrieval failure does not block walkshed generation and has a wor
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(area(page)).toHaveAttribute('data-network-state', 'error');
   await expect(page.locator('.network-display-status')).toContainText('HTTP 503');
-  await expect(page.getByRole('button', { name: 'Retry network layer' })).toBeVisible();
-  await page.getByRole('button', { name: 'Retry network layer' }).click();
+  await expect(page.getByRole('button', { name: 'Retry Network Layer' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry Network Layer' }).click();
   failDisplay = false;
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
@@ -403,7 +403,7 @@ test('a delayed response cannot restore a layer that was turned off', async ({ p
   await generate(page);
   await pending;
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Pedestrian network', exact: true }).uncheck();
+  await page.getByRole('checkbox', { name: 'Pedestrian Network', exact: true }).uncheck();
   release?.();
   await done;
   await expect(area(page)).toHaveAttribute('data-network-state', 'off');
@@ -504,7 +504,7 @@ test('shows one developing status with a rightward looping bar until ready, with
       'Walkshed pedestrian network ready',
     ]);
     // A newly generated walkshed starts a new initial-load lifecycle, even with cached streets.
-    await page.getByRole('button', { name: 'Clear walksheds', exact: true }).click();
+    await page.getByRole('button', { name: 'Clear Walksheds', exact: true }).click();
     await generate(page);
     await expect(progress).toBeVisible();
     await expect(status).toHaveText('Walkshed pedestrian network ready');
@@ -528,7 +528,7 @@ test('shows both station areas at the fitted station extent below zoom 13 withou
   await page.goto('/');
   await addAtFixture(page);
   await importStation(page, 'Station 1', '39.0605', '-108.4995');
-  await page.getByRole('button', { name: 'Fit map to stops', exact: true }).click();
+  await page.getByRole('button', { name: 'Fit Map to Stops', exact: true }).click();
   const zoom = Number(await page.getByTestId('map').getAttribute('data-zoom'));
   expect(zoom).toBeLessThan(13);
   await generate(page);
@@ -561,7 +561,7 @@ test('retains streets for both walksheds and returns to loaded areas without dis
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
     .click();
-  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await page.getByRole('button', { name: 'Zoom To', exact: true }).click();
   await generate(page);
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '2');
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
@@ -574,7 +574,7 @@ test('retains streets for both walksheds and returns to loaded areas without dis
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
     .click();
-  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await page.getByRole('button', { name: 'Zoom To', exact: true }).click();
   await expect
     .poll(async () => Number(await area(page).getAttribute('data-network-count')))
     .toBeGreaterThan(firstCount);
@@ -585,7 +585,7 @@ test('retains streets for both walksheds and returns to loaded areas without dis
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
     .click();
-  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await page.getByRole('button', { name: 'Zoom To', exact: true }).click();
   // Let the documented viewport debounce expire; returning must not issue a request.
   await page.waitForTimeout(650);
   await expect(area(page)).toHaveAttribute('data-network-count', combined ?? '');
@@ -595,7 +595,7 @@ test('retains streets for both walksheds and returns to loaded areas without dis
     .locator('.location-list li[data-selected=true]:visible')
     .getByRole('button', { name: /^Actions for / })
     .click();
-  await page.getByRole('button', { name: 'Zoom to', exact: true }).click();
+  await page.getByRole('button', { name: 'Zoom To', exact: true }).click();
   await page.waitForTimeout(650);
   expect(queries).toBe(loadedQueries);
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '2');

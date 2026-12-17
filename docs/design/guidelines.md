@@ -26,7 +26,7 @@ These guidelines describe how the application's interface looks, reads and behav
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map should also be possible from the sidebar with a keyboard (R-09). Upload File is the keyboard route for adding stops. Moving a stop still needs the map; this is a known gap.
 6. **Development tools stay out of the user path.** Street sources, debug layers and inspectors belong in Developer Settings, collapsed at the foot of the sidebar.
 7. **Neutral until scored.** Interface colour comes from the muted blue accent, the dark slate ink and neutral greys. Unscored walksheds are slate. Scores take the score palette, which never doubles as an interface colour.
-8. **Show only what works.** Features are shown once their actions work. Illustrative shapes and sample index values are always labelled as illustrative. PDF export stays visibly unavailable until it works.
+8. **Show only what works.** Features are shown once their actions work. No placeholder text stands in for content that does not exist yet ("coming soon"). Illustrative shapes and sample index values are always labelled as illustrative. PDF export stays visibly unavailable, with the reason beside it, until it works.
 
 ---
 
@@ -71,6 +71,15 @@ The CSS breakpoint and the `isNarrow` query in `AppShell.tsx` must stay identica
 
 Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-logo-and-muted-blue-accent.md)'s roles, with the workspace values from [decision 0032](../decisions/0032-required-concept-workflows.md). No teal or green-blue hues in the interface.
 
+**The palette is provisional.** The workspace values were carried over without a documented selection process, and choosing the final palette is an open question ([decision 0034](../decisions/0034-reconciled-analysis-workspace.md)). Until then, the structure below lets it be revised in one place.
+
+**Structure:**
+
+- `src/ui/styles.css` defines the brand values (`--cdot-dark-blue`, `--cdot-orange`, `--cdot-red`) and the base roles that rules use (`--accent`, `--accent-decoration`, `--on-accent`, `--text`, `--text-muted` and others). Brand properties are never redefined.
+- `src/ui/shell/workspace.css` opens with every workspace colour as a named property, grouped by role: core roles, boundaries, text, fills, warning, the Export button, elevation, and legend swatches. It also sets the base roles to workspace values.
+- Component rules use these properties only, never raw values. Each property records its contrast ratio where one applies.
+- Legend and selection swatches (`--map-*`) mirror map paint in the overlay modules; change both together.
+
 | Role | Property | Value | Use | Never |
 |---|---|---|---|---|
 | Ink | `--workspace-ink` | `#263b49` | Body and header text, map labels | — |
@@ -81,9 +90,11 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
 | Lines and soft fills | `--workspace-line` / `--workspace-soft` | `#c8d3dc` / `#f4f7f9` | Borders, dividers, inputs on tinted areas | Input borders that must meet 3:1 |
 | Stop marker | map paint | `#001970` | Stop markers and the legend swatch | Interface controls |
 | CDOT orange | map paint | `#e57200` | Selected stop ring; selected walkshed outlines use `#c2410c` | Text, or as the only sign of a state |
-| Danger | — | `#a80029` | Destructive labels | Decoration |
+| Danger | `--workspace-danger` | `#a80029` | Destructive labels | Decoration |
+| Warning | `--workspace-warning-*` | `#a97822` line, `#fff6df` fill, `#63400d` and `#8a4b00` text | Out-of-date and move banners, outdated rows, network-layer errors | Interface controls |
+| Export | `--workspace-export` | `#287a50` | Export Results button only | Anything else; under review with the palette |
 | Pedestrian network | map paint | `#8f99a3` | Network display | Interface controls |
-| Walkshed geometry | map paint | `#475569`, fill 18% | Unscored walkshed fill and outline | Interface controls |
+| Walkshed geometry | map paint | `#475569` fill at 18%; `#416984` outline, 2.5px | Unscored walksheds | Interface controls |
 | Score palette | `SCORE_COLORS` in `src/ui/walkshed/overlay.ts` | five blues | Scored walksheds and the score legend | Interface controls |
 
 **Rules:**
@@ -91,7 +102,12 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
 - Every text pairing meets 4.5:1. Every non-text boundary that identifies a control or state meets 3:1.
 - Record the ratio beside any new pairing in the CSS.
 - A state is never shown by colour alone. Pair it with shape, size, text, an icon or an ARIA state.
-- New interface colours go into the `--workspace-*` properties rather than raw values in component rules. Map paint values live in the overlay modules.
+- New interface colours go into named properties in the block at the top of `workspace.css`, never as raw values in component rules. Map paint values live in the overlay modules.
+- **Known gaps, left for the palette decision:**
+  - The button border (`--workspace-border-control`, 2.8:1) is below the 3:1 rule.
+  - The walkshed outline uses the accent blue, which the accent's "Never" column rules out. [Decision 0021](../decisions/0021-neutral-walkshed-fill-with-outline.md) specifies a 1.5px outline in the slate band colour.
+  - The interface has over twenty greys and grey-blues for borders, fills and disabled states, several nearly identical.
+  - The Export button is the only green.
 - Yellow is never used on light backgrounds (CDOT brand guide).
 
 ---
@@ -127,7 +143,7 @@ Use these before creating anything new.
 | Workflow tabs | `src/ui/shell/AppShell.tsx` | Add Stops, Create Walksheds, Run Index Analysis | APG tabs with arrow keys, Home and End. |
 | Disclosures | Button with `aria-expanded` or native `details` | Optional settings, Developer Settings, Legend, Edit Existing Stops, phone header menu | Opening does not move focus. Escape and an outside click close the phone header menu, and focus returns to Menu. |
 | Layers list | `popover="manual"` fieldset | Map layers and Simplified Basemap Labels | Positioned against its button and kept in the window. Escape and outside click close it; focus returns to the button. |
-| Action menus | Button + group of actions | Stop actions (Zoom to, Rename, Move, Delete) and the Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. Menus stay inside the viewport. |
+| Action menus | Button + group of actions | Stop actions (Zoom To, Rename, Move, Delete) and the Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. Menus stay inside the viewport. |
 | `Modal` | `src/ui/workspace/Modal.tsx`, native `<dialog>` | Help, Upload File, export, project save, replacement and file errors | Focus returns to the opener. |
 | `StationUpload` | `src/ui/locations/` | CSV, GeoJSON, KML and zipped-shapefile stop files | Format hints, expandable examples and a CSV template; a focusable preview with record numbers, status and Include checkboxes. File errors keep current stops. Add or Replace is one undo step. |
 | `ResizeHandle` | `src/ui/workspace/` | Sidebar and results drawer | Separator role with a value; arrow keys and Home/End resize; Enter or double-click resets. |
@@ -160,11 +176,11 @@ Use these before creating anything new.
   - An action appears when one fixes the situation (Undo, Update Walksheds).
   - Adding, deleting, importing or clearing stops shows a message with Undo. Opening a project reports its stop count. These messages clear at the next stop change, so Undo always reverses the change the message names.
   - Choosing a search result that is not a stop shows "Showing ‹place›." with Add Stop Here.
-  - A control that is unavailable for a reason other than a field error says why beside it, linked by `aria-describedby` (Create Walksheds without stops or during a move).
+  - A control that is unavailable for a reason other than a field error says why beside it, linked by `aria-describedby` (Create Walksheds without stops or during a move; Run Walkshed Index without current walksheds; PDF export). The reason disappears once the control is available.
   - Status, basemap and network-layer messages on the map have a dismiss button. The add-on-map instruction stays while the mode is active.
   - Nothing auto-dismisses.
 - **Pointer.** The map shows an arrow, not an open hand, until a drag starts, then MapLibre's grabbing hand. Add on Map shows a crosshair; a stop or walkshed under the pointer shows a pointing hand; a stop being moved shows an open hand.
-- **Motion.** 150ms for chevrons. Map transitions use MapLibre defaults. All of it is off under `prefers-reduced-motion`.
+- **Motion.** Interface controls do not animate; chevrons change without a transition. The network progress bar and map transitions (MapLibre defaults) stop under `prefers-reduced-motion`.
 
 ---
 
@@ -176,14 +192,14 @@ Use these before creating anything new.
   - "Walkshed", "Walk Time", "Walking Speed (mph)".
   - "Generate" for running analysis; "Update" when re-running stale results.
   - "Developer Settings" for development tools.
-- **Title Case** for headings, buttons, menu items, navigation links, field and checkbox labels, legend entries, dialog titles and icon-button names.
+- **Title Case** for headings (including table column and row headings), buttons, menu items, navigation and skip links, field, checkbox and radio labels, fieldset legends, disclosure summaries, map legend entries, dialog titles and icon-button names.
   - Articles, coordinating conjunctions and prepositions of four or fewer letters stay lower case.
   - The exception is the first or last word, which is always capitalised.
 - **Sentence case** for messages, hints, errors, placeholders and body text.
 - Say "Select" in instructions, except for pointer actions on the map ("Click the map…").
-- Units are always visible beside a value (min, mph, ft). Field labels name the unit when the field has no adjacent unit.
+- Units are always visible beside a value (min, mph, ft). Field labels name the unit when the field has no adjacent unit, as a lower-case abbreviation in parentheses: "Walk Time (min)", "Walking Distance (mi)", "Street Crossing Delay (sec)".
 - Errors say what is wrong and how to fix it, and name the expected range or format. Example: "Files must be 5 MB or smaller."
-- Do not add explanatory paragraphs to steps. Use a hint only to explain why an action is unavailable.
+- Do not add explanatory paragraphs to steps, including instruction lines at the top of a step. Use a hint only to explain why an action is unavailable. How-to text belongs in Help.
 
 ---
 
@@ -192,6 +208,7 @@ Use these before creating anything new.
 - **Stop markers:** navy dots with a white outline and the stop name beside them. Selected stops take an orange outline.
 - **Walksheds** before scoring: slate fill at 18% opacity with a slate outline, beneath basemap labels ([decision 0021](../decisions/0021-neutral-walkshed-fill-with-outline.md)). Scored walksheds take the score palette. Illustrative circular buffers are dashed and labelled in the legend.
 - **Pedestrian network** display: quiet grey `#8f99a3`.
+- **Basemap:** the Walking basemap's roads, trails, Interstate shields, faded rail and `#F5F5F5` background follow [decision 0035](../decisions/0035-walking-basemap-roads-and-trails.md) and [decision 0036](../decisions/0036-walking-basemap-overview-emphasis.md).
 - **Debug layers** (reachable and downloaded streets, inspected street) keep their distinct colours. They appear only through Developer Settings.
 - **Legends** describe what is visible: a row appears and disappears with its layer.
 - **Scored outputs** use sample values today. An approved scoring method needs its palette confirmed with the method owner, colour-vision-safe and distinct from navy and orange, and recorded in a decision.

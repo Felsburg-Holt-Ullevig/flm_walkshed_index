@@ -167,7 +167,7 @@ export function ResultsPanel({
           onBackToComparison();
         }}
       >
-        Back to comparison
+        Back to Comparison
       </button>
       <h3>
         {detail.name} {'\u00b7'} {OVERALL_INDEX_LABEL} {score?.overall ?? 'Not calculated'}
@@ -246,7 +246,7 @@ export function ResultsPanel({
                   if (input) input.indeterminate = state.selected.length > 0 && !all;
                 }}
                 type="checkbox"
-                aria-label="Select all visible stops"
+                aria-label="Select All Visible Stops"
                 title="Select all visible stops for map highlighting, comparison and export"
                 checked={all}
                 onChange={(event) =>
@@ -272,7 +272,7 @@ export function ResultsPanel({
               <>
                 <SortableColumnHeader
                   className="score-rank"
-                  label="Overall rank"
+                  label="Overall Rank"
                   direction={sortDirection('rank')}
                   onSort={(direction) => sort('rank', direction)}
                 />

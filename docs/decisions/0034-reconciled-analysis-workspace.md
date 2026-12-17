@@ -12,7 +12,7 @@ Two versions of the workspace were developed in parallel. `main` carried decisio
 The design-integration workspace (decisions 0030 to 0032) is the base. The following rules replace or amend the earlier records named in each item.
 
 - **Adding stops.** Stops are added on the map or from a file. Add by Coordinates is removed, which supersedes [0020](0020-add-points-by-coordinates.md). Upload File is the keyboard route for adding stops.
-- **Stop list.** Each stop keeps a stable number as in [0022](0022-stable-point-numbers.md), with "Stop" in place of "Point" ([0033](0033-stop-as-the-interface-term.md)). Rows have no separators. A stop's actions are Zoom to, Rename (inline text editing), Move and Delete.
+- **Stop list.** Each stop keeps a stable number as in [0022](0022-stable-point-numbers.md), with "Stop" in place of "Point" ([0033](0033-stop-as-the-interface-term.md)). Rows have no separators. A stop's actions are Zoom To, Rename (inline text editing), Move and Delete.
 - **Undo and redo.** Every stop change, including Clear All Stops and file imports, can be undone and redone from the stop list or with Ctrl+Z and Ctrl+Y.
 - **Saved stops.** Stops and their numbering are kept in browser storage and restored after a reload, as on `main`. This replaces the sentence in [0032](0032-required-concept-workflows.md) that there is no automatic recovery. Walksheds, index values and settings are not restored this way.
 - **Walk settings.** The workspace settings in 0032 apply: Time or Distance, a 10-minute default walk time, 0.5-mile default distance, 2.8 mph and no crossing delay by default.
@@ -33,7 +33,7 @@ The design-integration workspace (decisions 0030 to 0032) is the base. The follo
 - **Map messages.** Basemap and network-layer messages can be dismissed. As on `main`, adding, deleting, importing or clearing stops shows a message with Undo, and opening a project reports its stop count. These messages clear at the next stop change, so Undo always reverses the change the message names. Choosing a search result that is not a stop offers Add Stop Here.
 - **Layers.** The Layers list adds Simplified Basemap Labels and opens above other content so it is never clipped.
 - **Phone layout.** At phone width the project controls and guidance links sit behind a Menu button. A larger-screen notice can be dismissed for the visit. The legend starts collapsed.
-- **Walkshed legend.** The legend entry reads "Walkshed". The slate unscored fill and outline from [0021](0021-neutral-walkshed-fill-with-outline.md) are unchanged. Scored walksheds take the score colours.
+- **Walkshed legend.** The legend entry reads "Walkshed". The unscored fill keeps the slate from [0021](0021-neutral-walkshed-fill-with-outline.md); the outline is the workspace's muted blue at 2.5px, not 0021's 1.5px slate (see the palette question below). Scored walksheds take the score colours.
 - **Header.** No preview or beta label is shown, consistent with [0024](0024-grey-header-cdot-logo-and-muted-blue-accent.md). The example stops have no testing label either. The browser tab names the project.
 - **Other details from `main`.**
   - Create Walksheds says why it is unavailable when there are no stops or a move is in progress.
@@ -42,6 +42,8 @@ The design-integration workspace (decisions 0030 to 0032) is the base. The follo
   - Help lists the keyboard shortcuts.
   - The search field has a search icon.
   - The pointer over the map is an arrow until a drag starts.
+- **Interface palette.** The workspace colours are kept as they are, but which of them to keep is an open question: they were not chosen through a documented process. Every colour is now a named property at the top of `workspace.css`, so a later decision can revise them in one place. Brand properties are no longer redefined to hold other colours.
+- **Step text.** Steps carry no instruction lines or "coming soon" placeholders; a hint appears only to say why an action is unavailable, as the design guidelines require.
 
 ## Alternatives considered
 
@@ -67,10 +69,11 @@ This change brings three runtime dependencies to `main`, as recorded in decision
 
 Notices for these libraries and their transitive dependencies (among them `proj4`, `jszip` under its MIT option, `pako` and the Apache-2.0 `but-unzip`) ship in `public/file-format-licenses.txt`.
 
-The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 904.01 kB (259.48 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
+The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 903.66 kB (259.45 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
 
 ## Revisit when
 
+- The project lead chooses the interface palette: the greys, the warning amber, the green Export button, the walkshed outline and the button border, which is below 3:1.
 - The methodology owner approves index values or a buffer comparison rule.
 - Accessibility review asks for a keyboard route for adding or moving stops without the map.
 - Project files must be shared between released versions.

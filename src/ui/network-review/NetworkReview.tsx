@@ -54,17 +54,17 @@ export function NetworkReview() {
   return (
     <div className="network-review">
       <main>
-        <h1>Experimental network review</h1>
+        <h1>Experimental Network Review</h1>
         <p>
           Source-node pedestrian diagnostic. Coverage and station entrances are unverified. No
           scores or wheelchair accessibility assessment.
         </p>
         <label>
-          Package manifest URL
+          Package Manifest URL
           <input disabled={busy} value={url} onChange={(event) => setUrl(event.target.value)} />
         </label>
         <button type="button" disabled={busy} onClick={load}>
-          Load package
+          Load Package
         </button>
         {busy && (
           <button type="button" onClick={() => job.current?.abort()}>
@@ -79,7 +79,7 @@ export function NetworkReview() {
           </p>
         )}
         <label>
-          Source node ID
+          Source Node ID
           <input
             disabled={busy}
             value={origin}
@@ -90,7 +90,7 @@ export function NetworkReview() {
           />
         </label>
         <label>
-          Walking budget (seconds)
+          Walking Budget (sec)
           <input
             disabled={busy}
             type="number"
@@ -105,12 +105,12 @@ export function NetworkReview() {
           />
         </label>
         <button type="button" disabled={!active || busy} onClick={compute}>
-          Calculate reachability
+          Calculate Reachability
         </button>
         {result === null && <p>No network origin found. Outputs are null.</p>}
         {result && (
           <>
-            <h2>Reachable source network</h2>
+            <h2>Reachable Source Network</h2>
             <p data-testid="total">
               Unique length: {result.unique_source_length_ft.toFixed(6)} feet
             </p>

@@ -54,7 +54,7 @@ async function open(
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
   // Keep analytical failure-injection checks independent of viewport display requests.
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Pedestrian network', exact: true }).uncheck();
+  await page.getByRole('checkbox', { name: 'Pedestrian Network', exact: true }).uncheck();
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
   for (const seed of seeds) {
     await importStation(page, seed.name, String(seed.lat), String(seed.lng));
@@ -104,12 +104,12 @@ test('invalid drafts preserve the last valid slider, results and geometry export
   page,
 }) => {
   await builtOne(page);
-  await page.getByLabel('Walk time (minutes)').fill('99');
-  await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
+  await page.getByLabel('Walk Time (min)').fill('99');
+  await expect(page.getByRole('slider', { name: 'Walking Time Slider' })).toHaveValue('10');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(page.locator('.stale-banner')).toHaveCount(0);
   await expect(build(page)).toBeDisabled();
-  await page.getByLabel('Walk time (minutes)').fill('10');
+  await page.getByLabel('Walk Time (min)').fill('10');
   await expect(
     page.locator('summary:visible').filter({ hasText: /^Optional Settings/ }),
   ).toBeVisible();
@@ -117,13 +117,13 @@ test('invalid drafts preserve the last valid slider, results and geometry export
     .locator('summary:visible')
     .filter({ hasText: /^Optional Settings/ })
     .click();
-  await page.getByLabel('Walking speed (mph)').fill('bad');
+  await page.getByLabel('Walking Speed (mph)').fill('bad');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(page.locator('.stale-banner')).toHaveCount(0);
   await expect(build(page)).toBeDisabled();
-  await page.getByRole('button', { name: 'Reset defaults', exact: true }).click();
-  await expect(page.getByLabel('Walking speed (mph)')).toHaveValue('2.8');
-  await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
+  await page.getByRole('button', { name: 'Reset Defaults', exact: true }).click();
+  await expect(page.getByLabel('Walking Speed (mph)')).toHaveValue('2.8');
+  await expect(page.getByLabel('Walk Time (min)')).toHaveValue('10');
   await expect(build(page)).toBeEnabled();
 });
 
@@ -131,13 +131,13 @@ test('canceling a rerun restores calculated walking settings and eligible geomet
   page,
 }) => {
   await builtOne(page);
-  await page.getByLabel('Walk time (minutes)').fill('60');
+  await page.getByLabel('Walk Time (min)').fill('60');
   await build(page).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(status(page)).toHaveText('Build cancelled.');
   await expect(page.locator('.network-load-status [role="progressbar"]')).toHaveCount(0);
-  await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
-  await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
+  await expect(page.getByLabel('Walk Time (min)')).toHaveValue('10');
+  await expect(page.getByRole('slider', { name: 'Walking Time Slider' })).toHaveValue('10');
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(page.locator('.stale-banner')).toHaveCount(0);
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
@@ -155,7 +155,7 @@ test('initial processing shows status without opening a results panel', async ({
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(status(page)).toHaveText('Build cancelled.');
   await expect(page.locator('.network-load-status [role="progressbar"]')).toHaveCount(0);
-  await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
+  await expect(page.getByLabel('Walk Time (min)')).toHaveValue('10');
 });
 
 test('adding a station automatically updates the walksheds', async ({ page }) => {
@@ -169,9 +169,9 @@ test('adding a station automatically updates the walksheds', async ({ page }) =>
 
 test('map notices stay clear of the legend while panels and viewport shrink', async ({ page }) => {
   await builtOne(page);
-  await page.getByLabel('Walk time (minutes)').fill('10');
+  await page.getByLabel('Walk Time (min)').fill('10');
   await page.getByRole('tab', { name: '1 Add Stops' }).click();
-  await page.getByRole('combobox', { name: 'Search places' }).fill('Boulder');
+  await page.getByRole('combobox', { name: 'Search Places' }).fill('Boulder');
   await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible();
   await page.getByRole('listbox').getByRole('option').first().click();
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
@@ -229,10 +229,10 @@ test('shows compact warnings and buffer actions for rejected stops', async ({ pa
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const [clear, message] = await Promise.all([
-      page.getByRole('button', { name: 'Clear walksheds', exact: true }).boundingBox(),
+      page.getByRole('button', { name: 'Clear Walksheds', exact: true }).boundingBox(),
       warning.boundingBox(),
     ]);
-    if (!clear || !message) throw new Error('Clear walksheds or its warning is missing');
+    if (!clear || !message) throw new Error('Clear Walksheds or its warning is missing');
     expect(message.y - clear.y - clear.height).toBeLessThan(14);
     await page.locator('.walkshed.panel-content').screenshot({
       path: `output/dec16-rejected-stop-${width}.png`,
@@ -254,14 +254,14 @@ test('offers an explicit illustrative buffer only for established no-network cov
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
   await page.getByRole('button', { name: 'Generate Circular Buffer', exact: true }).click();
-  await page.getByRole('button', { name: 'Generate illustrative buffer', exact: true }).click();
+  await page.getByRole('button', { name: 'Generate Illustrative Buffer', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2');
   await expect(page.locator('.workspace-legend')).toContainText(
     'Dashed: illustrative circular buffer',
   );
   const startZoom = Number(await page.getByTestId('map').getAttribute('data-zoom'));
   for (const zoom of [startZoom - 1, startZoom - 2]) {
-    await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+    await page.getByRole('button', { name: 'Zoom Out', exact: true }).click();
     await expect
       .poll(async () => Number(await page.getByTestId('map').getAttribute('data-zoom')))
       .toBeLessThanOrEqual(zoom + 0.01);
@@ -321,7 +321,7 @@ test('deleting and undoing a stop updates the results', async ({ page }) => {
 
 test('clear removes the walksheds', async ({ page }) => {
   await builtOne(page);
-  await page.getByRole('button', { name: 'Clear walksheds', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear Walksheds', exact: true }).click();
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '0');
   await expect(status(page)).toHaveText('Walksheds cleared.');
 });
@@ -375,7 +375,7 @@ test('background prefetch makes the next build use downloaded squares', async ({
 test('rejects invalid inputs without saving them', async ({ page }) => {
   server = await startFeatureServer();
   await open(page, [A], server.layerUrl);
-  await page.getByLabel('Walk time (minutes)').fill('0');
+  await page.getByLabel('Walk Time (min)').fill('0');
   await expect(page.locator('.walkshed-section .field-error')).toBeVisible();
   await expect(build(page)).toBeDisabled();
 
@@ -416,7 +416,7 @@ const inspector = (page: Page) => page.locator('.street-inspector');
 async function clickStreet(page: Page, dx: number, dy: number) {
   await page.getByRole('tab', { name: '1 Add Stops' }).click();
   if (Number(await page.getByTestId('map').getAttribute('data-zoom')) === 16) {
-    await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+    await page.getByRole('button', { name: 'Zoom Out', exact: true }).click();
     await expect(page.getByTestId('map')).toHaveAttribute('data-zoom', '15.00');
   }
   await expect(async () => {
@@ -426,7 +426,7 @@ async function clickStreet(page: Page, dx: number, dy: number) {
       .locator('.location-list li[data-selected=true]:visible')
       .getByRole('button', { name: /^Actions for / })
       .click();
-    await page.getByRole('button', { name: 'Zoom to' }).click();
+    await page.getByRole('button', { name: 'Zoom To' }).click();
     await page.waitForTimeout(3500);
     const box = await page.getByTestId('map').boundingBox();
     if (!box) throw new Error('no map');
@@ -512,6 +512,11 @@ test('available walkshed geometry can be downloaded from Export Results', async 
   await expect(button).toBeEnabled();
   await button.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Export Results' });
+  const pdf = dialog.getByRole('checkbox', { name: 'PDF (.pdf)', exact: true });
+  await expect(pdf).toBeDisabled();
+  await expect(pdf).toHaveAccessibleDescription(
+    'PDF export is unavailable until its scope is approved.',
+  );
   await dialog.getByRole('checkbox', { name: 'Excel (.xlsx)' }).uncheck();
   await dialog.getByRole('checkbox', { name: 'GeoJSON (.geojson)' }).check();
   const pending = page.waitForEvent('download');

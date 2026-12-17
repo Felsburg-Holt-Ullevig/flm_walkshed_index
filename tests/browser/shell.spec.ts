@@ -31,7 +31,7 @@ test('walking legend identifies green trails and follows basemap visibility', as
   await expect(legend.locator(':scope > div > p')).toHaveText([
     'Stop',
     'Walkshed',
-    'Pedestrian network',
+    'Pedestrian Network',
     'Trails',
   ]);
   await expect(legend.getByText('Selected station', { exact: true })).toHaveCount(0);
@@ -74,7 +74,7 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   await expect(status(page)).toHaveText('Basemap style loaded: Walking focus.');
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
   // Local place-label credits appear when those scale-dependent layers are visible.
-  await page.getByRole('combobox', { name: 'Search places' }).fill('Golden');
+  await page.getByRole('combobox', { name: 'Search Places' }).fill('Golden');
   await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Golden');
   await page.getByRole('listbox').getByRole('option').first().click();
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('U.S. Census Bureau');
@@ -135,7 +135,7 @@ test('reports an unavailable basemap and still opens the other styles from the a
   await expect(status(page)).toContainText(
     'Basemap unavailable (fetch_failed: vector basemap style returned HTTP 503)',
   );
-  const dismiss = page.getByRole('button', { name: /^Dismiss message: Basemap unavailable/ });
+  const dismiss = page.getByRole('button', { name: /^Dismiss Message: Basemap unavailable/ });
   await dismiss.click();
   await expect(status(page)).not.toBeInViewport();
   await expect(dismiss).toHaveCount(0);
@@ -161,7 +161,7 @@ test('supports keyboard use of the panel and station layer', async ({ page }) =>
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
 
   await page.keyboard.press('Tab');
-  const skip = page.getByRole('link', { name: 'Skip to analysis controls' });
+  const skip = page.getByRole('link', { name: 'Skip to Analysis Controls' });
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
   await page.keyboard.press('Enter');

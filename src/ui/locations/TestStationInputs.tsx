@@ -65,7 +65,7 @@ export function TestStationInputs({
     <div className="test-stations">
       <div className="station-entry-actions">
         <label>
-          Example stops
+          Example Stops
           <select
             value={example.id}
             onChange={(event) => {

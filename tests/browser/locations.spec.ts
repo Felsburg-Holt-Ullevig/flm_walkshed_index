@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 test('adds stops on the map and keeps them, with their numbers, after reload', async ({ page }) => {
   const add = page.getByRole('button', { name: 'Add on Map' });
   await add.click();
-  await expect(page.getByRole('button', { name: 'Done adding' }).first()).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Done Adding' }).first()).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -38,7 +38,7 @@ test('adds stops on the map and keeps them, with their numbers, after reload', a
   await map.click({ position: { x: 500, y: 400 } });
   await page
     .locator('.stop-entry-actions, .station-entry-actions')
-    .getByRole('button', { name: 'Done adding' })
+    .getByRole('button', { name: 'Done Adding' })
     .click();
   await expect(page.getByTestId('map')).toHaveAttribute('data-bounds', bounds ?? '');
   await expect(add).toHaveAttribute('aria-pressed', 'false');
@@ -100,7 +100,7 @@ test('selects, drags, renames, deletes, undoes and redoes', async ({ page }) => 
   await page.mouse.move(cx + 60, cy + 40, { steps: 5 });
   await page.mouse.up();
   await expect(coords).not.toHaveText(start ?? '');
-  await page.getByRole('button', { name: 'Save move' }).click();
+  await page.getByRole('button', { name: 'Save Move' }).click();
   await expect(items(page)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Undo: move Stop 1' })).toBeEnabled();
   await page.locator('body').press('Control+z');
@@ -125,7 +125,7 @@ test('selects, drags, renames, deletes, undoes and redoes', async ({ page }) => 
     .getByRole('button', { name: /^Actions for / })
     .click();
   await page.getByRole('button', { name: 'Rename', exact: true }).click();
-  const name = page.getByRole('textbox', { name: 'Stop name' });
+  const name = page.getByRole('textbox', { name: 'Stop Name' });
   await expect(name).toBeFocused();
   await expect(name).toHaveValue('Stop 1');
   await name.fill('Union Station');
@@ -206,7 +206,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   await ready(page);
   await page.getByRole('button', { name: 'Add Example Stops', exact: true }).press('Enter');
   await expect(items(page)).toHaveCount(8);
-  const search = page.getByRole('combobox', { name: 'Search places' });
+  const search = page.getByRole('combobox', { name: 'Search Places' });
   await search.fill('Littleton');
   await expect(page.getByRole('listbox').getByRole('option').first()).toContainText('Littleton');
   await search.press('Enter');
@@ -225,7 +225,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
 });
 
 test('searches shipped place names and user locations', async ({ page }) => {
-  const search = page.getByRole('combobox', { name: 'Search places' });
+  const search = page.getByRole('combobox', { name: 'Search Places' });
   await search.fill('golde');
   const options = page.getByRole('listbox').getByRole('option');
   await expect(options.first()).toContainText('Golden');
@@ -262,9 +262,9 @@ test('searches shipped place names and user locations', async ({ page }) => {
 
 test('public build loads example walk times and preserves custom stops', async ({ page }) => {
   await importStation(page, 'Custom station', '39.75', '-105');
-  const examples = page.getByRole('combobox', { name: 'Example stops', exact: true });
+  const examples = page.getByRole('combobox', { name: 'Example Stops', exact: true });
   const load = page.getByRole('button', { name: 'Add Example Stops', exact: true });
-  const walkMinutes = page.getByLabel('Walk time (minutes)', { exact: true });
+  const walkMinutes = page.getByLabel('Walk Time (min)', { exact: true });
   await expect(walkMinutes).toHaveValue('10');
   await expect(examples.locator('option')).toHaveCount(3);
   await load.focus();
@@ -332,13 +332,13 @@ test('confirms stop changes on the map, with Undo for the change it names', asyn
     .getByRole('button', { name: /^Actions for / })
     .click();
   await page.getByRole('button', { name: 'Rename', exact: true }).click();
-  await page.getByLabel('Stop name', { exact: true }).fill('Union');
+  await page.getByLabel('Stop Name', { exact: true }).fill('Union');
   await page.keyboard.press('Enter');
   await expect(message).not.toContainText('Deleted Stop 3.');
   await expect(undo).toHaveCount(0);
 
   // Filtering shows its count, and a new stop the filter would hide clears it.
-  const filter = page.getByLabel('Search stop name');
+  const filter = page.getByLabel('Search Stop Names');
   await filter.fill('Union');
   await expect(page.locator('.station-count')).toHaveText('2 stops added · 1 shown');
   await expect(items(page)).toHaveCount(1);
@@ -370,20 +370,20 @@ test('explains why Create Walksheds is unavailable and names the project in the 
 
 test('accepts coordinates typed by hand in the upload preview', async ({ page }) => {
   await page.getByRole('button', { name: 'Upload File', exact: true }).click();
-  await page.getByLabel('Choose stop file').setInputFiles({
+  await page.getByLabel('Choose Stop File').setInputFiles({
     name: 'stations.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from('name,longitude,latitude\nTyped,,39.75\n'),
   });
-  const longitude = page.getByLabel('Longitude for record 2');
-  const latitude = page.getByLabel('Latitude for record 2');
+  const longitude = page.getByLabel('Longitude for Record 2');
+  const latitude = page.getByLabel('Latitude for Record 2');
   // Partial entries such as "-" and "39." stay as typed.
   await longitude.pressSequentially('-104.99');
   await expect(longitude).toHaveValue('-104.99');
   await latitude.fill('');
   await latitude.pressSequentially('39.70');
   await expect(latitude).toHaveValue('39.70');
-  await page.getByRole('button', { name: 'Import 1 stop', exact: true }).click();
+  await page.getByRole('button', { name: 'Import 1 Stop', exact: true }).click();
   await expect(items(page)).toHaveCount(1);
   await expect(page.locator('.map-status')).toContainText('Added 1 stop from stations.csv.');
 });
@@ -400,7 +400,7 @@ test('map messages fit their text, and sit clear of the map controls on a phone'
   expect(desktop?.height).toBeLessThan(44);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const notice = page.getByRole('button', { name: 'Dismiss notice' });
+  const notice = page.getByRole('button', { name: 'Dismiss Notice' });
   if (await notice.isVisible()) await notice.click();
   const phone = await message.boundingBox();
   const layers = await page.getByRole('button', { name: 'Layers', exact: true }).boundingBox();

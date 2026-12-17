@@ -8,12 +8,12 @@ const csv =
 async function upload(page: Page, text = csv) {
   await page.getByRole('button', { name: 'Upload File', exact: true }).click();
   await page
-    .getByLabel('Choose stop file')
+    .getByLabel('Choose Stop File')
     .setInputFiles({ name: 'stations.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
 }
 async function stations(page: Page) {
   await upload(page);
-  await page.getByRole('button', { name: 'Import 3 stops', exact: true }).click();
+  await page.getByRole('button', { name: 'Import 3 Stops', exact: true }).click();
 }
 async function generate(page: Page) {
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
@@ -48,11 +48,11 @@ test('WF01 required controls, keyboard upload preview, invalid correction and at
   await expect(page.getByRole('status').filter({ hasText: 'need correction' })).toContainText(
     '3 valid · 1 need correction',
   );
-  await expect(page.getByLabel('Include record 5')).toBeDisabled();
+  await expect(page.getByLabel('Include Record 5')).toBeDisabled();
   await page.screenshot({ path: `${evidence}/wf02-upload.png`, fullPage: true });
-  await page.getByLabel('Longitude for record 5').fill('-105.1');
-  await page.getByLabel('Include record 5').check();
-  await page.getByRole('button', { name: 'Import 4 stops', exact: true }).click();
+  await page.getByLabel('Longitude for Record 5').fill('-105.1');
+  await page.getByLabel('Include Record 5').check();
+  await page.getByRole('button', { name: 'Import 4 Stops', exact: true }).click();
   await expect(page.locator('.location-list li:visible')).toHaveCount(4);
   await page.locator('body').press('Control+z');
   await expect(page.locator('.location-list li:visible')).toHaveCount(0);
@@ -87,7 +87,7 @@ test('workflow bar labels each panel and preserves station edits and settings', 
     (_, index) => `${index + 1},Station ${index + 1},-104.95,39.${7530 - index}`,
   );
   await upload(page, ['id,name,longitude,latitude', ...records].join('\n'));
-  await page.getByRole('button', { name: 'Import 21 stops', exact: true }).click();
+  await page.getByRole('button', { name: 'Import 21 Stops', exact: true }).click();
   await expect(page.locator('.station-count')).toHaveText('21 stops added');
   const handle = page.locator('.station-list-resize');
   const listHeight = () => page.locator('.location-list').evaluate((el) => el.clientHeight);
@@ -107,15 +107,15 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   await expect(page.getByRole('button', { name: 'Configure Walksheds' })).toHaveCount(0);
   await page.locator('.location-list li:visible').last().scrollIntoViewIfNeeded();
   await expect(tabs).toBeInViewport();
-  const searchPlaces = page.getByRole('combobox', { name: 'Search places' });
+  const searchPlaces = page.getByRole('combobox', { name: 'Search Places' });
   await expect(searchPlaces).toBeVisible();
   await stationTab.press('ArrowRight');
   await expect(searchPlaces).toBeHidden();
   await expect(walkshedTab).toBeFocused();
   await expect(walkshedTab).toHaveAttribute('aria-selected', 'true');
   await expect(walkshedTab).toHaveCSS('border-bottom-color', 'rgb(52, 86, 109)');
-  await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('10');
-  await expect(page.getByRole('slider', { name: 'Walking time slider' })).toHaveValue('10');
+  await expect(page.getByLabel('Walk Time (min)')).toHaveValue('10');
+  await expect(page.getByRole('slider', { name: 'Walking Time Slider' })).toHaveValue('10');
   await expect(
     page.locator('summary:visible').filter({ hasText: /^Optional Settings/ }),
   ).toBeVisible();
@@ -123,7 +123,7 @@ test('workflow bar labels each panel and preserves station edits and settings', 
   await expect(
     page.getByRole('tabpanel', { name: '1 Add Stops', includeHidden: true }),
   ).toBeHidden();
-  await page.getByLabel('Walk time (minutes)').fill('17');
+  await page.getByLabel('Walk Time (min)').fill('17');
   await walkshedTab.press('End');
   await expect(searchPlaces).toBeHidden();
   await expect(indexTab).toBeFocused();
@@ -140,12 +140,12 @@ test('workflow bar labels each panel and preserves station edits and settings', 
     .getByRole('button', { name: /^Actions for / })
     .click();
   await firstStation.getByRole('button', { name: 'Rename', exact: true }).click();
-  await firstStation.getByRole('textbox', { name: 'Stop name' }).fill('Updated station');
-  await firstStation.getByRole('textbox', { name: 'Stop name' }).press('Enter');
+  await firstStation.getByRole('textbox', { name: 'Stop Name' }).fill('Updated station');
+  await firstStation.getByRole('textbox', { name: 'Stop Name' }).press('Enter');
   await expect(firstStation).toContainText('Updated station');
   await expect(page.locator('.station-count')).toHaveText('21 stops added');
   await walkshedTab.click();
-  await expect(page.getByLabel('Walk time (minutes)')).toHaveValue('17');
+  await expect(page.getByLabel('Walk Time (min)')).toHaveValue('17');
 });
 
 test('append, duplicate inclusion, replacement cancellation and shapefile upload', async ({
@@ -153,9 +153,9 @@ test('append, duplicate inclusion, replacement cancellation and shapefile upload
 }) => {
   await stations(page);
   await upload(page);
-  await expect(page.getByLabel('Include record 2')).not.toBeChecked();
-  await page.getByRole('radio', { name: 'Replace existing stops' }).check();
-  await page.getByLabel('Include record 2').check();
+  await expect(page.getByLabel('Include Record 2')).not.toBeChecked();
+  await page.getByRole('radio', { name: 'Replace Existing Stops' }).check();
+  await page.getByLabel('Include Record 2').check();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.locator('.location-list li:visible')).toHaveCount(3);
   const shp = await import('@mapbox/shp-write');
@@ -173,14 +173,14 @@ test('append, duplicate inclusion, replacement cancellation and shapefile upload
     { outputType: 'uint8array', compression: 'STORE' },
   );
   await page.getByRole('button', { name: 'Upload File', exact: true }).click();
-  await page.getByLabel('Choose stop file').setInputFiles({
+  await page.getByLabel('Choose Stop File').setInputFiles({
     name: 'station.zip',
     mimeType: 'application/zip',
     buffer: Buffer.from(bytes),
   });
-  await expect(page.getByLabel('Name for record 1')).toHaveValue('Shapefile station');
-  await page.getByRole('radio', { name: 'Replace existing stops' }).check();
-  await page.getByRole('button', { name: 'Replace 1 stop', exact: true }).click();
+  await expect(page.getByLabel('Name for Record 1')).toHaveValue('Shapefile station');
+  await page.getByRole('radio', { name: 'Replace Existing Stops' }).check();
+  await page.getByRole('button', { name: 'Replace 1 Stop', exact: true }).click();
   await expect(page.locator('.location-list li:visible')).toHaveCount(1);
   await expect(page.locator('.location-name')).toHaveText('Shapefile station');
 });
@@ -192,11 +192,11 @@ test('switching Append and Replace updates default selections and keeps explicit
     page,
     'id,name,longitude,latitude\n001,Updated Station A,-105,39.753\n004,New station,-105.02,39.76\n004,Repeated in file,-105.03,39.76',
   );
-  const existing = page.getByLabel('Include record 2');
-  const newStation = page.getByLabel('Include record 3');
-  const repeated = page.getByLabel('Include record 4');
-  const append = page.getByRole('radio', { name: 'Append to 3 stops' });
-  const replace = page.getByRole('radio', { name: 'Replace existing stops' });
+  const existing = page.getByLabel('Include Record 2');
+  const newStation = page.getByLabel('Include Record 3');
+  const repeated = page.getByLabel('Include Record 4');
+  const append = page.getByRole('radio', { name: 'Append to 3 Stops' });
+  const replace = page.getByRole('radio', { name: 'Replace Existing Stops' });
   await expect(newStation).toBeChecked();
   await expect(existing).not.toBeChecked();
   await newStation.uncheck();
@@ -204,11 +204,11 @@ test('switching Append and Replace updates default selections and keeps explicit
   await expect(existing).toBeChecked();
   await expect(newStation).not.toBeChecked();
   await expect(repeated).not.toBeChecked();
-  const commit = page.getByRole('button', { name: 'Replace 1 stop', exact: true });
+  const commit = page.getByRole('button', { name: 'Replace 1 Stop', exact: true });
   await expect(commit).toBeEnabled();
   await append.check();
   await expect(existing).not.toBeChecked();
-  await expect(page.getByRole('button', { name: /^Import.*stops$/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /^Import.*Stops$/ })).toBeDisabled();
   await repeated.check();
   await replace.check();
   await expect(repeated).toBeChecked();
@@ -225,14 +225,14 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(page.getByRole('tab', { name: '2 Create Walksheds' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Next Step: Run Index Analysis' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Distance', exact: true }).click();
-  await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
+  await page.getByLabel('Walking Distance (mi)', { exact: true }).fill('0.75');
   await expect(
     page.locator('summary:visible').filter({ hasText: /^Optional Settings/ }),
   ).toHaveCount(0);
-  await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toBeHidden();
-  await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toBeHidden();
+  await expect(page.getByLabel('Walking Speed (mph)', { exact: true })).toBeHidden();
+  await expect(page.getByLabel('Street Crossing Delay (sec)', { exact: true })).toBeHidden();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Reset defaults' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reset Defaults' })).toHaveCount(0);
   await page.screenshot({ path: `${evidence}/wf03-distance.png`, fullPage: true });
   await page.getByRole('button', { name: 'Time', exact: true }).click();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
@@ -248,12 +248,18 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
   await expect(page.getByRole('tab', { name: '3 Run Index Analysis' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Run Walkshed Index', exact: true })).toBeEnabled();
+  // A step shows a hint only to say why an action is unavailable.
+  await expect(
+    page.getByRole('button', { name: 'Run Walkshed Index', exact: true }),
+  ).toHaveAccessibleDescription('');
+  await expect(page.locator('#analysis-panel-index .hint')).toHaveCount(0);
+  await expect(page.getByText(/coming soon/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Overall Index Score', exact: true })).toHaveCount(
     0,
   );
   await page.screenshot({ path: `${evidence}/wf05.png`, fullPage: true });
   await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Cancel index', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancel Index', exact: true })).toBeVisible();
   await expect(page.locator('.workspace-results')).toHaveCount(0);
   await page.screenshot({ path: `${evidence}/wf06.png`, fullPage: true });
   const comparison = page.getByRole('table', { name: 'Walkshed index comparison' });
@@ -262,7 +268,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(comparison.locator('thead .column-heading')).toHaveText([
     'No.',
     'Stop',
-    'Overall rank',
+    'Overall Rank',
     'Overall Index Score',
     'Sub-index 1: Population',
     'Sub-index 2: Transit Ridership',
@@ -279,7 +285,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
       );
   const desktopWidths = await scoreWidths();
   expect(Math.max(...desktopWidths) - Math.min(...desktopWidths)).toBeLessThan(1);
-  const selectAll = comparison.getByRole('checkbox', { name: 'Select all visible stops' });
+  const selectAll = comparison.getByRole('checkbox', { name: 'Select All Visible Stops' });
   await selectAll.press('Space');
   const expectCountAboveStation = async (count: number) => {
     const status = results.getByText(`${count} selected`, { exact: true });
@@ -299,10 +305,10 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   };
   await expectCountAboveStation(3);
   await comparison.getByLabel('Select Station A', { exact: true }).uncheck();
-  await results.getByRole('button', { name: 'Compare selected' }).click();
+  await results.getByRole('button', { name: 'Compare Selected' }).click();
   await expect(comparison.locator('tbody tr')).toHaveCount(2);
   await expect(comparison.getByText('Station A', { exact: true })).toHaveCount(0);
-  await results.getByRole('button', { name: 'Show all' }).click();
+  await results.getByRole('button', { name: 'Show All' }).click();
   await expect(comparison.locator('tbody tr')).toHaveCount(3);
   await comparison.getByLabel('Select Station A', { exact: true }).check();
   await selectAll.press('Space');
@@ -354,10 +360,10 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await expect(scores).toHaveText([...originalScores].reverse());
   expect(await triangleEdge('bottom')).toBe('5px');
   await overallHeading.click({ button: 'right' });
-  const ascending = comparison.getByRole('button', { name: 'Sort ascending', exact: true });
+  const ascending = comparison.getByRole('button', { name: 'Sort Ascending', exact: true });
   await expect(ascending).toBeFocused();
   await page.keyboard.press('Tab');
-  const descending = comparison.getByRole('button', { name: 'Sort descending', exact: true });
+  const descending = comparison.getByRole('button', { name: 'Sort Descending', exact: true });
   await expect(descending).toBeFocused();
   await descending.press('Enter');
   await expect(overallHeading).toHaveAttribute('aria-sort', 'descending');
@@ -426,7 +432,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await stationBName.press('Enter');
   const detail = page.getByRole('region', { name: 'Stop Detail', exact: true });
   await expect(detail).toContainText(`Overall Index Score ${stationBScore}`);
-  const back = detail.getByRole('button', { name: 'Back to comparison', exact: true });
+  const back = detail.getByRole('button', { name: 'Back to Comparison', exact: true });
   await expect(back).toBeFocused();
   await expect(detail.getByText('Sample metrics', { exact: true })).toBeVisible();
   const subIndices = detail.locator('details');
@@ -466,7 +472,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await page.getByRole('button', { name: /^Download Results/ }).click();
   expect((await resultDownload).suggestedFilename()).toMatch(/^Untitled project_.*\.zip$/);
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  const projectName = page.getByRole('textbox', { name: 'Project name' });
+  const projectName = page.getByRole('textbox', { name: 'Project Name' });
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   const projectDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -557,7 +563,7 @@ test('WF03 through WF09: modes, first runs, comparison, details, selected export
   await lastColumn.click({ trial: true });
   const narrowTrigger = lastColumn;
   await narrowTrigger.click({ button: 'right' });
-  await expect(comparison.getByRole('button', { name: 'Sort ascending' })).toBeFocused();
+  await expect(comparison.getByRole('button', { name: 'Sort Ascending' })).toBeFocused();
   const triggerBox = await narrowTrigger.boundingBox();
   const menuBox = await comparison
     .getByRole('group', { name: 'Sort Sub-index 3: Traffic Safety' })
@@ -586,7 +592,7 @@ test('automatic updates and invalid project protect current workspace', async ({
     page.locator('summary:visible').filter({ hasText: /^Optional Settings/ }),
   ).toBeVisible();
   await expect(page.getByLabel('Automatically Update Results')).toHaveCount(0);
-  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
+  await page.getByLabel('Walk Time (min)', { exact: true }).fill('20');
   await expect(page.locator('.stale-banner')).toHaveCount(0);
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   await page.getByRole('button', { name: 'Open', exact: true }).click();
@@ -638,11 +644,11 @@ test('automatic updates run only initiated stages and initial index cancellation
   });
   const summary = page.locator('.analysis-summary');
   const status = page.locator('.walkshed-status');
-  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
+  await page.getByLabel('Walk Time (min)', { exact: true }).fill('20');
   await expect(page.locator('.network-load-status [role="progressbar"]')).toBeVisible();
   await expect(status).toContainText('Built 3');
   await page.getByRole('button', { name: 'Distance', exact: true }).click();
-  await page.getByLabel('Walking distance (miles)', { exact: true }).fill('0.75');
+  await page.getByLabel('Walking Distance (mi)', { exact: true }).fill('0.75');
   await expect(page.locator('.network-load-status [role="progressbar"]')).toBeVisible();
   await expect(status).toContainText('Built 3');
   await expect(summary).toHaveCount(0);
@@ -654,7 +660,7 @@ test('automatic updates run only initiated stages and initial index cancellation
     0,
   );
   await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
-  await page.getByRole('button', { name: 'Cancel index', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel Index', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Overall Index Score', exact: true })).toHaveCount(
     0,
   );
@@ -666,7 +672,7 @@ test('automatic updates run only initiated stages and initial index cancellation
   const originalScores = await scores.allTextContents();
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
   await page.getByRole('button', { name: 'Time', exact: true }).click();
-  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('25');
+  await page.getByLabel('Walk Time (min)', { exact: true }).fill('25');
   const indexProgress = page
     .locator('.workspace-results header')
     .getByText('Running Walkshed Index…');
@@ -680,12 +686,12 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
   page,
 }) => {
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
-  const time = page.getByRole('slider', { name: 'Walking time slider', exact: true });
+  const time = page.getByRole('slider', { name: 'Walking Time Slider', exact: true });
   await expect(time).toHaveValue('10');
   await time.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByLabel('Walk time (minutes)', { exact: true })).toHaveValue('15');
-  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('17');
+  await expect(page.getByLabel('Walk Time (min)', { exact: true })).toHaveValue('15');
+  await page.getByLabel('Walk Time (min)', { exact: true }).fill('17');
   await expect(time).toHaveValue('17');
   await expect(
     page.locator('summary:visible').filter({ hasText: /^Optional Settings/ }),
@@ -699,33 +705,31 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
   ]);
   const settings = page.locator('summary:visible').filter({ hasText: /^Optional Settings/ });
   await expect(settings.locator('..')).not.toHaveAttribute('open', '');
-  await expect(page.getByLabel('Walking speed (mph)', { exact: true })).toBeHidden();
+  await expect(page.getByLabel('Walking Speed (mph)', { exact: true })).toBeHidden();
   await settings.press('Space');
-  const speed = page.getByRole('slider', { name: 'Walking speed slider', exact: true });
+  const speed = page.getByRole('slider', { name: 'Walking Speed Slider', exact: true });
   await speed.focus();
   await page.keyboard.press('ArrowRight');
-  const speedInput = page.getByLabel('Walking speed (mph)', { exact: true });
+  const speedInput = page.getByLabel('Walking Speed (mph)', { exact: true });
   await expect(speedInput).toHaveValue('2.9');
   await page.keyboard.press('ArrowLeft');
   await expect(speedInput).toHaveValue('2.8');
   await page.keyboard.press('ArrowLeft');
   await expect(speedInput).toHaveValue('2.7');
-  await page.getByLabel('Walking speed (mph)', { exact: true }).fill('2.7');
+  await page.getByLabel('Walking Speed (mph)', { exact: true }).fill('2.7');
   await expect(speed).toHaveValue('2.7');
-  const crossing = page.getByRole('slider', { name: 'Street crossing delay slider', exact: true });
+  const crossing = page.getByRole('slider', { name: 'Street Crossing Delay Slider', exact: true });
   await crossing.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toHaveValue(
-    '1',
-  );
+  await expect(page.getByLabel('Street Crossing Delay (sec)', { exact: true })).toHaveValue('1');
   await speedInput.fill('invalid');
   await expect(speed).toHaveValue('2.7');
   await speedInput.fill('2.7');
   await page.getByRole('button', { name: 'Distance', exact: true }).click();
   await expect(speed).toHaveCount(0);
   await expect(crossing).toHaveCount(0);
-  const distance = page.getByRole('slider', { name: 'Walking distance slider', exact: true });
-  const distanceInput = page.getByLabel('Walking distance (miles)', { exact: true });
+  const distance = page.getByRole('slider', { name: 'Walking Distance Slider', exact: true });
+  const distanceInput = page.getByLabel('Walking Distance (mi)', { exact: true });
   await distance.focus();
   await page.keyboard.press('ArrowRight');
   await expect(distanceInput).toHaveValue('0.75');
@@ -738,9 +742,7 @@ test('WF03 pairs all four discrete sliders with custom numeric values and keyboa
   await expect(distance).toHaveValue('5');
   await page.getByRole('button', { name: 'Time', exact: true }).click();
   await expect(speedInput).toHaveValue('2.7');
-  await expect(page.getByLabel('Street crossing delay (seconds)', { exact: true })).toHaveValue(
-    '1',
-  );
+  await expect(page.getByLabel('Street Crossing Delay (sec)', { exact: true })).toHaveValue('1');
 });
 
 test('VAR02 optional transit files expose status, unmatched IDs, remove and templates', async ({
@@ -749,28 +751,28 @@ test('VAR02 optional transit files expose status, unmatched IDs, remove and temp
   await stations(page);
   await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
   const indexPanel = page.getByRole('tabpanel', { name: '3 Run Index Analysis', exact: true });
-  const advanced = indexPanel.locator('summary').filter({ hasText: 'Advanced settings' });
+  const advanced = indexPanel.locator('summary').filter({ hasText: 'Advanced Settings' });
   const runIndex = indexPanel.getByRole('button', { name: 'Run Walkshed Index' });
   const runBox = await runIndex.boundingBox();
   const advancedBox = await advanced.boundingBox();
   if (!runBox || !advancedBox) throw new Error('Missing Index Analysis controls');
   expect(runBox.y + runBox.height).toBeLessThan(advancedBox.y);
-  await expect(indexPanel.getByLabel('Existing ridership')).toBeHidden();
+  await expect(indexPanel.getByLabel('Existing Ridership')).toBeHidden();
   await advanced.press('Enter');
   await expect(indexPanel.getByText('Optional Transit Data', { exact: true })).toBeVisible();
-  await page.getByLabel('Existing ridership', { exact: true }).setInputFiles({
+  await page.getByLabel('Existing Ridership', { exact: true }).setInputFiles({
     name: 'ridership.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from('station_id,ridership\n001,120\n002,'),
   });
   await expect(page.locator('.optional-transit')).toContainText('ridership.csv · 2 records');
-  await page.getByLabel('Forecasted ridership', { exact: true }).setInputFiles({
+  await page.getByLabel('Forecasted Ridership', { exact: true }).setInputFiles({
     name: 'forecast.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from('station_id,forecast\n999,50'),
   });
   await expect(page.locator('.optional-transit')).toContainText('Unmatched stop IDs: 999');
-  await expect(page.getByRole('link', { name: 'Download input template' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download Input Template' })).toBeVisible();
   await page.screenshot({ path: `${evidence}/var02-transit.png`, fullPage: true });
   await page.getByRole('button', { name: 'Remove forecast', exact: true }).click();
   await expect(page.locator('.optional-transit')).not.toContainText('Unmatched stop IDs');
@@ -788,7 +790,7 @@ test('clicking overlapping walksheds toggles the whole group without a dialog', 
   await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
   await expect(page.locator('.comparison-table')).toBeVisible();
   for (const zoom of [15, 14]) {
-    await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+    await page.getByRole('button', { name: 'Zoom Out', exact: true }).click();
     await expect
       .poll(async () => Number(await page.getByTestId('map').getAttribute('data-zoom')))
       .toBeLessThanOrEqual(zoom + 0.01);
@@ -845,7 +847,7 @@ test('box selection adds stations, returns to pan and clears comparison', async 
   await page.mouse.up();
   await expect(page.locator('tbody input:checked')).toHaveCount(3);
   await expect(select).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('button', { name: 'Compare selected' }).click();
+  await page.getByRole('button', { name: 'Compare Selected' }).click();
   await clear.click();
   await expect(page.locator('tbody input:checked')).toHaveCount(0);
   await expect(page.locator('.comparison-table tbody tr')).toHaveCount(3);
@@ -935,9 +937,9 @@ test('map tools and station selection carry through all analysis tabs', async ({
   const zoomTools = page.getByRole('group', { name: 'Map zoom and extent' });
   const expectZoomAboveScale = async () => {
     const [fit, zoomIn, zoomOut, scale, legend] = await Promise.all([
-      zoomTools.getByRole('button', { name: 'Fit map to stops' }).boundingBox(),
-      zoomTools.getByRole('button', { name: 'Zoom in' }).boundingBox(),
-      zoomTools.getByRole('button', { name: 'Zoom out' }).boundingBox(),
+      zoomTools.getByRole('button', { name: 'Fit Map to Stops' }).boundingBox(),
+      zoomTools.getByRole('button', { name: 'Zoom In' }).boundingBox(),
+      zoomTools.getByRole('button', { name: 'Zoom Out' }).boundingBox(),
       page.locator('.maplibregl-ctrl-scale').boundingBox(),
       page.locator('.workspace-map-controls').boundingBox(),
     ]);
@@ -953,9 +955,9 @@ test('map tools and station selection carry through all analysis tabs', async ({
     expect(legend.y + legend.height < fit.y || legend.x + legend.width < fit.x).toBe(true);
   };
   await expect(tools.getByRole('button')).toHaveCount(2);
-  await expect(zoomTools.getByRole('button').nth(0)).toHaveAccessibleName('Fit map to stops');
-  await expect(zoomTools.getByRole('button').nth(1)).toHaveAccessibleName('Zoom in');
-  await expect(zoomTools.getByRole('button').nth(2)).toHaveAccessibleName('Zoom out');
+  await expect(zoomTools.getByRole('button').nth(0)).toHaveAccessibleName('Fit Map to Stops');
+  await expect(zoomTools.getByRole('button').nth(1)).toHaveAccessibleName('Zoom In');
+  await expect(zoomTools.getByRole('button').nth(2)).toHaveAccessibleName('Zoom Out');
   await expectZoomAboveScale();
   await select.click();
   const area = await page.locator('.station-selection-box').boundingBox();
@@ -993,13 +995,13 @@ test('edits an existing stop from Create Walksheds without enabling bulk import'
   await expect(editStops.getByRole('button', { name: 'Actions for Station A' })).toBeVisible();
   await editStops.getByRole('button', { name: 'Actions for Station A' }).press('Enter');
   await editStops.getByRole('button', { name: 'Rename', exact: true }).press('Enter');
-  await editStops.getByRole('textbox', { name: 'Stop name' }).fill('Revised stop');
-  await editStops.getByRole('textbox', { name: 'Stop name' }).press('Enter');
+  await editStops.getByRole('textbox', { name: 'Stop Name' }).fill('Revised stop');
+  await editStops.getByRole('textbox', { name: 'Stop Name' }).press('Enter');
   await expect(editStops.getByRole('button', { name: 'Revised stop', exact: true })).toBeVisible();
   await editStops.getByRole('button', { name: 'Actions for Revised stop' }).press('Enter');
   await editStops.getByRole('button', { name: 'Move', exact: true }).press('Enter');
   await page.locator('.maplibregl-canvas').click({ position: { x: 450, y: 300 } });
-  await editStops.getByRole('button', { name: 'Cancel move' }).press('Enter');
+  await editStops.getByRole('button', { name: 'Cancel Move' }).press('Enter');
   await expect(editStops.getByRole('button', { name: 'Revised stop', exact: true })).toBeVisible();
 });
 
@@ -1025,7 +1027,7 @@ test('keeps workflow settings at the sidebar footer and exposes actions on unsel
   await expect(first.locator('[popover]')).toBeVisible();
   expect((await first.boundingBox())?.height).toBe(rowHeight);
   await expect(first.getByRole('group', { name: 'Stop actions' }).getByRole('button')).toHaveText([
-    'Zoom to',
+    'Zoom To',
     'Rename',
     'Move',
     'Delete',
@@ -1070,13 +1072,13 @@ test('results show stop numbers, follow map selection, mark out-of-date rows and
   await page.getByRole('tab', { name: '1 Add Stops' }).click();
   await page.locator('#analysis-panel-stations .location-row').nth(2).click();
   await expect(page.getByRole('region', { name: 'Stop Detail' })).toContainText('Station C');
-  await page.getByRole('button', { name: 'Back to comparison', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Comparison', exact: true }).click();
   await expect(rows.nth(2)).toHaveAttribute('data-selected', 'true');
   await expect(rows.nth(2)).toBeInViewport();
 
   // Changing an input marks rows out of date until the results catch up.
   await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
-  await page.getByLabel('Walk time (minutes)', { exact: true }).fill('20');
+  await page.getByLabel('Walk Time (min)', { exact: true }).fill('20');
   await expect(rows.first()).toHaveAttribute('data-outdated', 'true');
   await expect(rows.first()).not.toHaveAttribute('data-outdated', /.*/, { timeout: 15000 });
 

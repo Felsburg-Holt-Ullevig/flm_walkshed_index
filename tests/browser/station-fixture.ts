@@ -6,10 +6,10 @@ export async function importStation(
   lng: number | string,
 ) {
   await page.getByRole('button', { name: 'Upload File', exact: true }).click();
-  await page.getByLabel('Choose stop file').setInputFiles({
+  await page.getByLabel('Choose Stop File').setInputFiles({
     name: 'stations.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(['name,longitude,latitude', [name, lng, lat].join(',')].join('\n')),
   });
-  await page.getByRole('button', { name: /^Import 1 stop/ }).click();
+  await page.getByRole('button', { name: /^Import 1 Stop/ }).click();
 }

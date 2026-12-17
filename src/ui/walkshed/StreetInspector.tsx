@@ -140,7 +140,7 @@ export function StreetInspector({ inspection, context, onClose }: StreetInspecto
           Street {inspection.fsId}
           {typeof name === 'string' && name !== '' ? ` — ${name}` : ''}
         </h2>
-        <button type="button" onClick={onClose} aria-label="Close street details">
+        <button type="button" onClick={onClose} aria-label="Close Street Details">
           ×
         </button>
       </header>
@@ -156,7 +156,7 @@ export function StreetInspector({ inspection, context, onClose }: StreetInspecto
               Copy as JSON
             </button>
             <button type="button" onClick={() => copy('Object id', String(detail.fsId))}>
-              Copy object id
+              Copy Object ID
             </button>
           </div>
           <p role="status" className="hint">
@@ -171,7 +171,7 @@ export function StreetInspector({ inspection, context, onClose }: StreetInspecto
                 <tr>
                   <th scope="col">Stop</th>
                   <th scope="col">Result</th>
-                  <th scope="col">Start → end</th>
+                  <th scope="col">Start → End</th>
                 </tr>
               </thead>
               <tbody>
@@ -190,7 +190,7 @@ export function StreetInspector({ inspection, context, onClose }: StreetInspecto
               </tbody>
             </table>
           )}
-          <h3>Source fields</h3>
+          <h3>Source Fields</h3>
           <table>
             <tbody>
               {detail.fields.map(([key, value]) => (
@@ -207,7 +207,7 @@ export function StreetInspector({ inspection, context, onClose }: StreetInspecto
               ))}
             </tbody>
           </table>
-          <h3>Geometry and graph</h3>
+          <h3>Geometry and Graph</h3>
           <table>
             <tbody>
               <tr>
@@ -221,15 +221,15 @@ export function StreetInspector({ inspection, context, onClose }: StreetInspecto
                 </td>
               </tr>
               <tr>
-                <th scope="row">Start node</th>
+                <th scope="row">Start Node</th>
                 <td>{endText(detail.start)}</td>
               </tr>
               <tr>
-                <th scope="row">End node</th>
+                <th scope="row">End Node</th>
                 <td>{endText(detail.end)}</td>
               </tr>
               <tr>
-                <th scope="row">Download squares</th>
+                <th scope="row">Download Squares</th>
                 <td>{detail.squares.join(', ')}</td>
               </tr>
             </tbody>

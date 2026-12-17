@@ -122,9 +122,6 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
   return (
     <div className="workflow-step walkshed-section">
       <div className="walkshed panel-content">
-        <p className="hint step-instruction">
-          Choose a walking time or distance, then select Create Walksheds.
-        </p>
         <fieldset className="budget-mode" aria-label="Walking budget mode">
           <button
             type="button"
@@ -143,7 +140,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
         </fieldset>
         <div hidden={props.mode !== 'time'}>
           <label className="walkshed-field">
-            Walk time (minutes)
+            Walk Time (min)
             <input
               inputMode="numeric"
               value={props.minutesText}
@@ -153,7 +150,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             />
           </label>
           <AssumptionSlider
-            label="Walking time slider"
+            label="Walking Time Slider"
             min={1}
             max={60}
             increment={5}
@@ -177,7 +174,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
         </div>
         <div hidden={props.mode !== 'distance'}>
           <label className="walkshed-field">
-            Walking distance (miles)
+            Walking Distance (mi)
             <input
               inputMode="decimal"
               value={props.distanceText}
@@ -187,7 +184,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             />
           </label>
           <AssumptionSlider
-            label="Walking distance slider"
+            label="Walking Distance Slider"
             min={MIN_DISTANCE_MILES}
             max={MAX_DISTANCE_MILES}
             increment={0.25}
@@ -227,7 +224,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             disabled={!props.hasResults || props.running}
             onClick={props.onClear}
           >
-            Clear walksheds
+            Clear Walksheds
           </button>
         </div>
         {!props.running && !props.canBuild && props.buildBlockedReason && (
@@ -253,7 +250,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
         )}
         {status.kind === 'error' && props.onUseLocalSource && (
           <button type="button" onClick={props.onUseLocalSource}>
-            Use local pedestrian network
+            Use Local Pedestrian Network
           </button>
         )}
         {props.stopEditor}
@@ -278,7 +275,7 @@ export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
       <div className="advanced-fields">
         <div className="assumption-group">
           <label className="walkshed-field">
-            <span>Walking speed (mph)</span>
+            <span>Walking Speed (mph)</span>
             <input
               inputMode="decimal"
               value={props.speedText}
@@ -293,7 +290,7 @@ export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
             </p>
           )}
           <AssumptionSlider
-            label="Walking speed slider"
+            label="Walking Speed Slider"
             min={0.5}
             max={6}
             increment={0.1}
@@ -304,11 +301,10 @@ export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
             <span>0.5 mph</span>
             <span>6 mph</span>
           </div>
-          <p className="hint research-note">Walking speed research link coming soon.</p>
         </div>
         <div className="assumption-group">
           <label className="walkshed-field">
-            <span>Street crossing delay (seconds)</span>
+            <span>Street Crossing Delay (sec)</span>
             <input
               inputMode="numeric"
               value={props.crossingText}
@@ -322,7 +318,7 @@ export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
             </p>
           )}
           <AssumptionSlider
-            label="Street crossing delay slider"
+            label="Street Crossing Delay Slider"
             min={0}
             max={60}
             increment={1}
@@ -333,11 +329,10 @@ export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
             <span>0 sec</span>
             <span>60 sec</span>
           </div>
-          <p className="hint research-note">Street crossing delay research link coming soon.</p>
         </div>
 
         <button type="button" onClick={props.onReset}>
-          Reset defaults
+          Reset Defaults
         </button>
       </div>
     </details>

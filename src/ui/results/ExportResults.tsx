@@ -119,7 +119,7 @@ export function ExportResults({
       }}
     >
       <fieldset disabled={running}>
-        <legend>Stops to include</legend>
+        <legend>Stops to Include</legend>
         <label className="check">
           <input
             type="radio"
@@ -137,12 +137,11 @@ export function ExportResults({
             checked={scope === 'selected'}
             onChange={() => setScope('selected')}
           />
-          Selected Stops Only ({selected.length} of {project.locations.locations.length} stops
-          currently selected)
+          Selected Stops Only ({selected.length} of {project.locations.locations.length})
         </label>
       </fieldset>
       <fieldset disabled={running}>
-        <legend>File formats</legend>
+        <legend>File Formats</legend>
         {(
           [
             ['xlsx', 'Excel (.xlsx)'],
@@ -167,9 +166,12 @@ export function ExportResults({
           </label>
         ))}
         <label className="check">
-          <input type="checkbox" disabled />
-          PDF (.pdf) — scope approval pending
+          <input type="checkbox" disabled aria-describedby="export-pdf-reason" />
+          PDF (.pdf)
         </label>
+        <p id="export-pdf-reason" className="hint">
+          PDF export is unavailable until its scope is approved.
+        </p>
       </fieldset>
       {!indexEligible && <p className="hint">Tabular exports require current index results.</p>}
       <p>
@@ -177,7 +179,7 @@ export function ExportResults({
       </p>
       {project.index && <p className="hint">Index values are illustrative concept samples.</p>}
       <label>
-        File name
+        File Name
         <input
           value={filename}
           disabled={running}
@@ -202,7 +204,7 @@ export function ExportResults({
               setProgress('Export canceled. Completed files remain available.');
             }}
           >
-            Cancel export
+            Cancel Export
           </button>
         ) : (
           <button
@@ -218,7 +220,7 @@ export function ExportResults({
         )}
         {successful.length > 0 && !running && (
           <button type="button" onClick={() => download(successful)}>
-            Download prepared files
+            Download Prepared Files
           </button>
         )}
         {errors.length > 0 && !running && (
@@ -228,7 +230,7 @@ export function ExportResults({
               void run(true);
             }}
           >
-            Retry failed formats
+            Retry Failed Formats
           </button>
         )}
         {successful.length > 0 && !running && (
@@ -243,7 +245,7 @@ export function ExportResults({
                 );
             }}
           >
-            Download analysis summary
+            Download Analysis Summary
           </button>
         )}
         <button

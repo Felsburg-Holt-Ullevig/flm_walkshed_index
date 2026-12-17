@@ -118,7 +118,7 @@ function DismissMessage({ text, onDismiss }: { text: string; onDismiss: () => vo
     <button
       type="button"
       className="message-dismiss"
-      aria-label={`Dismiss message: ${text}`}
+      aria-label={`Dismiss Message: ${text}`}
       onClick={onDismiss}
     />
   );
@@ -305,6 +305,15 @@ export function AppShell() {
     !walkshed.panel.running &&
     !concept.running &&
     !moving;
+  const indexBlockedReason = !sampleIndex
+    ? 'Enable Use Sample Index Values in Developer Settings to run the sample analysis.'
+    : readyIds.length === 0
+      ? 'Create walksheds in Step 2 before running the index.'
+      : walkshed.panel.stale
+        ? 'Update the walksheds in Step 2 before running the index.'
+        : moving
+          ? 'Save or cancel the stop move first.'
+          : null;
   const getProject = (): WorkspaceDocument => ({
     format: 'flm-concept-project',
     version: 1,
@@ -690,7 +699,7 @@ export function AppShell() {
   const shownNotice: { text: string; action?: { label: string; run: () => void } } | null = addMode
     ? {
         text: 'Click the map to add a stop.',
-        action: { label: 'Done adding', run: () => setAddMode(false) },
+        action: { label: 'Done Adding', run: () => setAddMode(false) },
       }
     : notice && {
         text: notice.text,
@@ -709,7 +718,7 @@ export function AppShell() {
   const mapStatusHidden =
     (!shownNotice && basemapState.kind === 'ready') ||
     (!shownNotice && dismissedMessages.has(basemapText));
-  const sidebarToggleLabel = sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar';
+  const sidebarToggleLabel = sidebarOpen ? 'Collapse Sidebar' : 'Expand Sidebar';
   const sidebarMax = Math.max(280, Math.min(540, Math.floor(viewport.width * 0.45)));
   const resultsStatus = concept.running
     ? 'Running Walkshed Index\u2026'
@@ -723,8 +732,8 @@ export function AppShell() {
   const selectedCount = resultsOpen ? concept.selected.length : 0;
   const extentLabel =
     !locations.length && analysisTab === 'stations'
-      ? 'Reset to statewide view'
-      : 'Fit map to stops';
+      ? 'Reset to Statewide View'
+      : 'Fit Map to Stops';
   const narrow = isNarrow();
   const availableResultsHeight = Math.max(150, viewport.height - 288);
   const resultsMax = Math.min(
@@ -804,7 +813,7 @@ export function AppShell() {
   return (
     <div className="app workspace" style={style}>
       <a className="skip-link" href="#panel">
-        Skip to analysis controls
+        Skip to Analysis Controls
       </a>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the header menu from any descendant. */}
       <header
@@ -859,7 +868,7 @@ export function AppShell() {
             <div className="project-label">
               <input
                 className="project-name"
-                aria-label="Project name"
+                aria-label="Project Name"
                 placeholder="Add project name"
                 value={projectName}
                 onChange={(event) => setProjectName(event.currentTarget.value)}
@@ -941,7 +950,7 @@ export function AppShell() {
           <button
             type="button"
             className="message-dismiss"
-            aria-label="Dismiss notice"
+            aria-label="Dismiss Notice"
             onClick={() => {
               try {
                 sessionStorage.setItem(NARROW_NOTICE_DISMISSED, 'true');
@@ -1103,20 +1112,11 @@ export function AppShell() {
               className="workflow-step"
             >
               <div className="step-content workflow-body">
-                <p id="index-run-guidance" className="hint step-instruction">
-                  {sampleIndex
-                    ? readyIds.length === 0
-                      ? 'Create walksheds in Step 2 before running the index.'
-                      : walkshed.panel.stale
-                        ? 'Update the walksheds in Step 2 before running the index.'
-                        : 'Run the index to see stop scores.'
-                    : 'Enable Use Sample Index Values in Developer Settings to run the sample analysis.'}
-                </p>
                 <button
                   type="button"
                   className="primary"
                   disabled={!canRunIndex}
-                  aria-describedby="index-run-guidance"
+                  aria-describedby={indexBlockedReason ? 'index-run-guidance' : undefined}
                   onClick={() => {
                     if (!canRunIndex) return;
                     if (!hasIndex) setResultsOpen(true);
@@ -1125,11 +1125,16 @@ export function AppShell() {
                 >
                   {concept.index ? 'Update Walkshed Index' : 'Run Walkshed Index'}
                 </button>
+                {indexBlockedReason && (
+                  <p id="index-run-guidance" className="hint">
+                    {indexBlockedReason}
+                  </p>
+                )}
                 {concept.running && (
                   <p role="status">
                     Running Walkshed Index…{' '}
                     <button type="button" onClick={concept.cancel}>
-                      Cancel index
+                      Cancel Index
                     </button>
                   </p>
                 )}
@@ -1244,7 +1249,7 @@ export function AppShell() {
               </button>
               <button
                 type="button"
-                aria-label="Zoom in"
+                aria-label="Zoom In"
                 onClick={() => {
                   network.dismissInitialProgress();
                   controller.current?.zoomIn();
@@ -1254,7 +1259,7 @@ export function AppShell() {
               </button>
               <button
                 type="button"
-                aria-label="Zoom out"
+                aria-label="Zoom Out"
                 onClick={() => {
                   network.dismissInitialProgress();
                   controller.current?.zoomOut();
@@ -1404,7 +1409,7 @@ export function AppShell() {
                   {layers.network && walkshed.panel.sourceUrl && (
                     <p>
                       <span className="legend-network" style={{ background: NETWORK_COLOR }} />
-                      Pedestrian network
+                      Pedestrian Network
                     </p>
                   )}
                   {layers.basemap && basemapId === 'oit-vector-walking' && (
@@ -1483,7 +1488,7 @@ export function AppShell() {
                         setLayers({ ...layers, network: event.currentTarget.checked })
                       }
                     />
-                    Pedestrian network
+                    Pedestrian Network
                   </label>
                   {!walkshed.panel.sourceUrl && (
                     <p className="hint">
@@ -1545,7 +1550,7 @@ export function AppShell() {
                     {network.message}
                     {network.kind === 'error' && (
                       <button type="button" onClick={network.retry}>
-                        Retry network layer
+                        Retry Network Layer
                       </button>
                     )}
                     <DismissMessage
@@ -1558,7 +1563,7 @@ export function AppShell() {
                 <div className="stale-banner">
                   <strong>Index results are out of date.</strong>
                   <button type="button" onClick={() => revealAnalysisTab('index')}>
-                    Review update controls
+                    Review Update Controls
                   </button>
                 </div>
               )}
@@ -1653,7 +1658,7 @@ export function AppShell() {
                               concept.setComparing(!concept.comparing);
                             }}
                           >
-                            {concept.comparing ? 'Show all' : 'Compare selected'}
+                            {concept.comparing ? 'Show All' : 'Compare Selected'}
                           </button>
                           )
                         </>
@@ -1731,7 +1736,7 @@ export function AppShell() {
       </main>
       {helpOpen && (
         <Modal title="Help" onClose={() => setHelpOpen(false)}>
-          <h3>Get started</h3>
+          <h3>Get Started</h3>
           <ol>
             <li>
               Add stops on the map or by uploading a file. Use search to find places and stops.
@@ -1747,7 +1752,7 @@ export function AppShell() {
               open the results panel.
             </li>
           </ol>
-          <h3>Keyboard shortcuts</h3>
+          <h3>Keyboard Shortcuts</h3>
           <table className="help-shortcuts">
             <caption className="visually-hidden">Keyboard shortcuts</caption>
             <tbody>
@@ -1764,13 +1769,13 @@ export function AppShell() {
                 <td>Redo</td>
               </tr>
               <tr>
-                <th scope="row">Arrow keys, Home, End</th>
+                <th scope="row">Arrow Keys, Home, End</th>
                 <td>Resize a focused panel separator; Home and End choose its limits</td>
               </tr>
             </tbody>
           </table>
           <p>Upload File and Rename work without the map.</p>
-          <h3>Concept data</h3>
+          <h3>Concept Data</h3>
           <p>
             Uploads and local project files work in this concept. With a configured street source,
             generation uses the experimental network engine; otherwise shapes are illustrative.
@@ -1815,7 +1820,7 @@ export function AppShell() {
                 setBufferId(null);
               }}
             >
-              Generate illustrative buffer
+              Generate Illustrative Buffer
             </button>
             <button type="button" onClick={() => setBufferId(null)}>
               Cancel

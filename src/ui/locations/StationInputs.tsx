@@ -55,7 +55,7 @@ function RenameForm({
         ref={input}
         type="text"
         className="stop-rename-input"
-        aria-label="Stop name"
+        aria-label="Stop Name"
         defaultValue={stop.name}
         maxLength={200}
         autoComplete="off"
@@ -182,9 +182,6 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
     >
       {!props.editOnly && (
         <>
-          <p className="hint step-instruction">
-            Add stops on the map, upload a file, or load example stops.
-          </p>
           <div className="station-entry-actions station-tools">
             <button
               type="button"
@@ -206,7 +203,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                 <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
                 <circle cx="12" cy="10" r="2.5" />
               </svg>{' '}
-              {props.addMode ? 'Done adding' : 'Add on Map'}
+              {props.addMode ? 'Done Adding' : 'Add on Map'}
             </button>
             <button type="button" disabled={!!props.moving} onClick={() => setUploadOpen(true)}>
               <svg
@@ -249,7 +246,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
           <label className="station-filter">
             <input
               type="search"
-              aria-label="Search stop name"
+              aria-label="Search Stop Names"
               placeholder="Search stop name"
               aria-describedby={filter.trim() ? `${listId}-shown` : undefined}
               value={filter}
@@ -270,10 +267,10 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
           </p>
           <div className="button-row">
             <button type="button" className="primary" onClick={() => props.onFinishMove(true)}>
-              Save move
+              Save Move
             </button>
             <button type="button" onClick={() => props.onFinishMove(false)}>
-              Cancel move
+              Cancel Move
             </button>
           </div>
         </div>
@@ -363,7 +360,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
                         focusActions(station.id);
                       }}
                     >
-                      Zoom to
+                      Zoom To
                     </button>
                     <button
                       type="button"
@@ -422,7 +419,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
           className="station-list-resize"
           aria-controls={listId}
           aria-expanded={listHeight !== null}
-          aria-label={listHeight === null ? 'Expand stop list' : 'Restore compact stop list'}
+          aria-label={listHeight === null ? 'Expand Stop List' : 'Restore Compact Stop List'}
           title="Drag to resize, click to expand or restore, or use the up and down arrows"
           onPointerDown={(event) => {
             const el = list.current;

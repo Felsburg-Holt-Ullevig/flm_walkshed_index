@@ -90,10 +90,10 @@ export function SortableColumnHeader({
         }}
       >
         <button type="button" ref={firstAction} onClick={() => choose('ascending')}>
-          Sort ascending
+          Sort Ascending
         </button>
         <button type="button" onClick={() => choose('descending')}>
-          Sort descending
+          Sort Descending
         </button>
       </fieldset>
     </th>

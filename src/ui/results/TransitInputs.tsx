@@ -22,7 +22,7 @@ export function TransitInputs({
   };
   return (
     <details className="optional-transit workflow-disclosure">
-      <summary>Advanced settings</summary>
+      <summary>Advanced Settings</summary>
       <h3>Optional Transit Data</h3>
       {(['existing', 'forecast'] as const).map((kind) => {
         const file = state.transit[kind];
@@ -36,7 +36,7 @@ export function TransitInputs({
         return (
           <div key={kind}>
             <label>
-              {kind === 'existing' ? 'Existing ridership' : 'Forecasted ridership'}
+              {kind === 'existing' ? 'Existing Ridership' : 'Forecasted Ridership'}
               <input
                 type="file"
                 accept=".csv"
@@ -69,7 +69,7 @@ export function TransitInputs({
         download="transit-template.csv"
         href="data:text/csv;charset=utf-8,station_id%2Cridership%0A001%2C120%0A"
       >
-        Download input template
+        Download Input Template
       </a>
       {error && (
         <p role="alert" className="field-error">
