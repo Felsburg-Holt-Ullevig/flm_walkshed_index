@@ -2,7 +2,7 @@
 
 A web application in development for evaluating first/last mile walking access around transit stops and stations in Colorado.
 
-The intended workflow is to create or upload custom analysis points, generate network walksheds, examine metrics and index scores, and export results. The current prototype includes a map application shell with provisional State of Colorado basemap styles and a stepped analysis sidebar, map controls and a Map Layers control, an offline pedestrian-network pipeline, a validated browser package loader and source-node reachability harness, local Census/corridor allocation experiments, and experimental walkshed polygons built in the browser from a street layer served by a FeatureServer (see decision 0017). Scoring, point import, session storage and final reporting remain future work.
+The intended workflow is to add or upload transit stops, generate network walksheds, examine metrics and index scores, and export results. The current prototype has an analysis workspace on provisional State of Colorado basemaps: stops added on the map or from a file, experimental walkshed polygons built in the browser from a FeatureServer street layer (decision 0017), illustrative sample index values, results exports and local project files (decision 0034). It also has an offline pedestrian-network pipeline, a validated browser package loader and source-node reachability harness, and local Census/corridor allocation experiments. An approved index method, real scores and the PDF report remain future work.
 
 Read the [plain-language prototype overview](docs/prototype-overview.md) for what works and its limits, or the [independent review guide](docs/independent-review.md) to inspect the implementation.
 

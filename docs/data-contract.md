@@ -28,31 +28,13 @@ Use immutable release paths and a small validated manifest. Publish a complete v
 
 Define compatibility and migration behavior before introducing stored files. Runtime validation is required even where TypeScript types exist.
 
-## Local concept file boundaries
-
-[Decision 0032](decisions/0032-required-concept-workflows.md) records provisional
-station/transit imports and the closed `flm-concept-project` version-1 local
-workspace format. These use runtime adapter validation, explicit file limits,
-string source IDs, WGS 84 internal points, missing transit values as null and
-explicit illustrative-result metadata. Project validation is implemented in
-`src/adapters/project-file.ts`; unsupported versions fail without modifying the
-workspace. Saved source URLs are identity metadata, not automatic access grants.
-Distance-mode settings and saved runs accept 0.25 to 5 miles. New run requests
-record their budget mode. Earlier prototype files may include optional `excludedIds`
-for stops whose walksheds were deleted. The reader preserves these exclusions
-through automatic updates until the user explicitly creates walksheds again.
-Readers also accept earlier version-1 requests without
-that field and restore the mode from the saved settings.
-These files are independent of versioned routing packages and do not establish
-the final authoritative session schema or migration contract. The final public
-schema and derived types must follow the single-schema rule above before
-compatibility is promoted beyond the local concept.
-
 The first implementation should use a small reproducible fixture with provenance. Preparation tests and app-loader tests must exercise the same sample product. Refer to [methodology](methodology.md) and [validation](validation.md) before defining a schema.
 
 ## Local project inputs
 
-The browser-only `flm-concept-project` version 1 file ([decisions 0032](decisions/0032-required-concept-workflows.md) and [0034](decisions/0034-reconciled-analysis-workspace.md)) is a closed, runtime-validated workspace format. It records the project name, numbered WGS 84 stops with optional string source IDs, the next stop number, walk settings, transit inputs with missing values as null, saved geometry, illustrative results with their status, and presentation state. Project validation is in `src/adapters/project-file.ts`: stop IDs and numbers must be unique and below the next number, and unsupported versions fail without changing the workspace. Saved source URLs are identity metadata and never configure network access. Distance settings and saved runs accept 0.25 to 5 miles. Earlier `flm-walkshed-project` files are not read. These files are independent of the versioned routing packages and do not establish the final authoritative session schema or migration contract; the final public schema must follow the single-schema rule above before compatibility is promised.
+The browser-only `flm-concept-project` version 1 file ([decisions 0032](decisions/0032-required-concept-workflows.md) and [0034](decisions/0034-reconciled-analysis-workspace.md)) is a closed, runtime-validated workspace format. It records the project name, numbered WGS 84 stops with optional string source IDs, the next stop number, walk settings, transit inputs with missing values as null, saved geometry, illustrative results with their status, and presentation state. Project validation is in `src/adapters/project-file.ts`: stop IDs and numbers must be unique and below the next number, and unsupported versions fail without changing the workspace. Saved source URLs are identity metadata and never configure network access. Distance settings and saved runs accept 0.25 to 5 miles. Saved run requests record their budget mode; a request without one takes the mode from the saved settings. A saved run may list `excludedIds`, stops whose walksheds were deleted; automatic updates keep them excluded until the user creates walksheds again. Stop and transit imports are read by runtime-validated adapters with explicit file limits. Earlier `flm-walkshed-project` files are not read. These files are independent of the versioned routing packages and do not establish the final authoritative session schema or migration contract; the final public schema must follow the single-schema rule above before compatibility is promised.
+
+Separately, `src/adapters/storage/locations-store.ts` keeps the stops and their numbering in browser storage (format version 2, which also reads version 1) and validates them when the page loads. Walksheds, index values and settings are not kept there.
 
 ## Offline source-network prototype
 

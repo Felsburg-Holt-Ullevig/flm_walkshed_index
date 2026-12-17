@@ -59,6 +59,8 @@ digits and `_` replaced by `_`. Layer 0 is the first line layer.
 
 Keep the server window open while you use the app.
 
+Alternatively, name the GeoPackage in `.env.local` as `FLM_LOCAL_NETWORK_GPKG` and `pnpm dev` starts this server on port 8086 and uses it as the street source; see the walkshed section of [`DEVELOPER.md`](../../DEVELOPER.md).
+
 ## Options
 
 All options are optional. Put them after the file path.

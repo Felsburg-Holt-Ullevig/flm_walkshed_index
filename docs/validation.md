@@ -59,7 +59,7 @@ Limits of the browser tests:
 - `tests/browser/live-basemap.spec.ts` contacts the real services only when `FLM_LIVE_SERVICES=1`.
 - They do not establish WCAG conformance, behavior in other browser engines, or performance on the CDOT host.
 
-[Validation records](validation-records.md#map-shell-test-coverage-december-2026) list what each suite covers.
+[Validation records](validation-records.md#reconciled-workspace-test-coverage-december-17-2026) list what each suite covers.
 
 ## Analytical benchmark governance
 

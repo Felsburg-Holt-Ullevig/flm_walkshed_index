@@ -1,6 +1,6 @@
 # 0024. Grey header, CDOT logo and muted blue accent
 
-Status: Accepted for the prototype
+Status: Accepted for the prototype; title, link and focus colours replaced by the provisional workspace palette of [0034](0034-reconciled-analysis-workspace.md)
 Date: 2026-12-11
 
 ## Context

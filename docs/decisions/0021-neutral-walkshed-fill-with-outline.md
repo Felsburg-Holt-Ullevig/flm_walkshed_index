@@ -1,6 +1,6 @@
 # 0021. Neutral walkshed fill with an outline
 
-Status: Accepted for experimental development; legend label amended by [0034](0034-reconciled-analysis-workspace.md)
+Status: Accepted for experimental development; legend label and outline amended by [0034](0034-reconciled-analysis-workspace.md)
 Date: 2026-12-07
 
 ## Context
