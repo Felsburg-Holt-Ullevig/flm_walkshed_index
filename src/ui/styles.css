@@ -25,6 +25,11 @@
   --shadow-card: 0 1px 3px rgb(0 0 0 / 20%);
   --shadow-menu: 0 4px 12px rgb(0 0 0 / 20%);
   --text-dev-footer: #444;
+  /* Type scale. Rules use these sizes only, never raw values. */
+  --type-small: 0.75rem; /* 12px: labels, counts, hints, pills, legend */
+  --type-body: 0.8125rem; /* 13px: body, inputs, buttons, messages */
+  --type-large: 1rem; /* 16px: application and dialog titles, small glyphs */
+  --type-icon: 1.25rem; /* 20px: icon glyphs such as zoom, collapse and the stop menu */
   --font-body:
     "Trebuchet MS", "Lucida Grande", "Lucida Sans Unicode", "Lucida Sans", Tahoma, sans-serif;
   --panel-width: 22rem;
@@ -89,7 +94,7 @@ body {
 }
 .app-header h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--type-large);
   line-height: 1.2;
 }
 .app-body {
@@ -118,7 +123,7 @@ button {
 .build {
   margin: 1rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 
 /* Form controls */
@@ -148,7 +153,7 @@ input[type="checkbox"] {
   padding: 0.75rem 1rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  font-size: 1.125rem;
+  font-size: var(--type-large);
   font-weight: bold;
   cursor: pointer;
 }
@@ -200,7 +205,7 @@ input[type="checkbox"] {
   border-radius: 4px;
   background: var(--surface);
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .place-search [role="option"] {
   display: flex;
@@ -222,7 +227,7 @@ input[type="checkbox"] {
 }
 .option-kind {
   flex: none;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   opacity: 0.85;
 }
 .visually-hidden {
@@ -243,11 +248,11 @@ input[type="checkbox"] {
 }
 .locations h2 {
   margin: 0 0 0.5rem;
-  font-size: 1.125rem;
+  font-size: var(--type-large);
 }
 .locations .count {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: normal;
 }
 .button-row {
@@ -285,7 +290,7 @@ input[type="checkbox"] {
 .hint {
   margin: 0.5rem 0;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .location-list {
   margin: 0.5rem 0 0;
@@ -319,7 +324,7 @@ input[type="checkbox"] {
   background: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
   color: var(--on-accent);
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   font-weight: bold;
 }
 li:is([data-selected="true"], [data-checked="true"]) .location-number {
@@ -334,7 +339,7 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 }
 .location-coords {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   font-variant-numeric: tabular-nums;
 }
 .location-actions,
@@ -345,7 +350,7 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 .location-edit label {
   display: block;
   margin-bottom: 0.4rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .location-edit input {
   display: block;
@@ -358,20 +363,20 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 .field-error {
   margin: 0.25rem 0;
   color: var(--cdot-red);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 
 /* Walksheds (top padding comes from the .panel-options child rule) */
 
 .walkshed-source {
   margin: 0.25rem 0;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   overflow-wrap: anywhere;
 }
 .walkshed label {
   display: block;
   margin-bottom: 0.4rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .walkshed label.check {
   display: flex;
@@ -390,7 +395,7 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 }
 .walkshed-status {
   margin: 0.5rem 0;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .walkshed-status[data-kind="error"] {
   color: var(--cdot-red);
@@ -418,7 +423,7 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
   border-radius: 4px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   user-select: text;
   cursor: auto;
 }
@@ -433,12 +438,12 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 }
 .street-inspector h2 {
   margin: 0.25rem 0;
-  font-size: 1rem;
+  font-size: var(--type-large);
   overflow-wrap: anywhere;
 }
 .street-inspector h3 {
   margin: 0.75rem 0 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .street-inspector table {
   width: 100%;
@@ -458,7 +463,7 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 
 .walkshed-debug {
   margin-top: 0.75rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .walkshed-debug summary {
   cursor: pointer;
@@ -466,7 +471,7 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 .walkshed-debug table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: var(--type-body);
 }
 .walkshed-debug caption {
   text-align: left;
@@ -519,7 +524,7 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
   border-radius: 4px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .map-status[data-kind="notice"] {
   display: flex;
@@ -585,13 +590,13 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
 }
 .network-review h1 {
   margin: 0;
-  font-size: 2rem;
+  font-size: var(--type-large);
   line-height: 1.2;
 }
 .network-review footer {
   padding: 0 2rem 2rem;
   color: var(--text-dev-footer);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .network-review footer p {
   margin: 0;
@@ -620,6 +625,6 @@ li:is([data-selected="true"], [data-checked="true"]) .location-number {
     padding: 1rem;
   }
   .network-review h1 {
-    font-size: 1.6rem;
+    font-size: var(--type-large);
   }
 }

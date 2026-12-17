@@ -115,7 +115,16 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
 ## 4. Typography
 
 - **Font.** The CDOT brand stack (`--font-body`: Trebuchet MS first). It has two weights: 400 and 700. Mockups may be drawn in another face; the application does not change font to match a mockup.
-- **Scale:** 12px for labels, counts, hints, pills and the legend; 13px for body, list names, inputs, buttons and messages; about 17px for the application title.
+- **Scale.** Four sizes, defined in `src/ui/styles.css`. Rules use these properties, never raw `font-size` values; `inherit` is the only other value.
+
+  | Property | Size | Use |
+  |---|---|---|
+  | `--type-small` | 12px (0.75rem) | Labels, counts, hints, pills, the legend and the results table |
+  | `--type-body` | 13px (0.8125rem) | Body, list names, inputs, buttons, messages, section headings |
+  | `--type-large` | 16px (1rem) | Application and dialog titles; small glyphs such as × and arrows |
+  | `--type-icon` | 20px (1.25rem) | Icon glyphs: zoom, sidebar collapse, the stop menu, the phone notice's dismiss |
+
+  Nothing is smaller than 12px. A new size needs a guideline change, not a one-off value.
 - **Numbers that align** (counts, minutes, scores) use tabular figures. Coordinates show five decimals, latitude first, with an ASCII hyphen-minus so they paste cleanly.
 - **Headings follow the page outline:**
   - h1 is the application title.

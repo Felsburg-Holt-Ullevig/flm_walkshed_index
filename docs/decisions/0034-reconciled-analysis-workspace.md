@@ -43,6 +43,7 @@ The design-integration workspace (decisions 0030 to 0032) is the base. The follo
   - The search field has a search icon.
   - The pointer over the map is an arrow until a drag starts.
 - **Interface palette.** The workspace colours are kept as they are, but which of them to keep is an open question: they were not chosen through a documented process. Every colour is now a named property at the top of `workspace.css`, so a later decision can revise them in one place. Brand properties are no longer redefined to hold other colours.
+- **Type sizes.** Text uses four named sizes: 12, 13 and 16px, plus 20px for icon glyphs. The application and dialog titles become 16px, from about 17 and 19px, and the two sizes below 12px are removed. On a phone the logo is slightly narrower so the title stays on one line at 390px.
 - **Step text.** Steps carry no instruction lines or "coming soon" placeholders; a hint appears only to say why an action is unavailable, as the design guidelines require.
 
 ## Alternatives considered

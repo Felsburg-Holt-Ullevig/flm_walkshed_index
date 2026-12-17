@@ -78,7 +78,7 @@
   --text-muted: var(--workspace-muted);
   height: 100dvh;
   color: var(--workspace-ink);
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   line-height: 1.4;
 }
 .app-brand {
@@ -126,7 +126,7 @@
 .project-save-status {
   color: var(--workspace-unsaved);
   font-weight: 600;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   white-space: nowrap;
 }
 .project-save-status:empty {
@@ -169,7 +169,7 @@
   width: 100%;
   display: block;
   margin: 0.3rem 0;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .workflow-bar {
   display: flex;
@@ -192,7 +192,7 @@
 }
 .preview-limits {
   padding: 0.65rem 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .resize-handle {
   margin: 0;
@@ -264,7 +264,7 @@
 .workspace-map-controls > button :where(span) {
   position: absolute;
   right: 0.65rem;
-  font-size: 1rem;
+  font-size: var(--type-large);
   top: 50%;
   transform: translateY(-50%);
 }
@@ -303,7 +303,7 @@
   background: var(--workspace-warning-fill);
   color: var(--workspace-warning-ink);
   z-index: 3;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .move-map-banner {
   position: static;
@@ -314,7 +314,7 @@
   background: var(--workspace-warning-fill);
   color: var(--workspace-warning-ink);
   z-index: 3;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .workspace-legend {
   /* The legend scrolls on its own when the map is short, so Layers below it stays visible. */
@@ -327,7 +327,7 @@
   border-radius: 5px;
   background: white;
   box-shadow: var(--workspace-shadow-card);
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .legend-station {
   border-radius: 50%;
@@ -410,7 +410,7 @@
   border: 1px solid var(--workspace-line);
   border-radius: 50%;
   color: var(--workspace-muted);
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   font-weight: 700;
 }
 @media (min-width: 48.01rem) {
@@ -422,13 +422,13 @@
   flex: none;
   width: 32px;
   padding: 0;
-  font-size: 1.25rem;
+  font-size: var(--type-icon);
   line-height: 1;
 }
 .station-count span {
   font-weight: normal;
   color: var(--workspace-muted);
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .preview-limits p {
   color: var(--workspace-muted);
@@ -492,7 +492,7 @@
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 1rem;
+  font-size: var(--type-large);
   color: var(--workspace-blue);
 }
 .station-selection-box {
@@ -515,12 +515,12 @@
   visibility: hidden;
 }
 .zoom-controls button {
-  font-size: 1.2rem;
+  font-size: var(--type-icon);
   width: 40px;
 }
 .workspace-legend h2 {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 .workspace .workspace-legend .legend-toggle {
@@ -584,14 +584,14 @@
   justify-self: center;
   text-align: center;
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .workspace-results table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
   margin-top: 0.6rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .workspace-results th {
   background: var(--workspace-table-head);
@@ -618,7 +618,7 @@
   gap: 1rem;
 }
 .workspace-dialog h2 {
-  font-size: 1.2rem;
+  font-size: var(--type-large);
   margin: 0;
 }
 .workspace-dialog p {
@@ -636,7 +636,7 @@
   display: grid;
   grid-area: 1 / 1;
   gap: 0.2rem;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   color: var(--workspace-muted);
 }
 .workspace [hidden] {
@@ -703,7 +703,7 @@
   border-top: 1px solid var(--workspace-line);
   background: var(--workspace-soft);
   overflow-wrap: anywhere;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 :is(.dev-settings, .workflow-disclosure) > summary {
   cursor: pointer;
@@ -737,7 +737,7 @@
 .dev-group h3,
 .dev-points caption {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   font-weight: 600;
 }
 .dev-group p,
@@ -757,7 +757,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   gap: 4px 8px;
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .dev-metrics dd {
   margin: 0;
@@ -770,14 +770,14 @@
   margin: 0;
   padding-inline-start: 16px;
   color: var(--workspace-muted);
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   overflow-wrap: anywhere;
 }
 .dev-points {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .dev-points caption {
   padding-block: 8px;
@@ -793,7 +793,7 @@
 }
 .dev-points :where(thead) th {
   background: white;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .dev-points th:where(:first-child) {
   width: 36%;
@@ -813,7 +813,7 @@
   gap: 3px;
   flex: 1 1 0;
   padding: 5px 6px;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   min-height: 34px;
 }
 .workspace .station-tools :where(button):first-child {
@@ -831,7 +831,7 @@
 }
 .walkshed-section .advanced-settings h3 {
   margin-block: 0 4px;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .workspace .walkshed-section .settings-toggle {
   display: flex;
@@ -887,7 +887,7 @@
 }
 .upload-formats {
   margin-block: 0.5rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .upload-formats summary {
   width: fit-content;
@@ -912,7 +912,7 @@
 .upload-preview table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .upload-preview th,
 .upload-preview td {
@@ -939,7 +939,7 @@
 }
 .workspace .station-filter {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .workspace .location-list {
   margin: 0.6rem 0;
@@ -988,7 +988,7 @@
   margin: 0.6rem 0 0;
 }
 .workspace .stop-history button {
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .workspace .stop-history > :last-child {
   margin-inline-start: auto;
@@ -1026,7 +1026,7 @@
   right: 0.65rem;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 1.1rem;
+  font-size: var(--type-large);
 }
 .test-stations {
   margin-top: 1rem;
@@ -1048,7 +1048,7 @@
   border: 1px solid var(--workspace-line);
   border-radius: 4px;
   background: var(--workspace-soft);
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .workspace .walkshed-rejections button {
   margin-block-start: 0.25rem;
@@ -1124,7 +1124,7 @@
 .workspace .hint {
   color: var(--workspace-muted);
   line-height: 1.4;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   margin: 0.4rem 0;
 }
 .workspace .panel-content {
@@ -1135,7 +1135,7 @@
   border-top: 1px solid var(--workspace-line);
 }
 .workspace .walkshed-source {
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .workspace .optional-transit {
   margin: 0.55rem 0;
@@ -1179,7 +1179,7 @@
   outline-offset: -3px;
 }
 .advanced-settings-label {
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   font-weight: 600;
 }
 :is(.advanced-settings, .optional-transit:not(:where(.workflow-disclosure)))[open] {
@@ -1190,7 +1190,7 @@
 }
 .workspace .time-slider {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .resize-handle:focus-visible {
   outline: 3px solid var(--focus);
@@ -1212,7 +1212,7 @@
   margin: 0;
   z-index: 3;
   background: white;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
   line-height: 1.4;
   box-shadow: var(--workspace-shadow-card);
 }
@@ -1286,7 +1286,7 @@
   color: var(--workspace-danger);
 }
 .workspace .app-header h1 {
-  font-size: 1.05rem;
+  font-size: var(--type-large);
 }
 .workspace .app-header nav {
   display: flex;
@@ -1323,17 +1323,17 @@
   border-radius: 4px;
 }
 .workspace .location-actions button {
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   padding: 0.3rem 0.5rem;
 }
 .workspace .panel-options > summary {
   position: static;
   padding: 0.45rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .workspace .advanced-fields :where(.walkshed-field),
 .workspace .advanced-fields :where(.walkshed-field input) {
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   font-weight: 400;
 }
 .workspace .walkshed-field input {
@@ -1364,7 +1364,7 @@
 .slider-bounds {
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   color: var(--workspace-muted);
   margin-block-start: -0.625rem;
 }
@@ -1393,7 +1393,7 @@
   border-radius: 0;
 }
 .workspace .walkshed label {
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .workspace .geometry-toolbar p {
   margin: 0.35rem 0;
@@ -1433,7 +1433,7 @@
   min-height: 28px;
   padding-block: 0.15rem;
   align-items: center;
-  font-size: 0.8125rem;
+  font-size: var(--type-body);
 }
 .workspace .workspace-layers .check input {
   min-height: 0;
@@ -1534,16 +1534,17 @@
     padding: 0.5rem 0.75rem;
   }
   .workspace .app-header h1 {
-    font-size: 0.95rem;
+    font-size: var(--type-large);
   }
   .brand-mark {
-    width: min(8rem, 36vw);
+    /* Leaves room for the 16px title on one line at 390px. */
+    width: min(7.5rem, 34vw);
   }
   .workspace .app-header nav {
     margin: 0;
     width: 100%;
     gap: 0.7rem;
-    font-size: 0.8125rem;
+    font-size: var(--type-body);
   }
   .project-controls {
     align-items: flex-start;
@@ -1640,10 +1641,10 @@
   }
   .workspace-legend .score-ramp {
     min-width: 0;
-    font-size: 0.675rem;
+    font-size: var(--type-small);
   }
   .workspace .workspace-layers .check {
-    font-size: 0.75rem;
+    font-size: var(--type-small);
   }
   .narrow-guidance {
     display: flex;
@@ -1651,7 +1652,7 @@
     gap: 0.5rem;
     padding: 0.25rem 0.25rem 0.25rem 0.75rem;
     background: var(--workspace-guidance);
-    font-size: 0.75rem;
+    font-size: var(--type-small);
   }
   .narrow-guidance span {
     flex: 1;
@@ -1660,7 +1661,7 @@
     flex: none;
     width: 44px;
     margin: 0;
-    font-size: 1.4rem;
+    font-size: var(--type-icon);
   }
   .workspace .app-header .header-menu-trigger {
     display: inline-grid;
@@ -1756,7 +1757,7 @@
   border: 0;
   background: transparent;
   color: var(--workspace-muted);
-  font-size: 1.1rem;
+  font-size: var(--type-large);
   line-height: 1;
   pointer-events: auto;
 }
@@ -1805,7 +1806,7 @@
   text-decoration: underline;
 }
 .results-kind {
-  font-size: 0.75rem;
+  font-size: var(--type-small);
   font-weight: bold;
   color: var(--workspace-muted);
 }
@@ -1835,7 +1836,7 @@
   border-collapse: separate;
   border-spacing: 0;
   width: 100%;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .comparison-table :where(.check-column) {
   width: var(--check-column-width);
@@ -1942,7 +1943,7 @@
 .comparison-table :where(.outdated-tag) {
   display: block;
   color: var(--workspace-warning-text);
-  font-size: 0.6875rem;
+  font-size: var(--type-small);
 }
 @container (min-width: 36rem) {
   .comparison-table :where(.score-rank, .score-overall) {
@@ -2007,7 +2008,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.35rem;
-  font-size: 0.75rem;
+  font-size: var(--type-small);
 }
 .score-selector :where(select) {
   min-height: 2rem;
@@ -2160,7 +2161,7 @@
   flex: none;
   width: 2.75rem;
   padding: 0;
-  font-size: 1.25rem;
+  font-size: var(--type-icon);
   border: 0;
   border-radius: 0;
   background: transparent;
