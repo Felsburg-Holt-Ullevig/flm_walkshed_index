@@ -67,7 +67,7 @@ This change brings three runtime dependencies to `main`, as recorded in decision
 
 Notices for these libraries and their transitive dependencies (among them `proj4`, `jszip` under its MIT option, `pako` and the Apache-2.0 `but-unzip`) ship in `public/file-format-licenses.txt`.
 
-The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 903.99 kB (259.47 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
+The main application chunk grows from 524.63 kB (161.51 kB gzip) on `main` to 904.01 kB (259.48 kB gzip). Most of the growth is the workspace itself (comparison, export, project files and Stop Detail), not the libraries. These are local production-build measurements, not a performance threshold.
 
 ## Revisit when
 

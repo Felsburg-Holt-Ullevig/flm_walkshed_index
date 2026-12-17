@@ -449,9 +449,6 @@
 .station-selection-box ~ .map-search {
   visibility: hidden;
 }
-.network-display-status button {
-  margin-top: 0.4rem;
-}
 .zoom-controls button {
   font-size: 1.2rem;
   width: 40px;
@@ -1147,14 +1144,56 @@
   width: 100%;
   margin: 0;
 }
-.workspace .map-status {
+.workspace .map-status,
+.map-feedback .network-display-status {
   position: static;
   margin: 0;
-  max-width: 30rem;
   z-index: 3;
   background: white;
   font-size: 0.8125rem;
+  line-height: 1.4;
   box-shadow: 0 2px 8px #0002;
+}
+/* A map message is as wide as its text, with its action and dismiss button on the same line. */
+.workspace .map-status:not(.visually-hidden),
+.map-feedback .network-display-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  max-width: 30rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.7rem;
+}
+.map-feedback .network-display-status {
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--cdot-dark-blue);
+  border-radius: 4px;
+}
+.map-feedback .network-display-status[data-kind="error"] {
+  /* The amber of the out-of-date and move banners; --cdot-orange is blue in the workspace. */
+  border-left-color: #a97822;
+}
+.map-feedback :is(.map-status, .network-display-status) button {
+  flex: none;
+  margin: 0;
+}
+.map-feedback .message-dismiss.message-dismiss {
+  float: none;
+  margin: 0 0 0 auto;
+}
+@media (min-width: 48.01rem) {
+  .map-feedback :is(.map-status, .network-display-status) button:not(.message-dismiss) {
+    min-height: 1.75rem;
+    padding: 0.15rem 0.6rem;
+  }
+}
+/* On a phone, a long message keeps the full width and its action wraps below it. */
+@media (max-width: 48rem) {
+  .workspace .map-status:not(.visually-hidden),
+  .map-feedback .network-display-status {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
 }
 .workspace .street-inspector {
   top: 4rem;
@@ -1525,14 +1564,13 @@
     top: 0.75rem;
     max-height: calc(100% - var(--map-attribution-height, 50px) - 1.5rem);
   }
+  /* Messages sit at the bottom left, clear of the zoom stack, so the legend and Layers
+     column at the top never squeezes them. */
   .map-feedback {
-    top: 7rem;
+    top: auto;
     left: 0.75rem;
-    /* Clear the map controls column: its right offset, width and a 0.5rem gap. */
-    right: calc(50px + 0.5rem + min(12.5rem, calc(100% - 9.5rem)) + 0.5rem);
-  }
-  .map-pointer-tools:has(.map-selection-count) ~ .map-feedback {
-    top: 10.5rem;
+    right: calc(50px + 1rem);
+    max-height: 45%;
   }
   .workspace .stale-banner {
     left: 0.75rem;
@@ -1652,9 +1690,6 @@
 .workspace-legend .legend-trail {
   height: 3px;
   box-shadow: 0 0 0 1px #fff;
-}
-.network-display-status {
-  margin: 0.4rem 0 0;
 }
 .workspace .message-dismiss {
   float: inline-end;
@@ -2023,11 +2058,6 @@
   margin: 0.2rem 0.35rem 0.2rem auto;
   min-height: 32px;
   z-index: 8;
-}
-@media (max-width: 48rem) {
-  .map-feedback {
-    left: 4.25rem;
-  }
 }
 
 .workspace .examples-footer {

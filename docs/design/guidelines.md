@@ -49,7 +49,7 @@ The skip link jumps to the sidebar.
 
 | Slot | Holds | Z layer |
 |---|---|---|
-| top-left | Pan and box-selection tools; status and network messages below them; the street inspector | overlay |
+| top-left | Pan and box-selection tools; status and network messages below them (bottom-left at phone width, clear of the zoom stack); the street inspector | overlay |
 | top, beside the tools | Place search (Add Stops step only) | overlay |
 | top-right | Legend, then the Layers button; the Layers list opens in the browser top layer, anchored to its button and kept in the window | overlay; list in top layer |
 | bottom-right | Fit, zoom in and zoom out above the scale; attribution | MapLibre |
@@ -132,7 +132,7 @@ Use these before creating anything new.
 | `StationUpload` | `src/ui/locations/` | CSV, GeoJSON, KML and zipped-shapefile stop files | Format hints, expandable examples and a CSV template; a focusable preview with record numbers, status and Include checkboxes. File errors keep current stops. Add or Replace is one undo step. |
 | `ResizeHandle` | `src/ui/workspace/` | Sidebar and results drawer | Separator role with a value; arrow keys and Home/End resize; Enter or double-click resets. |
 | `ResultsPanel` | `src/ui/results/` | Comparison table and Stop Detail | Frozen No. and Stop columns, sortable headers, selection shared with the map, out-of-date rows. |
-| Map messages | `.map-feedback` in `AppShell.tsx` | Status, basemap and network-layer messages | Polite live region. Each message has a dismiss button. |
+| Map messages | `.map-feedback` in `AppShell.tsx` | Status, basemap and network-layer messages | Polite live region. Each message has a dismiss button. A message is as wide as its text (up to 30rem), with its action and dismiss button on the same line; at phone width a long message wraps its action below it. The left edge is blue, or amber for a network-layer error. |
 | Larger-screen notice | `.narrow-guidance` | Advice below 48rem | Dismissal lasts for the browser session. |
 | Fields | Label above input | All text entry | Errors sit under their own field, linked by `aria-describedby`, with `aria-invalid`. |
 | Icons | Inline 24-unit stroke SVG, `currentColor` | Controls and status | Decorative only (`aria-hidden`). The control has visible text or an `aria-label`. Do not import an icon library without a dependency decision. |

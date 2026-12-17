@@ -387,3 +387,26 @@ test('accepts coordinates typed by hand in the upload preview', async ({ page })
   await expect(items(page)).toHaveCount(1);
   await expect(page.locator('.map-status')).toContainText('Added 1 stop from stations.csv.');
 });
+
+test('map messages fit their text, and sit clear of the map controls on a phone', async ({
+  page,
+}) => {
+  const message = page.locator('.map-status');
+  await addOnMap(page, 500, 400);
+  await expect(message).toContainText('Added Stop 1.');
+  // As wide as the text, Undo and dismiss button; one compact line.
+  const desktop = await message.boundingBox();
+  expect(desktop?.width).toBeLessThan(260);
+  expect(desktop?.height).toBeLessThan(44);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const notice = page.getByRole('button', { name: 'Dismiss notice' });
+  if (await notice.isVisible()) await notice.click();
+  const phone = await message.boundingBox();
+  const layers = await page.getByRole('button', { name: 'Layers', exact: true }).boundingBox();
+  if (!phone || !layers) throw new Error('Message or Layers is missing');
+  // Not squeezed beside the Legend and Layers column, and below it.
+  expect(phone.width).toBeGreaterThan(180);
+  expect(phone.y).toBeGreaterThan(layers.y + layers.height);
+  await page.locator('.map-area').screenshot({ path: 'output/map-message-390.png' });
+});

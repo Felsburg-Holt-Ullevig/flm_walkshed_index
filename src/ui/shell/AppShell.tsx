@@ -1541,7 +1541,7 @@ export function AppShell() {
                 network.kind !== 'loading' &&
                 network.message &&
                 !dismissedMessages.has(network.message) && (
-                  <p className="network-display-status" role="status">
+                  <p className="network-display-status" role="status" data-kind={network.kind}>
                     {network.message}
                     {network.kind === 'error' && (
                       <button type="button" onClick={network.retry}>

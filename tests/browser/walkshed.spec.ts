@@ -167,7 +167,7 @@ test('adding a station automatically updates the walksheds', async ({ page }) =>
   await expect(exportWalksheds(page)).toHaveCount(0);
 });
 
-test('map notices stay beside the legend while panels and viewport shrink', async ({ page }) => {
+test('map notices stay clear of the legend while panels and viewport shrink', async ({ page }) => {
   await builtOne(page);
   await page.getByLabel('Walk time (minutes)').fill('10');
   await page.getByRole('tab', { name: '1 Add Stops' }).click();
@@ -182,12 +182,23 @@ test('map notices stay beside the legend while panels and viewport shrink', asyn
     [320, 900],
   ] as const) {
     await page.setViewportSize({ width, height });
+    // Beside the legend on wider maps; below the legend and Layers column at phone width,
+    // where the column leaves too little room beside it.
     await expect
       .poll(async () => {
         const feedback = await page.locator('.map-feedback').boundingBox();
         const legend = await page.locator('.workspace-legend').boundingBox();
+        const layers = await page
+          .getByRole('button', { name: 'Layers', exact: true })
+          .boundingBox();
         return (
-          !!feedback && !!legend && feedback.height > 0 && feedback.x + feedback.width <= legend.x
+          !!feedback &&
+          !!legend &&
+          !!layers &&
+          feedback.height > 0 &&
+          (width > 768
+            ? feedback.x + feedback.width <= legend.x
+            : feedback.y >= layers.y + layers.height)
         );
       })
       .toBe(true);
