@@ -901,6 +901,8 @@ test('deletes a stop and its walkshed from Edit Existing Stops', async ({ page }
   await expect(results.locator('tbody tr')).toHaveCount(2);
   await expect(results.getByText('Station A', { exact: true })).toHaveCount(0);
 
+  // At phone width the project controls sit in the header menu.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   const project = page.getByRole('button', { name: 'Project', exact: true });
   await project.click();
   const download = page.waitForEvent('download');
@@ -1092,4 +1094,38 @@ test('results show stop numbers, follow map selection, mark out-of-date rows and
   await page.mouse.move(box.x + box.width / 2, box.y - 220, { steps: 6 });
   await page.mouse.up();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the Layers list opens in view with the results drawer open and offers simplified labels', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 680 });
+  await stations(page);
+  await generate(page);
+  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await page.getByRole('button', { name: 'Run Walkshed Index', exact: true }).click();
+  await expect(page.locator('.comparison-table tbody tr')).toHaveCount(3);
+  await page.getByRole('button', { name: /^Layers/ }).click();
+  const list = page.getByRole('group', { name: 'Map layers' });
+  const labels = list.getByLabel('Simplified Basemap Labels');
+  await expect(labels).toBeChecked();
+  // Fully on screen and not clipped by the scrolling legend column.
+  await expect(list).toBeInViewport({ ratio: 1 });
+  await expect(labels).toBeVisible();
+  const [listBox, triggerBox] = await Promise.all([
+    list.boundingBox(),
+    page.getByRole('button', { name: /^Layers/ }).boundingBox(),
+  ]);
+  if (!listBox || !triggerBox) throw Error('Missing Layers list or button');
+  expect(Math.abs(listBox.x + listBox.width - (triggerBox.x + triggerBox.width))).toBeLessThan(2);
+  expect(
+    await labels.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
+    }),
+  ).toBe(true);
+  await labels.uncheck();
+  await expect(page).toHaveURL(/labels=original/);
+  await labels.check();
+  await expect(page).not.toHaveURL(/labels=/);
 });

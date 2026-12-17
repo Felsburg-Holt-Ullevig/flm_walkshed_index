@@ -344,20 +344,9 @@
   font-size: 0.75rem;
   font-weight: 700;
 }
-.app-brand p {
-  margin: 3px 0 0;
-  font-size: 0.75rem;
-  color: var(--workspace-muted);
-}
 @media (min-width: 48.01rem) {
   .app-brand > div {
     position: relative;
-  }
-  .app-brand p {
-    position: absolute;
-    top: 100%;
-    margin: 3px 0 0;
-    line-height: 1.15;
   }
 }
 .workspace .panel > .sidebar-toggle {
@@ -467,6 +456,36 @@
   margin: 0;
   font-size: 0.8125rem;
   text-align: center;
+}
+.workspace .workspace-legend .legend-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+}
+.workspace .workspace-legend .legend-toggle::after {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.workspace .workspace-legend .legend-toggle[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.header-menu {
+  display: contents;
+}
+.workspace .app-header .header-menu-trigger {
+  display: none;
 }
 .stale-banner button {
   display: block;
@@ -1417,8 +1436,8 @@
     height: 1.25rem;
   }
   .workspace .app-header {
-    align-items: start;
-    padding: 0.75rem;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
   }
   .workspace .app-header h1 {
     font-size: 0.95rem;
@@ -1537,12 +1556,36 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
     background: #eef1fb;
     font-size: 0.75rem;
   }
-  .narrow-guidance button {
+  .narrow-guidance span {
+    flex: 1;
+  }
+  .workspace .narrow-guidance .message-dismiss {
     flex: none;
+    width: 44px;
+    margin: 0;
+    font-size: 1.4rem;
+  }
+  .workspace .app-header .header-menu-trigger {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    margin-inline-start: auto;
+    padding: 0;
+    border: 1px solid #aabcc9;
+    border-radius: 4px;
+  }
+  .header-menu {
+    display: none;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+  }
+  .header-menu[data-open="true"] {
+    display: flex;
   }
 }
 @media (max-width: 22.5rem) {
@@ -1577,6 +1620,14 @@
   margin: 0;
   min-width: 0;
 }
+/* Opened in the top layer and positioned by script beside the Layers button. */
+.workspace-layers[popover] {
+  position: fixed;
+  inset: auto;
+  width: 13.5rem;
+  overflow-y: auto;
+  color: var(--workspace-ink);
+}
 .workspace button:not(:where(.maplibregl-ctrl-attrib-button)).primary:hover:not(:disabled) {
   background: var(--workspace-blue-hover);
 }
@@ -1605,6 +1656,26 @@
 }
 .network-display-status {
   margin: 0.4rem 0 0;
+}
+.workspace .message-dismiss {
+  float: inline-end;
+  min-width: 24px;
+  min-height: 24px;
+  margin: -0.15rem -0.35rem 0 0.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--workspace-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  pointer-events: auto;
+}
+/* Drawn with CSS so the symbol stays out of the message's text. */
+.workspace .message-dismiss::before {
+  content: "×";
+}
+.workspace .message-dismiss:hover {
+  color: var(--workspace-ink);
 }
 .budget-mode {
   display: flex;

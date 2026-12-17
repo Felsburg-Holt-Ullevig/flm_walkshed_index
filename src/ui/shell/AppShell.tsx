@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -67,6 +68,8 @@ import { ProjectMenu } from '../workspace/ProjectMenu';
 import { ResizeHandle } from '../workspace/ResizeHandle';
 import './workspace.css';
 
+const NARROW_NOTICE_DISMISSED = 'flm-walkshed-index:narrow-notice-dismissed';
+
 const MapView = lazy(() =>
   import('../map/MapView').then((module) => ({ default: module.MapView })),
 );
@@ -96,9 +99,29 @@ function NextStep({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
+/** Closes one map message. Messages about the current task (such as add mode) have none. */
+function DismissMessage({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  return (
+    <button
+      type="button"
+      className="message-dismiss"
+      aria-label={`Dismiss message: ${text}`}
+      onClick={onDismiss}
+    />
+  );
+}
+
 export function AppShell() {
   const [basemapId] = useState(() => basemapFromAddress(window.location.search));
-  const [labels] = useState(() => labelsFromAddress(window.location.search));
+  const [labels, setLabels] = useState(() => labelsFromAddress(window.location.search));
+  const chooseLabels = (simplified: boolean) => {
+    setLabels(simplified ? 'walkshed' : 'original');
+    // Kept in the address so the current view can be shared as a link.
+    const url = new URL(window.location.href);
+    if (simplified) url.searchParams.delete('labels');
+    else url.searchParams.set('labels', 'original');
+    window.history.replaceState(null, '', url);
+  };
   useState(() => prefetchBasemap(basemapId));
   const [basemapState, setBasemapState] = useState<BasemapState>({ kind: 'loading' });
   const [history, dispatch] = useReducer(locationsReducer, undefined, () =>
@@ -132,8 +155,61 @@ export function AppShell() {
     network: true,
   });
   const [layersOpen, setLayersOpen] = useState(false);
+  const layersList = useRef<HTMLFieldSetElement>(null);
+  // The legend column is clipped when the map is short (for example with results open), so the
+  // Layers list opens in the top layer, anchored to its button and kept inside the window.
+  useLayoutEffect(() => {
+    const list = layersList.current;
+    const trigger = layersTrigger.current;
+    if (!layersOpen || !list || !trigger) return;
+    list.showPopover();
+    const position = () => {
+      const anchor = trigger.getBoundingClientRect();
+      const viewport = document.documentElement;
+      const gap = 4;
+      list.style.maxHeight = `${viewport.clientHeight - 2 * gap}px`;
+      const { width, height } = list.getBoundingClientRect();
+      list.style.left = `${Math.max(gap, Math.min(anchor.right - width, viewport.clientWidth - width - gap))}px`;
+      const below = anchor.bottom + gap;
+      const top = below + height <= viewport.clientHeight - gap ? below : anchor.top - height - gap;
+      list.style.top = `${Math.max(gap, Math.min(top, viewport.clientHeight - height - gap))}px`;
+    };
+    position();
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    return () => {
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+      if (list.matches(':popover-open')) list.hidePopover();
+    };
+  }, [layersOpen]);
   const [boxSelecting, setBoxSelecting] = useState(false);
-  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem(NARROW_NOTICE_DISMISSED) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [headerMenu, setHeaderMenu] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  const headerMenuTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!headerMenu) return;
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
+      if (event.target instanceof Node && !header.current?.contains(event.target)) {
+        setHeaderMenu(false);
+      }
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [headerMenu]);
+  const [legendOpen, setLegendOpen] = useState(() => !isNarrow());
+  // Map messages the user dismissed, by text; a message with new text appears again.
+  const [dismissedMessages, setDismissedMessages] = useState<ReadonlySet<string>>(new Set());
+  const dismissMessage = (text: string) =>
+    setDismissedMessages((current) => new Set(current).add(text));
   const [projectName, setProjectName] = useState('');
   const [projectRevision, setProjectRevision] = useState(0);
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
@@ -579,6 +655,10 @@ export function AppShell() {
         action: { label: 'Done adding', run: () => setAddMode(false) },
       }
     : notice;
+  const mapStatusText = shownNotice?.text ?? basemapText;
+  const mapStatusHidden =
+    (!shownNotice && basemapState.kind === 'ready') ||
+    (!shownNotice && dismissedMessages.has(basemapText));
   const sidebarToggleLabel = sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar';
   const sidebarMax = Math.max(280, Math.min(540, Math.floor(viewport.width * 0.45)));
   const resultsStatus = concept.running
@@ -666,7 +746,20 @@ export function AppShell() {
       <a className="skip-link" href="#panel">
         Skip to analysis controls
       </a>
-      <header className="app-header">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the header menu from any descendant. */}
+      <header
+        ref={header}
+        className="app-header"
+        onKeyDown={(event) => {
+          // A dialog opened from the menu handles its own Escape.
+          if (event.target instanceof Element && event.target.closest('dialog')) return;
+          if (event.key === 'Escape' && headerMenu) {
+            event.stopPropagation();
+            setHeaderMenu(false);
+            headerMenuTrigger.current?.focus();
+          }
+        }}
+      >
         <div className="app-brand">
           <img
             className="brand-mark"
@@ -677,46 +770,69 @@ export function AppShell() {
           />
           <div>
             <h1>First/Last Mile Walkshed Index</h1>
-            <p>Beta Test v1</p>
           </div>
         </div>
-        <div className="project-controls">
-          <div className="project-label">
-            <input
-              className="project-name"
-              aria-label="Project name"
-              placeholder="Add project name"
-              value={projectName}
-              onChange={(event) => setProjectName(event.currentTarget.value)}
+        <button
+          ref={headerMenuTrigger}
+          type="button"
+          className="header-menu-trigger"
+          aria-label="Menu"
+          aria-expanded={headerMenu}
+          aria-controls="header-menu"
+          onClick={() => setHeaderMenu(!headerMenu)}
+        >
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <div className="header-menu" id="header-menu" data-open={headerMenu}>
+          <div className="project-controls">
+            <div className="project-label">
+              <input
+                className="project-name"
+                aria-label="Project name"
+                placeholder="Add project name"
+                value={projectName}
+                onChange={(event) => setProjectName(event.currentTarget.value)}
+              />
+            </div>
+            <ProjectMenu
+              dirty={dirty}
+              getProject={getProject}
+              onSaved={() => setSavedFingerprint(fingerprint)}
+              onStartOver={startOver}
+              onOpen={openProject}
             />
           </div>
-          <ProjectMenu
-            dirty={dirty}
-            getProject={getProject}
-            onSaved={() => setSavedFingerprint(fingerprint)}
-            onStartOver={startOver}
-            onOpen={openProject}
-          />
+          <nav aria-label="Guidance">
+            <a
+              href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/methodology.md"
+              target="_blank"
+              rel="noopener"
+            >
+              Methodology<span className="visually-hidden"> (opens in a new tab)</span>
+            </a>
+            <a
+              href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/prototype-overview.md"
+              target="_blank"
+              rel="noopener"
+            >
+              User Guide<span className="visually-hidden"> (opens in a new tab)</span>
+            </a>
+            <button className="help-link" type="button" onClick={() => setHelpOpen(true)}>
+              Help
+            </button>
+          </nav>
         </div>
-        <nav aria-label="Guidance">
-          <a
-            href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/methodology.md"
-            target="_blank"
-            rel="noopener"
-          >
-            Methodology<span className="visually-hidden"> (opens in a new tab)</span>
-          </a>
-          <a
-            href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/prototype-overview.md"
-            target="_blank"
-            rel="noopener"
-          >
-            User Guide<span className="visually-hidden"> (opens in a new tab)</span>
-          </a>
-          <button className="help-link" type="button" onClick={() => setHelpOpen(true)}>
-            Help
-          </button>
-        </nav>
       </header>
       <div className="workflow-bar">
         <div className="analysis-tabs" role="tablist" aria-label="Analysis steps">
@@ -758,15 +874,24 @@ export function AppShell() {
         </div>
       </div>
       {!noticeDismissed && (
-        <div className="narrow-guidance">
-          For the full workspace, use a larger screen. Stop controls remain available here.
+        <div className="narrow-guidance" role="note">
+          <span>
+            This tool is designed for larger screens. You can still review and edit stops here.
+          </span>
           <button
             type="button"
-            aria-label="Dismiss larger-screen guidance"
-            onClick={() => setNoticeDismissed(true)}
-          >
-            Dismiss
-          </button>
+            className="message-dismiss"
+            aria-label="Dismiss notice"
+            onClick={() => {
+              try {
+                sessionStorage.setItem(NARROW_NOTICE_DISMISSED, 'true');
+              } catch {
+                /* Keep the dismissal for this visit. */
+              }
+              setNoticeDismissed(true);
+              headerMenuTrigger.current?.focus();
+            }}
+          />
         </div>
       )}
       <main className="app-body">
@@ -1164,8 +1289,18 @@ export function AppShell() {
             </div>
             <div className="workspace-map-controls">
               <section className="workspace-legend" aria-label="Legend">
-                <h2>Legend</h2>{' '}
-                <div>
+                <h2>
+                  <button
+                    type="button"
+                    className="legend-toggle"
+                    aria-expanded={legendOpen}
+                    aria-controls="legend-items"
+                    onClick={() => setLegendOpen(!legendOpen)}
+                  >
+                    Legend
+                  </button>
+                </h2>
+                <div id="legend-items" hidden={!legendOpen}>
                   {concept.index && (
                     <>
                       <p className="results-kind">
@@ -1245,6 +1380,8 @@ export function AppShell() {
               </button>
               {layersOpen && (
                 <fieldset
+                  ref={layersList}
+                  popover="manual"
                   className="workspace-layers"
                   aria-label="Map layers"
                   id="workspace-layers"
@@ -1288,13 +1425,22 @@ export function AppShell() {
                       Expand Developer Settings in the sidebar to connect a street source.
                     </p>
                   )}
+                  <hr />
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={labels === 'walkshed'}
+                      onChange={(event) => chooseLabels(event.currentTarget.checked)}
+                    />
+                    Simplified Basemap Labels
+                  </label>
                 </fieldset>
               )}
             </div>{' '}
             <div className="map-feedback">
               {
                 <div
-                  className={`map-status${!shownNotice && basemapState.kind === 'ready' ? ' visually-hidden' : ''}`}
+                  className={`map-status${mapStatusHidden ? ' visually-hidden' : ''}`}
                   role="status"
                 >
                   {shownNotice ? (
@@ -1313,13 +1459,23 @@ export function AppShell() {
                   ) : (
                     basemapText
                   )}
+                  {!mapStatusHidden && !addMode && (
+                    <DismissMessage
+                      text={mapStatusText}
+                      onDismiss={() => {
+                        if (shownNotice) setNotice(null);
+                        else dismissMessage(mapStatusText);
+                      }}
+                    />
+                  )}
                 </div>
               }
               {layers.network &&
                 walkshed.panel.hasResults &&
                 walkshed.panel.sourceUrl &&
                 network.kind !== 'loading' &&
-                network.message && (
+                network.message &&
+                !dismissedMessages.has(network.message) && (
                   <p className="network-display-status" role="status">
                     {network.message}
                     {network.kind === 'error' && (
@@ -1327,6 +1483,10 @@ export function AppShell() {
                         Retry network layer
                       </button>
                     )}
+                    <DismissMessage
+                      text={network.message}
+                      onDismiss={() => network.message && dismissMessage(network.message)}
+                    />
                   </p>
                 )}
               {!panelProps.stale && concept.stale && (
@@ -1339,7 +1499,7 @@ export function AppShell() {
               )}
               {moving && (
                 <div className="move-map-banner">
-                  Moving {moving.name} · Save or Cancel in Station Inputs.
+                  Moving {moving.name} · Save or cancel the move in the stop list.
                 </div>
               )}
               {walkshed.inspection && walkshed.inspectionContext && (
@@ -1524,8 +1684,8 @@ export function AppShell() {
           </ol>
           <h3>Keyboard access</h3>
           <p>
-            Use Upload File and Edit without interacting with the map. Resize panel separators with
-            arrow keys; Home and End choose the limits. Escape cancels map placement or a draft
+            Use Upload File and Rename without interacting with the map. Resize panel separators
+            with arrow keys; Home and End choose the limits. Escape cancels map placement or a draft
             move. Ctrl+Z undoes stop edits.
           </p>
           <h3>Concept data</h3>

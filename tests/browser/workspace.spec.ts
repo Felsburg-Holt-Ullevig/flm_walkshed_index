@@ -177,6 +177,8 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   expect(guidanceBox.x + guidanceBox.width).toBeGreaterThan(1400);
   await page.screenshot({ path: 'test-results/project-header-desktop.png' });
   await page.setViewportSize({ width: 320, height: 800 });
+  await expect(projectName).toBeHidden();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(projectName).toHaveValue('');
   await expect(projectName).toHaveAttribute('placeholder', 'Add project name');
   await expect(page.locator('.project-save-status')).toBeEmpty();
@@ -256,6 +258,7 @@ test('Start Over protects unsaved work and returns to an empty Add Stops', async
   await expect(page.locator('.project-save-status')).toBeEmpty();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await projectName.fill('Discard example');
   await requestReset();
   const bounds = await confirmation.boundingBox();
@@ -266,6 +269,47 @@ test('Start Over protects unsaved work and returns to an empty Add Stops', async
   await expect(confirmation).toHaveCount(0);
   await expect(projectName).toHaveValue('');
   await expect(addStops).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a phone shows a header menu, a dismissible notice and a collapsed legend', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const projectName = page.getByRole('textbox', { name: 'Project name' });
+  const methodology = page.getByRole('link', { name: /^Methodology/ });
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(projectName).toBeHidden();
+  await expect(methodology).toBeHidden();
+  await menu.click();
+  await expect(projectName).toBeVisible();
+  await expect(methodology).toBeInViewport();
+  await projectName.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await menu.click();
+  await page.locator('.map-area').click({ position: { x: 200, y: 300 } });
+  await expect(projectName).toBeHidden();
+
+  const legendToggle = page.getByRole('button', { name: 'Legend', exact: true });
+  await expect(legendToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#legend-items')).toBeHidden();
+  await legendToggle.click();
+  await expect(page.locator('#legend-items')).toBeVisible();
+
+  const notice = page.getByRole('note');
+  await expect(notice).toContainText('This tool is designed for larger screens.');
+  await notice.getByRole('button', { name: 'Dismiss notice' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await page.reload();
+  await expect(page.locator('.map-area')).toHaveAttribute('data-basemap-state', 'ready');
+  await expect(page.getByRole('note')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(menu).toBeHidden();
+  await expect(projectName).toBeVisible();
 });
 
 test('Help returns focus and the workspace reflows at zoom-equivalent widths', async ({ page }) => {

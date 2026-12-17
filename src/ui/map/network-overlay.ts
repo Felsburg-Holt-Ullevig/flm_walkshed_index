@@ -2,7 +2,8 @@ import type { OverlayStyle } from './compose-style';
 
 export const NETWORK_SOURCE_ID = 'app-visible-pedestrian-network';
 export const NETWORK_LAYER_ID = 'app/visible-pedestrian-network';
-export const NETWORK_COLOR = '#484848';
+/** A quiet grey: context for the walksheds, not a competing layer. */
+export const NETWORK_COLOR = '#8f99a3';
 
 /** Source network clipped to generated walksheds and their display margin, separate from reachable/downloaded analysis diagnostics. */
 export function networkOverlay(): OverlayStyle {

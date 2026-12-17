@@ -137,6 +137,10 @@ test('reports an unavailable basemap and still opens the other styles from the a
   await expect(status(page)).toContainText(
     'Basemap unavailable (fetch_failed: vector basemap style returned HTTP 503)',
   );
+  const dismiss = page.getByRole('button', { name: /^Dismiss message: Basemap unavailable/ });
+  await dismiss.click();
+  await expect(status(page)).not.toBeInViewport();
+  await expect(dismiss).toHaveCount(0);
 
   await page.goto('/?basemap=none');
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'none');
