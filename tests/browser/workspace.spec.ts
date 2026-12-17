@@ -224,6 +224,12 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   await expect(projectName).toHaveValue('Downtown station comparison');
 });
 
+test('Project Name stops at the length a project file accepts', async ({ page }) => {
+  const projectName = page.getByRole('textbox', { name: 'Project Name' });
+  await projectName.fill('x'.repeat(120));
+  await expect(projectName).toHaveValue('x'.repeat(100));
+});
+
 test('Start Over protects unsaved work and returns to an empty Add Stops', async ({ page }) => {
   await addStation(page);
   const projectName = page.getByRole('textbox', { name: 'Project Name' });

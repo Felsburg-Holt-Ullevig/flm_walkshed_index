@@ -143,6 +143,25 @@ test('canceling a rerun restores calculated walking settings and eligible geomet
   await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
 });
 
+test('Cancel holds an automatic update until stops or settings change again', async ({ page }) => {
+  server = await startFeatureServer({ extraArgs: ['--delay-ms', '1500'] });
+  await open(page, [A], server.layerUrl);
+  await build(page).click();
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-state', 'done', { timeout: 15_000 });
+  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  await importStation(page, B.name, String(B.lat), String(B.lng));
+  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(status(page)).toHaveText('Build cancelled.');
+  // Longer than the automatic-update delay: the cancelled update must not restart.
+  await page.waitForTimeout(1500);
+  await expect(status(page)).toHaveText('Build cancelled.');
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '1');
+  // A later settings change resumes automatic updates.
+  await page.getByLabel('Walk Time (min)').fill('12');
+  await expect(mapArea(page)).toHaveAttribute('data-walkshed-count', '2', { timeout: 15_000 });
+});
+
 test('initial processing shows status without opening a results panel', async ({ page }) => {
   server = await startFeatureServer({ extraArgs: ['--delay-ms', '1500'] });
   await open(page, [A], server.layerUrl);

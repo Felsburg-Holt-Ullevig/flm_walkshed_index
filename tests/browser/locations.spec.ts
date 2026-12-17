@@ -22,6 +22,20 @@ test.beforeEach(async ({ page }) => {
   await ready(page);
 });
 
+test('the map message offers no Undo while a stop is being moved', async ({ page }) => {
+  await addOnMap(page, 400, 300);
+  const message = page.locator('.map-status');
+  await expect(message.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await page
+    .locator('.location-list li:visible')
+    .first()
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(page.locator('.move-notice')).toBeVisible();
+  await expect(message.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+});
+
 test('adds stops on the map and keeps them, with their numbers, after reload', async ({ page }) => {
   const add = page.getByRole('button', { name: 'Add on Map' });
   await add.click();

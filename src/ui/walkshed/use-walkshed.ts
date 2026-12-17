@@ -80,6 +80,9 @@ function downloadFile(name: string, text: string): void {
  * stale results, timing and debug details. Call from the component that renders MapView so
  * this hook's effects run after the map's overlay effect.
  */
+/** Stands in for the analysis key until a cancelled run's reverted settings render. */
+const CANCEL_MARKER = 'cancelled';
+
 export function useWalkshed(
   locations: readonly Location[],
   controller: RefObject<MapController | null>,
@@ -125,7 +128,10 @@ export function useWalkshed(
   const sourceForResults = useRef<string | null>(null);
   const restored = useRef(false);
   const buildingKey = useRef('');
-  /** Stop positions at the last Cancel; automatic updates wait until the stops change again. */
+  /**
+   * Analysis inputs at the last Cancel: automatic updates wait until stops or settings change
+   * again. Cancel stores a marker, replaced by the key once its reverted settings render.
+   */
   const autoPausedFor = useRef<string | null>(null);
   const minutes = parseMinutes(minutesText);
   const speed = parseSpeed(speedText);
@@ -509,7 +515,6 @@ export function useWalkshed(
 
   const buildRef = useRef(build);
   buildRef.current = build;
-  const stopsKey = JSON.stringify(locations.map(({ id, lng, lat }) => [id, lng, lat]));
   const analysisKey = JSON.stringify([
     locations.map(({ id, lng, lat }) => [id, lng, lat]),
     signatureInput(analysisSource, visibleMinutes, speedMph),
@@ -521,12 +526,14 @@ export function useWalkshed(
       setRunning(false);
       setState(run ? 'done' : 'idle');
     }
+    if (autoPausedFor.current === CANCEL_MARKER) autoPausedFor.current = analysisKey;
+    if (autoPausedFor.current === analysisKey) return;
+    autoPausedFor.current = null;
     if (
       !run ||
       !view.stale ||
       (state === 'error' && buildingKey.current === analysisKey) ||
       running ||
-      autoPausedFor.current === stopsKey ||
       (mode === 'time' && (!minutes.ok || !speed.ok || crossingError)) ||
       (mode === 'distance' && distanceError)
     )
@@ -537,7 +544,6 @@ export function useWalkshed(
     return () => clearTimeout(timer);
   }, [
     analysisKey,
-    stopsKey,
     state,
     running,
     run,
@@ -556,7 +562,7 @@ export function useWalkshed(
     setRunning(false);
     setState(run ? 'done' : 'idle');
     setStatus({ kind: 'idle', text: 'Build cancelled.' });
-    autoPausedFor.current = stopsKey;
+    autoPausedFor.current = CANCEL_MARKER;
     if (run) {
       sourceForResults.current = run.sourceUrl;
       const previous = run.settings;
@@ -570,7 +576,7 @@ export function useWalkshed(
       setCrossingText(String(previous.crossingSeconds));
       setCrossingSeconds(previous.crossingSeconds);
     }
-  }, [getClient, run, stopsKey]);
+  }, [getClient, run]);
 
   const clear = useCallback(() => {
     setGeneration((value) => value + 1);
@@ -910,6 +916,7 @@ export function useWalkshed(
     illustrative: run?.illustrative ?? sourceUrl === null,
     restore: (nextSettings: WorkspaceSettings, savedRun: Run | null) => {
       clear();
+      autoPausedFor.current = null;
       sourceForResults.current = savedRun?.sourceUrl ?? null;
       restored.current = savedRun !== null;
       setMinutesText(String(nextSettings.minutes));
