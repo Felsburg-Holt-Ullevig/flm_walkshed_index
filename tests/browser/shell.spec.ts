@@ -5,9 +5,7 @@ import { stubServices, VECTOR_HOST } from './stubs';
 const mapArea = (page: Page) => page.locator('.map-area');
 const status = (page: Page) => page.locator('.map-area').getByRole('status');
 
-test('walking legend identifies light-green trails and follows basemap visibility', async ({
-  page,
-}) => {
+test('walking legend identifies green trails and follows basemap visibility', async ({ page }) => {
   await stubServices(page);
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -39,7 +37,7 @@ test('walking legend identifies light-green trails and follows basemap visibilit
   await expect(legend.getByText('Selected station', { exact: true })).toHaveCount(0);
   await legend.screenshot({ path: 'output/legend-order-desktop.png' });
   await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
-  await expect(legend.locator('.legend-trail')).toHaveCSS('background-color', 'rgb(143, 199, 155)');
+  await expect(legend.locator('.legend-trail')).toHaveCSS('background-color', 'rgb(95, 175, 112)');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Layers', exact: true }).click();

@@ -48,7 +48,7 @@ The design-integration workspace (decisions 0030 to 0032) is the base. The follo
 - Adding a stop without the map now requires a file. Requirement R-09 needs a keyboard route for every map action. Moving a stop without the map is not yet available.
 - Exports do not yet include the stop number.
 - Sample index values appear by default, so reviewers must read the illustrative status in captions and exports.
-- Some `main` refinements are not in this change: interstate shields, rail fading and trail easing on the basemap.
+- `main`'s Walking basemap treatments for Interstate shields, rail and trails are restored by [decision 0036](0036-walking-basemap-overview-emphasis.md).
 
 ## Dependencies
 

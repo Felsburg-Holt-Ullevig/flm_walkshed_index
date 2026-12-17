@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BasemapStyle, LayerSpecification } from './basemap';
+import { INTERSTATE_SPRITE, WALKING_INTERSTATE_SPRITE } from './interstate-shield';
 import { type BasemapVariant, styleVariant } from './variants';
 
 // A small style using the state basemap's data layer names.
@@ -93,7 +94,12 @@ function stateStyle(): BasemapStyle {
         'symbol',
         'Highway - Labels/label',
         { 'text-color': '#FFFFFF' },
-        { 'text-field': '{_name}', 'icon-image': 'Interstate' },
+        {
+          'text-field': '{_name}',
+          'icon-image': INTERSTATE_SPRITE,
+          'symbol-placement': 'line',
+          'symbol-spacing': 550,
+        },
       ),
     ],
   };
@@ -188,22 +194,30 @@ describe('styleVariant', () => {
     expect(byId(original, 'buildings')).toMatchObject({ minzoom: 15.8524 });
   });
 
-  it('walking draws trails solid and green without enlarging their published widths', () => {
+  it('walking draws trails solid and green, wide at overview zooms and easing off when close', () => {
     const result = styleVariant(stateStyle(), 'walking');
     expect(byId(result, 'trail')?.paint).toEqual({
-      'line-color': 'rgb(143, 199, 155)',
-      'line-width': 1,
+      'line-color': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        15,
+        'rgb(95, 175, 112)',
+        17,
+        'rgb(143, 199, 155)',
+      ],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.8, 17, 1.2],
     });
     // Trail names are dark green with a light halo, not a green halo.
     expect(byId(result, 'trail-label')?.paint).toEqual({
       'text-color': 'rgb(20, 90, 45)',
       'text-halo-color': 'rgb(255, 255, 255)',
     });
-    // Published zoom-dependent widths are preserved as well.
+    // A width already written as zoom stops is scaled without easing.
     expect(byId(result, 'trail-stops')?.paint['line-width']).toEqual({
       stops: [
-        [14, 1],
-        [18, 2],
+        [14, 1.8],
+        [18, 3.6],
       ],
     });
     expect(byId(result, 'road')?.paint['line-color']).toMatch(/^rgb\((\d+), \1, \1\)$/);
@@ -222,19 +236,46 @@ describe('styleVariant', () => {
     });
   });
 
-  it('walking draws all rail as a pale line with faded ties, lighter than roads', () => {
+  it('walking draws pale rail lines, faint far out and firmer close in, without rail ties', () => {
     const result = styleVariant(stateStyle(), 'walking');
     const grey = (id: string) =>
       Number(String(byId(result, id)?.paint['line-color']).match(/\d+/)?.[0]);
     expect(grey('rail')).toBeGreaterThan(grey('road'));
-    expect(byId(result, 'rail-ties')?.paint['icon-opacity']).toBe(0.2);
+    expect(byId(result, 'rail-ties')).toBeUndefined();
+    expect(byId(result, 'rail')?.paint['line-opacity']).toEqual([
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      14.1,
+      0.35,
+      16,
+      0.85,
+    ]);
     expect(byId(result, 'rail')).toMatchObject({ minzoom: 10.53 });
-    expect(byId(result, 'rail-ties')).toMatchObject({ minzoom: 13.5894 });
-    // Muted and other styles leave rail ties at full strength.
+    // Other styles keep rail ties (minimal hides all rail).
     expect(byId(styleVariant(stateStyle(), 'minimal'), 'rail-ties')).toBeUndefined();
+    expect(byId(styleVariant(stateStyle(), 'tinted'), 'rail-ties')).toBeDefined();
     expect(
-      byId(styleVariant(stateStyle(), 'tinted'), 'rail-ties')?.paint['icon-opacity'],
+      byId(styleVariant(stateStyle(), 'tinted'), 'rail')?.paint['line-opacity'],
     ).toBeUndefined();
+  });
+
+  it('walking quiets Interstate shields and spaces them further apart below zoom 11', () => {
+    const input = stateStyle();
+    expect(byId(styleVariant(input, 'walking'), 'shield')).toMatchObject({
+      layout: {
+        'icon-image': WALKING_INTERSTATE_SPRITE,
+        'text-field': '{_name}',
+        'symbol-spacing': ['step', ['zoom'], 850, 11, 550],
+      },
+      paint: { 'text-color': 'rgb(255, 255, 255)' },
+    });
+    expect(byId(input, 'shield')).toMatchObject({
+      layout: { 'icon-image': INTERSTATE_SPRITE, 'symbol-spacing': 550 },
+    });
+    expect(byId(styleVariant(input, 'dark'), 'shield')).toMatchObject({
+      layout: { 'icon-image': INTERSTATE_SPRITE, 'symbol-spacing': 550 },
+    });
   });
 
   it('tinted shifts greys towards blue', () => {

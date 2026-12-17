@@ -1,5 +1,6 @@
 import type { BasemapStyle, LayerSpecification } from './basemap';
 import { BASEMAP_LAYER_PREFIX } from './basemap';
+import { INTERSTATE_SPRITE, WALKING_INTERSTATE_SPRITE } from './interstate-shield';
 import { parseColor, type Rgba } from './muted';
 
 /**
@@ -13,6 +14,7 @@ export type BasemapVariant = 'dark' | 'contrast' | 'minimal' | 'walking' | 'tint
 
 type Layer = Record<string, unknown> & {
   type: string;
+  minzoom?: number;
   paint?: Record<string, unknown>;
   layout?: Record<string, unknown>;
 };
@@ -41,13 +43,26 @@ const OTHER_PUBLIC_LANDS =
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
 const LAND_GREY = '#F0F0F0';
-/** Shared by the walking basemap and its legend; consistent at every zoom. */
-export const WALKING_TRAIL_COLOR = '#8FC79B';
+/** Trail green at overview zooms, also used by the legend; trails lighten when zoomed in. */
+export const WALKING_TRAIL_COLOR = '#5FAF70';
 const TRAIL_GREEN = parseColor(WALKING_TRAIL_COLOR) as Rgba;
 const RAIL_LIGHTEN = 0.82;
 const BUILDING_FOOTPRINT_ZOOM = 14;
-/** Rail tie symbols are bitmaps, so they are faded rather than recoloured. */
-const RAIL_TIE_OPACITY = 0.2;
+/** Rail is faint at overview zooms and firmer close in, where crossings matter. */
+const RAIL_OPACITY_FAR = 0.35;
+const RAIL_OPACITY_NEAR = 0.85;
+// Around the 1,000 ft and 300 ft scale readings in Denver, respectively.
+const RAIL_EASE_FROM = 14.1;
+const RAIL_EASE_TO = 16;
+/** Below this zoom, highway shields are spaced further apart. */
+const OVERVIEW_SHIELD_END_ZOOM = 11;
+const OVERVIEW_SHIELD_SPACING = 850;
+/** Trails are wider and darker at overview zooms and ease off between these zoom levels. */
+const TRAIL_EASE_FROM = 15;
+const TRAIL_EASE_TO = 17;
+const TRAIL_WIDTH_FAR = 1.8;
+const TRAIL_WIDTH_NEAR = 1.2;
+const TRAIL_LIGHTEN_NEAR = 0.3;
 
 const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 const luma = (c: Rgba) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -87,6 +102,33 @@ function recolorValue(value: unknown, fn: (c: Rgba) => Rgba): unknown {
     );
   return value;
 }
+
+/** Multiplies a width given as a number or as zoom stops; other expressions are left alone. */
+function scaleWidth(value: unknown, factor: number): unknown {
+  if (typeof value === 'number') return value * factor;
+  if (typeof value === 'object' && value !== null && 'stops' in value) {
+    const stops = (value as { stops: unknown }).stops;
+    if (Array.isArray(stops))
+      return {
+        ...value,
+        stops: stops.map((stop) =>
+          Array.isArray(stop) && typeof stop[1] === 'number' ? [stop[0], stop[1] * factor] : stop,
+        ),
+      };
+  }
+  return value;
+}
+
+/** Zoom-interpolated value: `far` up to TRAIL_EASE_FROM, `near` from TRAIL_EASE_TO. */
+const zoomEase = (far: number | string, near: number | string) => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  TRAIL_EASE_FROM,
+  far,
+  TRAIL_EASE_TO,
+  near,
+];
 
 const RULES: Record<BasemapVariant, VariantRules> = {
   // Light features become dark and dark lines light; water stays faintly blue.
@@ -129,9 +171,12 @@ const RULES: Record<BasemapVariant, VariantRules> = {
     recolor: (c, key, layer) => (onIcon(layer) ? c : muted(c, key, 0.5)),
   },
   // Muted, except trails, parks and water, which keep colour. Parks use one flat green, trails are
-  // drawn solid and green at their published width and rail is pale and faded.
+  // drawn solid, green and wide (easing off when zoomed in), rail is pale and faded without ties,
+  // and Interstate shields are quieter and sparser at overview zooms.
   walking: {
-    hide: (source, layer) => source === 'Colorado City Point Locations' && layer.type === 'circle',
+    hide: (source, layer) =>
+      (source === 'Colorado City Point Locations' && layer.type === 'circle') ||
+      (source === 'Rail Lines' && layer.type === 'symbol' && onIcon(layer)),
     background: LAND_GREY,
     recolor: (c, key, layer) => {
       if (onIcon(layer)) return c;
@@ -161,10 +206,35 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       if (source === 'OpenStreetMap Building Footprints' && layer.type === 'fill') {
         layer.minzoom = BUILDING_FOOTPRINT_ZOOM;
       }
+      if (source === 'Highway - Labels/label' && layer.layout) {
+        const layout = layer.layout;
+        if (layout['icon-image'] === INTERSTATE_SPRITE)
+          layout['icon-image'] = WALKING_INTERSTATE_SPRITE;
+        const spacing = layout['symbol-spacing'];
+        if (
+          layout['symbol-placement'] === 'line' &&
+          (spacing === undefined || typeof spacing === 'number')
+        )
+          layout['symbol-spacing'] = [
+            'step',
+            ['zoom'],
+            Math.max(OVERVIEW_SHIELD_SPACING, spacing ?? 250),
+            OVERVIEW_SHIELD_END_ZOOM,
+            spacing ?? 250,
+          ];
+      }
       const paint = layer.paint;
       if (!paint) return;
       if (source === 'COTREX' && layer.type === 'line') {
-        paint['line-color'] = format(TRAIL_GREEN);
+        const width = paint['line-width'] ?? 1;
+        paint['line-width'] =
+          typeof width === 'number'
+            ? zoomEase(width * TRAIL_WIDTH_FAR, width * TRAIL_WIDTH_NEAR)
+            : scaleWidth(width, TRAIL_WIDTH_FAR);
+        paint['line-color'] = zoomEase(
+          format(TRAIL_GREEN),
+          format(mix(TRAIL_GREEN, WHITE, TRAIL_LIGHTEN_NEAR)),
+        );
         delete paint['line-dasharray'];
       }
       // The faint city fill would tint the background and parks inside city limits; its outline stays.
@@ -172,8 +242,21 @@ const RULES: Record<BasemapVariant, VariantRules> = {
         paint['fill-color'] = 'rgba(0, 0, 0, 0)';
       // A fill opacity would blend the park green into the colour beneath it.
       if (layer.type === 'fill' && PARKS.test(source)) delete paint['fill-opacity'];
-      if (source === 'Rail Lines' && layer.type === 'symbol')
-        paint['icon-opacity'] = RAIL_TIE_OPACITY;
+      if (source === 'Rail Lines' && layer.type === 'line') {
+        const opacity = paint['line-opacity'];
+        if (opacity === undefined || typeof opacity === 'number') {
+          const sourceOpacity = opacity ?? 1;
+          paint['line-opacity'] = [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            RAIL_EASE_FROM,
+            sourceOpacity * RAIL_OPACITY_FAR,
+            RAIL_EASE_TO,
+            sourceOpacity * RAIL_OPACITY_NEAR,
+          ];
+        }
+      }
     },
   },
   // The muted greys shifted towards a pale blue drawn from the CDOT dark blue.

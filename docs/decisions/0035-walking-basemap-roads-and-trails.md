@@ -1,6 +1,6 @@
 # 0035. Walking basemap roads and trails
 
-Status: Accepted for the prototype
+Status: Accepted for the prototype; trail width and colour superseded by [0036](0036-walking-basemap-overview-emphasis.md)
 Date: 2026-12-14
 
 ## Context
@@ -23,7 +23,7 @@ Road and trail geometry was confirmed in the Steamboat source tiles at zooms 13 
 
 ## Consequences
 
-These are presentation changes only. They do not change pedestrian-network analysis or data. The trail easing on `main` is not used in the reconciled workspace ([decision 0034](0034-reconciled-analysis-workspace.md)).
+These are presentation changes only. They do not change pedestrian-network analysis or data.
 
 ## Revisit when
 
