@@ -1,0 +1,57 @@
+# 0034. Reconciled analysis workspace
+
+Status: Accepted for the prototype
+Date: 2026-12-17
+
+## Context
+
+Two versions of the workspace were developed in parallel. `main` carried decisions 0020 to 0027 for points, upload, sample values and project files. The design-integration workspace carried decisions 0030 to 0032 for the tabbed analysis steps and their workflows. Several rules in the two sets contradict each other, so one combined interface needs one set of rules.
+
+## Decision
+
+The design-integration workspace (decisions 0030 to 0032) is the base. The following rules replace or amend the earlier records named in each item.
+
+- **Adding stops.** Stops are added on the map or from a file. Add by Coordinates is removed, which supersedes [0020](0020-add-points-by-coordinates.md). Upload File is the keyboard route for adding stops.
+- **Stop list.** Each stop keeps a stable number as in [0022](0022-stable-point-numbers.md), with "Stop" in place of "Point" ([0033](0033-stop-as-the-interface-term.md)). Rows have no separators. A stop's actions are Zoom to, Rename (inline text editing), Move and Delete.
+- **Undo and redo.** Every stop change, including Clear All Stops and file imports, can be undone and redone from the stop list or with Ctrl+Z and Ctrl+Y.
+- **Saved stops.** Stops and their numbering are kept in browser storage and restored after a reload, as on `main`. This replaces the sentence in [0032](0032-required-concept-workflows.md) that there is no automatic recovery. Walksheds, index values and settings are not restored this way.
+- **Walk settings.** The workspace settings in 0032 apply: Time or Distance, a 10-minute default walk time, 0.5-mile default distance, 2.8 mph and no crossing delay by default.
+- **Updates.** Automatic updates are on by default. A change to stops or settings regenerates the stages already run. The first walkshed generation and the first index run remain explicit actions. This replaces "only on explicit user action" in requirement R-08.
+- **Stops that fail.** When a confirmed no-network result leaves a stop without a walkshed, the user may draw a labelled illustrative circular buffer, as in 0032. Retrieval failures never offer one.
+- **Pedestrian network.** The network display (decision [0031](0031-viewport-pedestrian-network-layer.md)) is drawn in a quiet grey, `#8f99a3`. The ArcGIS Online layer configured at build time is the only pedestrian network source; no separately hosted copy is used.
+- **Sample index.** Sample index values follow 0032: on by default, without "(Sample)" column labels, and allowed on the map, in project files and in exports, where they travel with their illustrative status. This supersedes [0026](0026-sample-index-values-for-interface-testing.md).
+- **Project files.** Project files use the `flm-concept-project` format from 0032, with stop numbers added. Files in the `flm-walkshed-project` format from `main` are not read. This supersedes [0027](0027-local-project-files-for-inputs.md).
+- **Upload.** One import dialog combines both versions and supersedes [0025](0025-point-file-upload.md):
+  - Formats: CSV, GeoJSON, KML and zipped shapefile, in WGS 84 decimal degrees (shapefiles are reprojected).
+  - Limits: 5 MB per file, 2,000 records per file and 100 stops in the workspace.
+  - The preview lists every record. CSV record numbers are the line in the file.
+  - Possible duplicates match by source ID or by coordinates rounded to five decimal places. They start unselected.
+  - A source ID is kept as a string of up to 200 characters for matching. It is not the stop's identifier.
+  - Add or Replace is one undoable action. Add continues the numbering. Replace starts again at 1.
+  - A template CSV is offered.
+- **Results.** The results table has a frozen, sortable "No." column. Rows follow map selection. Rows whose walkshed is out of date are marked. The drawer can be resized, reset and reopened by dragging.
+- **Map messages.** Basemap and network-layer messages can be dismissed.
+- **Layers.** The Layers list adds Simplified Basemap Labels and opens above other content so it is never clipped.
+- **Phone layout.** At phone width the project controls and guidance links sit behind a Menu button. A larger-screen notice can be dismissed for the visit. The legend starts collapsed.
+- **Walkshed legend.** The legend entry reads "Walkshed". The slate unscored fill and outline from [0021](0021-neutral-walkshed-fill-with-outline.md) are unchanged. Scored walksheds take the score colours.
+- **Header.** No preview or beta label is shown, consistent with [0024](0024-grey-header-cdot-logo-and-muted-blue-accent.md).
+
+## Alternatives considered
+
+- Keep `main` as the base and port the workspace steps into it: rejected because most new workflows (time or distance, comparison, export) exist only in the workspace.
+- Keep Add by Coordinates: rejected to keep one entry route beside the map and file upload.
+- Read old `flm-walkshed-project` files: rejected because no project files from the earlier format are in use.
+- Keep sample values off by default and labelled: rejected so that the index workflow can be reviewed without extra setup. The illustrative status still travels with results and exports.
+
+## Consequences
+
+- Adding a stop without the map now requires a file. Requirement R-09 needs a keyboard route for every map action. Moving a stop without the map is not yet available.
+- Exports do not yet include the stop number.
+- Sample index values appear by default, so reviewers must read the illustrative status in captions and exports.
+- Some `main` refinements are not in this change: interstate shields, rail fading and trail easing on the basemap.
+
+## Revisit when
+
+- The methodology owner approves index values or a buffer comparison rule.
+- Accessibility review asks for a keyboard route for adding or moving stops without the map.
+- Project files must be shared between released versions.
