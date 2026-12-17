@@ -43,16 +43,19 @@ const OTHER_PUBLIC_LANDS =
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
 const LAND_GREY = '#F5F5F5';
-const WALKING_LOCAL_ROADS_MIN_ZOOM = 13.5;
-const WALKING_MAJOR_ROADS_MIN_ZOOM = 11.2;
-const TRAIL_GREEN = { r: 95, g: 175, b: 112, a: 1 };
-const RAIL_LIGHTEN = 0.7;
-const OVERVIEW_SHIELD_END_ZOOM = 11;
+/** Trail green at overview zooms, also used by the legend; trails lighten when zoomed in. */
+export const WALKING_TRAIL_COLOR = '#5FAF70';
+const TRAIL_GREEN = parseColor(WALKING_TRAIL_COLOR) as Rgba;
+const RAIL_LIGHTEN = 0.82;
+const BUILDING_FOOTPRINT_ZOOM = 14;
+/** Rail is faint at overview zooms and firmer close in, where crossings matter. */
 const RAIL_OPACITY_FAR = 0.35;
 const RAIL_OPACITY_NEAR = 0.85;
 // Around the 1,000 ft and 300 ft scale readings in Denver, respectively.
 const RAIL_EASE_FROM = 14.1;
 const RAIL_EASE_TO = 16;
+/** Below this zoom, highway shields are spaced further apart. */
+const OVERVIEW_SHIELD_END_ZOOM = 11;
 const OVERVIEW_SHIELD_SPACING = 850;
 /** Trails are wider and darker at overview zooms and ease off between these zoom levels. */
 const TRAIL_EASE_FROM = 15;
@@ -168,12 +171,13 @@ const RULES: Record<BasemapVariant, VariantRules> = {
     recolor: (c, key, layer) => (onIcon(layer) ? c : muted(c, key, 0.5)),
   },
   // Muted, except trails, parks and water, which keep colour. Parks use one flat green, trails are
-  // drawn solid, green and wide (easing off when zoomed in) and rail is pale and faded.
+  // drawn solid, green and wide (easing off when zoomed in), rail is pale and faded without ties,
+  // and Interstate shields are quieter and sparser at overview zooms.
   walking: {
-    background: LAND_GREY,
     hide: (source, layer) =>
       (source === 'Colorado City Point Locations' && layer.type === 'circle') ||
       (source === 'Rail Lines' && layer.type === 'symbol' && onIcon(layer)),
+    background: LAND_GREY,
     recolor: (c, key, layer) => {
       if (onIcon(layer)) return c;
       const source = String(layer['source-layer']);
@@ -199,10 +203,9 @@ const RULES: Record<BasemapVariant, VariantRules> = {
       return muted(c, key, 0.4);
     },
     adjust: (layer, source) => {
-      if (source === 'Major Roads' && layer.type === 'line')
-        layer.minzoom = Math.max(layer.minzoom ?? 0, WALKING_MAJOR_ROADS_MIN_ZOOM);
-      if (source === 'Local Roads' && layer.minzoom !== undefined)
-        layer.minzoom = Math.min(layer.minzoom, WALKING_LOCAL_ROADS_MIN_ZOOM);
+      if (source === 'OpenStreetMap Building Footprints' && layer.type === 'fill') {
+        layer.minzoom = BUILDING_FOOTPRINT_ZOOM;
+      }
       if (source === 'Highway - Labels/label' && layer.layout) {
         const layout = layer.layout;
         if (layout['icon-image'] === INTERSTATE_SPRITE)
@@ -220,7 +223,6 @@ const RULES: Record<BasemapVariant, VariantRules> = {
             spacing ?? 250,
           ];
       }
-
       const paint = layer.paint;
       if (!paint) return;
       if (source === 'COTREX' && layer.type === 'line') {
@@ -273,10 +275,41 @@ const RULES: Record<BasemapVariant, VariantRules> = {
 export function styleVariant(style: BasemapStyle, variant: BasemapVariant): BasemapStyle {
   const rules = RULES[variant];
   const layers: LayerSpecification[] = [];
+  const trailZooms = (style.layers as unknown as Layer[])
+    .filter((layer) => layer.type === 'line' && layer['source-layer'] === 'COTREX')
+    .map((layer) => (typeof layer.minzoom === 'number' ? layer.minzoom : 0));
+  const trailMinZoom = trailZooms.length ? Math.min(...trailZooms) : null;
+  const intermediateRoadZoom = Math.min(
+    ...(style.layers as unknown as Layer[])
+      .filter((layer) => layer.type === 'line' && layer['source-layer'] === 'Major Roads')
+      .map((layer) => (typeof layer.minzoom === 'number' ? layer.minzoom : 0)),
+  );
+  const localRoadZoom = Math.min(
+    ...(style.layers as unknown as Layer[])
+      .filter((layer) => layer.type === 'line' && layer['source-layer'] === 'Local Roads')
+      .map((layer) =>
+        Math.min(typeof layer.minzoom === 'number' ? layer.minzoom : 0, trailMinZoom ?? Infinity),
+      ),
+  );
   for (const original of style.layers as unknown as Layer[]) {
     const source = String(original['source-layer'] ?? '');
     if (rules.hide?.(source, original)) continue;
     const layer = structuredClone(original);
+    if (
+      variant === 'walking' &&
+      source === 'Local Roads' &&
+      layer.type === 'line' &&
+      trailMinZoom !== null
+    )
+      layer.minzoom = Math.min(typeof layer.minzoom === 'number' ? layer.minzoom : 0, trailMinZoom);
+    if (variant === 'walking' && source === 'Rail Lines') {
+      const roadZoom =
+        layer.type === 'line' && Number.isFinite(intermediateRoadZoom)
+          ? intermediateRoadZoom
+          : localRoadZoom;
+      if (Number.isFinite(roadZoom))
+        layer.minzoom = Math.max(typeof layer.minzoom === 'number' ? layer.minzoom : 0, roadZoom);
+    }
     if (layer.paint)
       for (const [key, value] of Object.entries(layer.paint))
         if (key.endsWith('-color'))

@@ -3,6 +3,7 @@ import {
   activeBudgets,
   budgetKm,
   locationSignature,
+  parseCrossingSeconds,
   parseMinutes,
   parseSpeed,
   reachKm,
@@ -84,6 +85,22 @@ describe('parseSpeed', () => {
   });
 });
 
+describe('parseCrossingSeconds', () => {
+  it('accepts whole seconds from 0 to 60, ignoring surrounding spaces', () => {
+    expect(parseCrossingSeconds('0')).toEqual({ ok: true, value: 0 });
+    expect(parseCrossingSeconds(' 60 ')).toEqual({ ok: true, value: 60 });
+  });
+
+  it('rejects anything else with the fixed message', () => {
+    for (const text of ['', '61', '2.5', '-1', 'abc']) {
+      expect(parseCrossingSeconds(text)).toEqual({
+        ok: false,
+        error: 'Enter crossing delay from 0 to 60 seconds.',
+      });
+    }
+  });
+});
+
 describe('locationSignature', () => {
   it('joins every input that changes a result, with fixed precision', () => {
     const signature = locationSignature(
@@ -97,6 +114,6 @@ describe('locationSignature', () => {
         crossing: WALKSHED_DEFAULTS.crossing,
       },
     );
-    expect(signature).toBe('-104.989600|39.750200|15|2.8|u|10:80:330|0:0');
+    expect(signature).toBe('-104.989600|39.750200|10|2.8|u|10:80:330|0:0');
   });
 });

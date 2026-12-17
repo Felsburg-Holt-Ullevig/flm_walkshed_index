@@ -1,6 +1,6 @@
 # 0025. Point file upload
 
-Status: Accepted for the prototype
+Status: Superseded by 0034
 Date: 2026-12-11
 
 ## Context

@@ -4,6 +4,7 @@ import type {
   SourceSpecification,
   StyleSpecification,
 } from '../../adapters/basemaps/basemap';
+import { MAP_COLORS } from './palette';
 
 /** Application layers drawn over any basemap. IDs must not start with `basemap`. */
 export interface OverlayStyle {
@@ -38,7 +39,6 @@ export function mergeOverlays(...overlays: OverlayStyle[]): OverlayStyle {
 }
 
 export const BACKGROUND_LAYER_ID = 'app/background';
-export const BACKGROUND_COLOR = '#f2f2f0';
 
 /**
  * Builds the complete style from an optional basemap and the application overlays. The map is
@@ -48,6 +48,7 @@ export const BACKGROUND_COLOR = '#f2f2f0';
 export function composeStyle(
   basemap: BasemapStyle | null,
   overlays: OverlayStyle,
+  quietBasemapTrails = false,
 ): StyleSpecification {
   for (const id of Object.keys(overlays.sources))
     if (id.startsWith('basemap')) throw Error(`Overlay source ID is reserved: ${id}`);
@@ -55,7 +56,26 @@ export function composeStyle(
     if (layer.id.startsWith('basemap') || layer.id === BACKGROUND_LAYER_ID)
       throw Error(`Overlay layer ID is reserved: ${layer.id}`);
 
-  const baseLayers = basemap?.layers ?? [];
+  const baseLayers = (basemap?.layers ?? []).map((layer) => {
+    if (!quietBasemapTrails || layer.type !== 'line') return layer;
+    if (
+      /^(Local Roads|Major Roads|Highways for Large Scale|State Highways|US Highways|Interstates)$/.test(
+        layer['source-layer'] ?? '',
+      )
+    ) {
+      return { ...layer, paint: { ...layer.paint, 'line-opacity': 0.35 } };
+    }
+    if (!layer['source-layer']?.startsWith('COTREX')) return layer;
+    return {
+      ...layer,
+      paint: {
+        ...layer.paint,
+        'line-color': '#81957b',
+        'line-width': 1.1,
+        'line-opacity': 0.66,
+      },
+    };
+  });
   const firstLabel = baseLayers.findIndex((layer) => layer.type === 'symbol');
   const split = firstLabel === -1 ? baseLayers.length : firstLabel;
   const style: StyleSpecification = {
@@ -65,11 +85,15 @@ export function composeStyle(
       {
         id: BACKGROUND_LAYER_ID,
         type: 'background',
-        paint: { 'background-color': BACKGROUND_COLOR },
+        paint: { 'background-color': MAP_COLORS.background },
       },
-      ...baseLayers.slice(0, split),
+      ...(quietBasemapTrails
+        ? baseLayers.filter((layer) => layer.type !== 'symbol')
+        : baseLayers.slice(0, split)),
       ...overlays.belowLabels,
-      ...baseLayers.slice(split),
+      ...(quietBasemapTrails
+        ? baseLayers.filter((layer) => layer.type === 'symbol')
+        : baseLayers.slice(split)),
       ...overlays.onTop,
     ],
   };

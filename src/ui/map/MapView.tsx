@@ -7,7 +7,6 @@ import {
   ScaleControl,
   setWorkerUrl,
 } from 'maplibre-gl';
-import { pointsBounds } from './bounds';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre looks for its worker beside its own module, which does not survive bundling. Vite
 // emits the self-contained worker as a separate asset and supplies its final address.
@@ -17,13 +16,15 @@ import type { BasemapId, BasemapStyle } from '../../adapters/basemaps/basemap';
 import { resolveWalkingInterstateShield } from '../../adapters/basemaps/interstate-shield';
 import type { LabelPreset } from '../../adapters/basemaps/labels';
 import { basemapById } from '../../adapters/basemaps/registry';
+import type { NetworkBounds } from '../../adapters/featureserver/display-network';
+import type { StreetCollection } from '../../adapters/featureserver/layer';
 import type { Location } from '../../domain/locations';
-import {
-  LOCATION_MARKER_LAYER_ID,
-  LOCATIONS_SOURCE_ID,
-  locationsGeoJSON,
-} from '../locations/overlay';
+import { motionAllowed } from '../breakpoints';
+import { LOCATION_HIT_LAYER_ID, LOCATIONS_SOURCE_ID, locationsGeoJSON } from '../locations/overlay';
+import { MAP_ANIMATION_MS } from '../timing';
+import { WALKSHED_FILL_LAYER_ID } from '../walkshed/overlay';
 import { composeStyle, type OverlayStyle } from './compose-style';
+import { NETWORK_SOURCE_ID } from './network-overlay';
 
 setWorkerUrl(workerUrl);
 
@@ -33,15 +34,23 @@ export type BasemapState =
   | { kind: 'partial'; failedTiles: number }
   | { kind: 'unavailable'; reason: string };
 
+export interface MapViewport {
+  bounds: NetworkBounds;
+  zoom: number;
+}
+
 interface MapViewProps {
   basemapId: BasemapId;
   labels: LabelPreset;
   overlays: OverlayStyle;
+  networkCollection: StreetCollection | null;
   onBasemapState: (state: BasemapState) => void;
   locations?: LocationInteraction;
-  initialPoints?: readonly { lng: number; lat: number }[];
   controller?: RefObject<MapController | null>;
   inspect?: FeatureInspection | undefined;
+  onViewport?: (viewport: MapViewport) => void;
+  onNavigation?: () => void;
+  onControllerReady?: () => void;
 }
 
 /** Clicking a feature in one of these layers reports its numeric `fsId` property. */
@@ -55,21 +64,28 @@ export interface FeatureInspection {
 const PICK_TOLERANCE_PX = 4;
 
 export interface LocationInteraction {
+  onInspect?: (ids: string[]) => void;
   items: readonly Location[];
   selectedId: string | null;
+  checkedIds?: readonly string[];
   addMode: boolean;
+  /** Only this station can be moved; coordinates remain a draft until the UI saves. */
+  moveId?: string | null;
   onAdd: (lng: number, lat: number) => void;
   onSelect: (id: string | null) => void;
   onMove: (id: string, lng: number, lat: number) => void;
 }
 
 export interface MapController {
-  getZoom: () => number;
+  projectStation: (lng: number, lat: number) => { x: number; y: number } | undefined;
+  restoreView: (bounds: readonly [number, number, number, number], zoom: number) => void;
+  /** Pan only when a selected station is outside the visible map. */
+  revealLocation: (lng: number, lat: number) => void;
   zoomIn: () => void;
   zoomOut: () => void;
-  fitPoints: (points: readonly { lng: number; lat: number }[], animate?: boolean) => void;
+  fitLocations: (locations: readonly { lng: number; lat: number }[]) => void;
   /** Without a zoom, zooms in to at least street level. */
-  flyTo: (lng: number, lat: number, zoom?: number) => void;
+  flyTo: (lng: number, lat: number, zoom?: number, animate?: boolean) => void;
   /**
    * Resolves on the map's next `idle` event, or at once without a map. Call it from an effect
    * that runs after MapView's overlay effect in the same commit (child effects run first), so
@@ -78,10 +94,15 @@ export interface MapController {
   whenIdle: () => Promise<void>;
 }
 
-/** Opening view: downtown Denver at a station-area scale. */
-const motion = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? { duration: 0 } : {};
-const INITIAL_VIEW = { center: [-105.0, 39.7535] as [number, number], zoom: 14 };
+/** Statewide opening extent; map navigation never limits analytical retrieval. */
+const INITIAL_BOUNDS: [[number, number], [number, number]] = [
+  [-109.1, 36.9],
+  [-101.9, 41.1],
+];
+/** Margin around the statewide extent, in pixels. */
+const STATEWIDE_PADDING_PX = 28;
+/** Margin around the stops when fitting the map to them, in pixels. */
+const STOPS_PADDING_PX = 64;
 
 // Colorado with a margin; the state basemap has no content beyond its borders.
 const MAX_BOUNDS: [[number, number], [number, number]] = [
@@ -103,18 +124,34 @@ export function MapView({
   basemapId,
   labels,
   overlays,
+  networkCollection,
   onBasemapState,
   locations,
   controller,
-  initialPoints,
   inspect,
+  onViewport,
+  onNavigation,
+  onControllerReady,
 }: MapViewProps) {
-  const openingPoints = useRef(initialPoints);
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loaded, setLoaded] = useState<LoadedBasemap | null>(null);
   const report = useRef(onBasemapState);
   const overlaysRef = useRef(overlays);
+  const appliedStyle = useRef<{
+    map: MapLibreMap;
+    loaded: LoadedBasemap | null;
+    overlays: OverlayStyle;
+    quietBasemapTrails: boolean;
+  } | null>(null);
+  const viewportReport = useRef(onViewport);
+  const navigationReport = useRef(onNavigation);
+  useEffect(() => {
+    navigationReport.current = onNavigation;
+  }, [onNavigation]);
+  useEffect(() => {
+    viewportReport.current = onViewport;
+  }, [onViewport]);
   // Tile failures for the current basemap; reset whenever a different basemap is applied.
   const tileFailures = useRef(0);
   const lastReport = useRef('');
@@ -138,12 +175,8 @@ export function MapView({
     const map = new MapLibreMap({
       container: container.current,
       style: composeStyle(null, overlaysRef.current),
-      ...(openingPoints.current?.length
-        ? {
-            bounds: pointsBounds(openingPoints.current),
-            fitBoundsOptions: { padding: 72, maxZoom: 16 },
-          }
-        : INITIAL_VIEW),
+      bounds: INITIAL_BOUNDS,
+      fitBoundsOptions: { padding: STATEWIDE_PADDING_PX },
       maxBounds: MAX_BOUNDS,
       dragRotate: false,
       pitchWithRotate: false,
@@ -154,32 +187,50 @@ export function MapView({
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
     map.addControl(new ScaleControl({ unit: 'imperial', maxWidth: 120 }), 'bottom-right');
-    const updateView = () => {
-      const bounds = map.getBounds();
-      const element = map.getContainer();
-      element.dataset.zoom = map.getZoom().toFixed(2);
-      element.dataset.bounds = [
-        bounds.getWest(),
-        bounds.getSouth(),
-        bounds.getEast(),
-        bounds.getNorth(),
-      ]
-        .map((coordinate) => coordinate.toFixed(5))
-        .join(',');
-    };
-    const frame = container.current.parentElement;
-    const attribution = map.getContainer().querySelector('.maplibregl-ctrl-attrib-inner');
-    const attributionObserver = new ResizeObserver(() => {
-      if (attribution) {
-        frame?.style.setProperty(
-          '--map-attribution-height',
-          `${attribution.getBoundingClientRect().height}px`,
-        );
-      }
+    // While a panel is dragged, keep the map content still on screen instead of keeping
+    // its centre, which would slide the map by half the change on every frame. Window
+    // resizes and panel toggles keep the centre.
+    let lastRect = container.current.getBoundingClientRect();
+    const observeSize = new ResizeObserver(() => {
+      const element = container.current;
+      if (!element) return;
+      const rect = element.getBoundingClientRect();
+      const shiftX = rect.left + rect.width / 2 - (lastRect.left + lastRect.width / 2);
+      const shiftY = rect.top + rect.height / 2 - (lastRect.top + lastRect.height / 2);
+      const hadSize = lastRect.width > 0 && lastRect.height > 0;
+      lastRect = rect;
+      map.resize();
+      if (hadSize && document.documentElement.dataset.panelResizing && (shiftX || shiftY))
+        map.panBy([shiftX, shiftY], { animate: false });
+      // Resizing clears the canvas; repaint now so the cleared frame never reaches the screen.
+      map.redraw();
     });
-    if (attribution) attributionObserver.observe(attribution);
-    map.on('load', updateView);
-    map.on('moveend', updateView);
+    observeSize.observe(container.current);
+    // Keep overlays above the scale and attribution, which wraps as the map width changes.
+    const attributionCorner = container.current.querySelector('.maplibregl-ctrl-bottom-right');
+    const observeAttribution = new ResizeObserver(() => {
+      if (attributionCorner)
+        container.current?.parentElement?.style.setProperty(
+          '--map-attribution-height',
+          `${attributionCorner.getBoundingClientRect().height}px`,
+        );
+    });
+    if (attributionCorner) observeAttribution.observe(attributionCorner);
+    const recordView = () => {
+      if (!container.current) return;
+      container.current.dataset.zoom = map.getZoom().toFixed(2);
+      container.current.dataset.bounds = map.getBounds().toArray().flat().join(',');
+      const bounds = map.getBounds();
+      viewportReport.current?.({
+        bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
+        zoom: map.getZoom(),
+      });
+    };
+    map.on('moveend', recordView);
+    map.on('movestart', (event) => {
+      if ('originalEvent' in event && event.originalEvent) navigationReport.current?.();
+    });
+    map.on('load', recordView);
     map.on('error', (event: MapEventType['error']) => {
       const sourceId = (event as { sourceId?: unknown }).sourceId;
       if (typeof sourceId === 'string' && sourceId.startsWith('basemap')) tileFailures.current++;
@@ -187,8 +238,8 @@ export function MapView({
     });
     mapRef.current = map;
     return () => {
-      attributionObserver.disconnect();
-      frame?.style.removeProperty('--map-attribution-height');
+      observeSize.disconnect();
+      observeAttribution.disconnect();
       mapRef.current = null;
       map.remove();
     };
@@ -197,26 +248,60 @@ export function MapView({
   useEffect(() => {
     if (!controller) return;
     controller.current = {
-      getZoom: () => mapRef.current?.getZoom() ?? INITIAL_VIEW.zoom,
-      zoomIn: () => {
-        mapRef.current?.zoomIn(motion());
-      },
-      zoomOut: () => {
-        mapRef.current?.zoomOut(motion());
-      },
-      fitPoints: (points, animate = true) => {
-        if (points.length)
-          mapRef.current?.fitBounds(pointsBounds(points), {
-            padding: 72,
-            maxZoom: 16,
-            ...(animate ? motion() : { duration: 0 }),
+      projectStation: (lng, lat) => mapRef.current?.project([lng, lat]),
+      restoreView: (bounds, zoom) =>
+        mapRef.current?.jumpTo({
+          center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
+          zoom,
+        }),
+      revealLocation: (lng, lat) => {
+        const map = mapRef.current;
+        if (map && !map.getBounds().contains([lng, lat]))
+          map.panTo([lng, lat], {
+            animate: motionAllowed(),
+            duration: MAP_ANIMATION_MS,
           });
       },
-      flyTo: (lng, lat, zoom) =>
-        mapRef.current?.flyTo({
-          ...motion(),
+      zoomIn: () =>
+        mapRef.current?.zoomIn({
+          animate: motionAllowed(),
+        }),
+      zoomOut: () =>
+        mapRef.current?.zoomOut({
+          animate: motionAllowed(),
+        }),
+      fitLocations: (items) => {
+        if (!items.length) {
+          mapRef.current?.fitBounds(INITIAL_BOUNDS, {
+            padding: STATEWIDE_PADDING_PX,
+            animate: false,
+          });
+          return;
+        }
+        mapRef.current?.fitBounds(
+          [
+            [
+              Math.min(...items.map((item) => item.lng)),
+              Math.min(...items.map((item) => item.lat)),
+            ],
+            [
+              Math.max(...items.map((item) => item.lng)),
+              Math.max(...items.map((item) => item.lat)),
+            ],
+          ],
+          {
+            padding: STOPS_PADDING_PX,
+            maxZoom: 16,
+            animate: false,
+          },
+        );
+      },
+      flyTo: (lng, lat, zoom, animate = false) =>
+        mapRef.current?.easeTo({
           center: [lng, lat],
           zoom: zoom ?? Math.max(mapRef.current.getZoom(), 15),
+          animate: animate && motionAllowed(),
+          duration: MAP_ANIMATION_MS,
         }),
       whenIdle: () =>
         new Promise<void>((resolve) => {
@@ -229,10 +314,11 @@ export function MapView({
           map.triggerRepaint();
         }),
     };
+    onControllerReady?.();
     return () => {
       controller.current = null;
     };
-  }, [controller]);
+  }, [controller, onControllerReady]);
 
   const inspection = useRef(inspect);
   useEffect(() => {
@@ -254,9 +340,9 @@ export function MapView({
     // The click that follows a drag's release must not add or deselect.
     let suppressClick = false;
     const markerAt = (point: { x: number; y: number }): string | null => {
-      if (!map.getLayer(LOCATION_MARKER_LAYER_ID)) return null;
+      if (!map.getLayer(LOCATION_HIT_LAYER_ID)) return null;
       const id = map.queryRenderedFeatures([point.x, point.y], {
-        layers: [LOCATION_MARKER_LAYER_ID],
+        layers: [LOCATION_HIT_LAYER_ID],
       })[0]?.properties?.id;
       return typeof id === 'string' ? id : null;
     };
@@ -283,6 +369,10 @@ export function MapView({
         return;
       }
       const id = markerAt(event.point);
+      if (current.moveId) {
+        current.onMove(current.moveId, event.lngLat.lng, event.lngLat.lat);
+        return;
+      }
       if (id) {
         current.onSelect(id);
         return;
@@ -293,12 +383,25 @@ export function MapView({
       }
       const fsId = pickableAt(event.point);
       if (fsId !== null) inspection.current?.onPick(fsId);
-      else current.onSelect(null);
+      else {
+        const ids = map.getLayer(WALKSHED_FILL_LAYER_ID)
+          ? [
+              ...new Set(
+                map
+                  .queryRenderedFeatures(event.point, { layers: [WALKSHED_FILL_LAYER_ID] })
+                  .map((feature) => feature.properties?.locationId)
+                  .filter((id): id is string => typeof id === 'string'),
+              ),
+            ]
+          : [];
+        if (ids.length && current.onInspect) current.onInspect(ids);
+        else current.onSelect(null);
+      }
     };
     const start = (event: MapLayerMouseEvent | MapLayerTouchEvent) => {
       if ('points' in event && event.points.length !== 1) return;
       const id = markerAt(event.point);
-      if (!id || !interaction.current) return;
+      if (!id || interaction.current?.moveId !== id) return;
       event.preventDefault();
       dragging = { id, moved: false };
       suppressClick = false;
@@ -312,7 +415,7 @@ export function MapView({
         item.id === dragging?.id ? { ...item, lng: event.lngLat.lng, lat: event.lngLat.lat } : item,
       );
       (map.getSource(LOCATIONS_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
-        locationsGeoJSON(items, dragging.id),
+        locationsGeoJSON(items, dragging.id, current.checkedIds),
       );
     };
     const end = (event: MapLayerMouseEvent | MapLayerTouchEvent) => {
@@ -327,10 +430,13 @@ export function MapView({
     };
     const hover = (event: MapLayerMouseEvent) => {
       if (dragging) return;
-      const over = markerAt(event.point) !== null;
+      const marker = markerAt(event.point);
+      const over = marker !== null;
       const addMode = interaction.current?.addMode === true;
       map.getCanvas().style.cursor = over
-        ? 'grab'
+        ? interaction.current?.moveId === marker
+          ? 'grab'
+          : 'pointer'
         : addMode
           ? 'crosshair'
           : pickableAt(event.point) !== null
@@ -382,13 +488,37 @@ export function MapView({
     overlaysRef.current = overlays;
     const map = mapRef.current;
     if (!map) return;
-    // A diff needs a fully loaded current style; otherwise rebuild without attempting one.
-    map.setStyle(composeStyle(loaded?.style ?? null, overlays), {
-      diff: map.isStyleLoaded() === true,
-    });
+    const quietBasemapTrails =
+      loaded?.id === 'oit-vector-walking' && (networkCollection?.features.length ?? 0) > 0;
+    const previous = appliedStyle.current;
+    const networkSource = map.getSource<GeoJSONSource>(NETWORK_SOURCE_ID);
+    if (
+      previous?.map === map &&
+      previous.loaded === loaded &&
+      previous.overlays === overlays &&
+      previous.quietBasemapTrails === quietBasemapTrails &&
+      networkSource &&
+      networkCollection
+    ) {
+      // Keep the layers and basemap intact while MapLibre processes the new streets.
+      void networkSource
+        .setData(networkCollection)
+        .catch((error: unknown) => console.warn('Could not update pedestrian network', error));
+      return;
+    }
+    const style = composeStyle(loaded?.style ?? null, overlays, quietBasemapTrails);
+    const source = style.sources[NETWORK_SOURCE_ID];
+    if (source?.type === 'geojson' && networkCollection) {
+      style.sources[NETWORK_SOURCE_ID] = { ...source, data: networkCollection };
+    }
+    // A loaded layer means the style itself is ready even while tiles or marker data load.
+    // Keep the basemap alive when stop edits arrive during those requests.
+    const canDiff = map.isStyleLoaded() === true || !!map.getLayer(LOCATION_HIT_LAYER_ID);
+    map.setStyle(style, { diff: canDiff });
+    appliedStyle.current = { map, loaded, overlays, quietBasemapTrails };
     // An unchanged style draws nothing; request a frame so an idle event still follows.
     map.triggerRepaint();
-  }, [loaded, overlays]);
+  }, [loaded, overlays, networkCollection]);
 
   // Report the basemap ready, or partly failed, each time the map finishes loading tiles.
   useEffect(() => {

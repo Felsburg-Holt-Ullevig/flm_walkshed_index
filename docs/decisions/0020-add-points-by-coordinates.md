@@ -1,6 +1,6 @@
 # 0020. Add points by typed coordinates
 
-Status: Accepted for the prototype
+Status: Superseded by 0034
 Date: 2026-12-07
 
 ## Context

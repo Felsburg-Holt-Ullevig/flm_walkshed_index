@@ -1,6 +1,7 @@
-import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
+import { localMatches, localQuery } from '../../adapters/local-search';
 import { kindLabel, MIN_QUERY_LENGTH, type Place, searchPlaces } from '../../domain/place-search';
-import { IconSearch } from '../icons';
+import { PLACE_SEARCH_DELAY_MS } from '../timing';
 
 interface PlaceSearchProps {
   places: readonly Place[];
@@ -17,9 +18,51 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const results = useMemo(() => searchPlaces(places, query), [places, query]);
+  const localSearch = import.meta.env.DEV && !!__LOCAL_WALKSHED_SOURCE__;
+  const request = useMemo(
+    () => (localSearch && open ? localQuery(query) : null),
+    [localSearch, open, query],
+  );
+  const [response, setResponse] = useState<{
+    query: string;
+    items: Place[];
+    error?: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!request) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      localMatches(request, controller.signal).then(
+        (items) => {
+          if (!controller.signal.aborted) setResponse({ query, items });
+        },
+        () => {
+          if (!controller.signal.aborted)
+            setResponse({
+              query,
+              items: [],
+              error: request.address
+                ? 'House-number lookup needs a local address index. Try two streets separated by &.'
+                : 'Intersection index unavailable.',
+            });
+        },
+      );
+    }, PLACE_SEARCH_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [request, query]);
+  const local = request && response?.query === query ? response : null;
+  const placeResults = useMemo(() => searchPlaces(places, query), [places, query]);
+  const results = local?.items.length ? local.items : placeResults;
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
   const expanded = open && searching;
+  useEffect(() => {
+    if (expanded && active >= 0) {
+      document.getElementById(`${id}-option-${active}`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [active, expanded, id]);
 
   const choose = (place: Place) => {
     setQuery(place.name);
@@ -49,12 +92,16 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
       if (expanded) {
         event.stopPropagation();
         setOpen(false);
-      } else setQuery('');
+      } else {
+        setQuery('');
+      }
     }
   };
 
   let summary = '';
-  if (error) summary = `Place search unavailable (${error}).`;
+  if (request && !results.length)
+    summary = !local ? 'Searching…' : (local.error ?? 'No local matches.');
+  else if (error && !results.length) summary = `Place search unavailable (${error}).`;
   else if (searching && open)
     summary =
       results.length === 0
@@ -64,10 +111,23 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
   return (
     <div className="place-search">
       <label className="visually-hidden" htmlFor={`${id}-input`}>
-        Search places
+        Search Places
       </label>
-      <span className="place-search__icon">
-        <IconSearch />
+      <span className="place-search__icon" aria-hidden="true">
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          focusable="false"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
       </span>
       <input
         id={`${id}-input`}
@@ -75,7 +135,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
         role="combobox"
         autoComplete="off"
         spellCheck={false}
-        placeholder="Search places"
+        placeholder={localSearch ? 'Search addresses, places or stops' : 'Search places or stops'}
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={listId}
@@ -103,7 +163,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
           // biome-ignore lint/a11y/useKeyWithClickEvents: chosen from the input with arrow keys and Enter.
           // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the input (aria-activedescendant).
           <div
-            key={`${place.kind}:${place.locationId ?? place.name}:${place.lng}`}
+            key={`${place.kind}:${place.locationId ?? place.name}:${place.lng}:${place.lat}`}
             id={`${id}-option-${index}`}
             role="option"
             aria-selected={index === active}
@@ -112,14 +172,20 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
             onClick={() => choose(place)}
           >
             <span className="option-name">{place.name}</span>
-            <span className="option-kind">{kindLabel(place.kind)}</span>
+            <span className="option-kind">
+              {place.kind === 'intersection'
+                ? `${place.lat.toFixed(4)}, ${place.lng.toFixed(4)}`
+                : kindLabel(place.kind)}
+            </span>
           </div>
         ))}
       </div>
-      <p className="visually-hidden" aria-live="polite">
+      <p
+        className={error || (expanded && !results.length) ? 'search-error' : 'visually-hidden'}
+        aria-live="polite"
+      >
         {summary}
       </p>
-      {error && <p className="search-error">{summary}</p>}
     </div>
   );
 }

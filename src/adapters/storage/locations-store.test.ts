@@ -49,6 +49,19 @@ describe('locations store', () => {
     expect(parseStoredLocations(serializeLocations(migrated))).toEqual(migrated);
   });
 
+  it('keeps source IDs from uploaded files and rejects malformed ones', () => {
+    const withSource = {
+      ...SET,
+      locations: [{ id: 'a', number: 1, name: 'Union', lng: -105, lat: 39.75, sourceId: '001' }],
+    };
+    expect(parseStoredLocations(serializeLocations(withSource))).toEqual(withSource);
+    expect(
+      parseStoredLocations(
+        JSON.stringify({ version: 2, ...SET, locations: [{ ...SET.locations[0], sourceId: 7 }] }),
+      ),
+    ).toBeNull();
+  });
+
   const bad: [string, unknown][] = [
     ['another version', { ...SET, version: 3 }],
     ['a bad next number', { version: 2, ...SET, nextNumber: 0 }],

@@ -1,15 +1,15 @@
-import type { Feature, LineString } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import type { FillFeature, LineFeature } from '../../application/walkshed/protocol';
+import { SCORE_COLORS } from '../map/palette';
 import {
   bandColorExpression,
+  scoreColor,
+  scorePalette,
   WALKSHED_DOWNLOADED_LAYER_ID,
   WALKSHED_DOWNLOADED_SOURCE_ID,
   WALKSHED_FILL_LAYER_ID,
   WALKSHED_FILL_SOURCE_ID,
   WALKSHED_OUTLINE_LAYER_ID,
-  WALKSHED_SNAP_LAYER_ID,
-  WALKSHED_SNAP_SOURCE_ID,
   WALKSHED_STREETS_LAYER_ID,
   WALKSHED_STREETS_SOURCE_ID,
   walkshedOverlay,
@@ -55,6 +55,38 @@ describe('walkshedOverlay', () => {
     expect(layer?.type === 'fill' && layer.paint?.['fill-opacity']).toBe(0.18);
   });
 
+  it('uses more visible fills only for stations with a score', () => {
+    const layer = walkshedOverlay([fill], null, {
+      scoreColors: [{ id: 'a', color: SCORE_COLORS[0] ?? '' }],
+    }).belowLabels[0];
+    expect(layer?.type === 'fill' && layer.paint?.['fill-opacity']).toEqual([
+      'match',
+      ['get', 'locationId'],
+      ['a'],
+      0.62,
+      0.18,
+    ]);
+  });
+
+  it('uses five score ranges and distinguishes zero from missing', () => {
+    expect([0, 20, 40, 60, 80].map((score) => scoreColor(score))).toEqual(SCORE_COLORS);
+    expect([19, 39, 59, 79, 99].map((score) => scoreColor(score))).toEqual(SCORE_COLORS);
+    expect(scoreColor(100)).toBe(SCORE_COLORS.at(-1));
+    expect(scoreColor(null)).toBeUndefined();
+    expect(scoreColor(undefined)).toBeUndefined();
+  });
+
+  it('uses ascending five-class ColorBrewer palettes for the individual sub-indices', () => {
+    const names = ['component-0', 'component-1', 'component-2'];
+    expect(new Set(names.map((name) => scorePalette(name).at(-1))).size).toBe(3);
+    for (const name of names) {
+      const palette = scorePalette(name);
+      expect([0, 20, 40, 60, 100].map((score) => scoreColor(score, palette))).toEqual(palette);
+      expect(palette).toHaveLength(5);
+    }
+    expect(scorePalette('overall')).toEqual(SCORE_COLORS);
+  });
+
   it('draws cased street layers above the basemap and outlines the inspected street', () => {
     const o = walkshedOverlay([fill], [street], { downloaded: [street], selectedFsId: 7 });
     expect(Object.keys(o.sources)).toEqual([
@@ -84,6 +116,12 @@ describe('walkshedOverlay', () => {
     expect(walkshedOverlay([fill], null, { selectedFsId: 7 }).onTop).toEqual([]);
   });
 
+  it('hides fill and outline together without changing diagnostic street layers', () => {
+    const overlay = walkshedOverlay([fill], [street], { visible: false });
+    expect(overlay.belowLabels.map((layer) => layer.layout?.visibility)).toEqual(['none', 'none']);
+    expect(overlay.onTop.map((layer) => layer.id)).toContain(WALKSHED_STREETS_LAYER_ID);
+  });
+
   it('colours by band index', () => {
     expect(bandColorExpression()).toEqual([
       'match',
@@ -95,38 +133,4 @@ describe('walkshedOverlay', () => {
       '#94a3b8',
     ]);
   });
-});
-
-it('hides the fill and outline together and keeps the band expression', () => {
-  const overlay = walkshedOverlay([fill], null, { fillVisible: false });
-  expect(overlay.belowLabels.map((layer) => layer.layout?.visibility)).toEqual(['none', 'none']);
-  expect(overlay.belowLabels[1]).toMatchObject({
-    type: 'line',
-    layout: { 'line-join': 'round' },
-    paint: { 'line-color': bandColorExpression(), 'line-width': 1.5, 'line-opacity': 1 },
-  });
-});
-
-it('draws a separate dashed snap layer only with reachable streets', () => {
-  const connection: Feature<LineString, { locationId: string }> = {
-    type: 'Feature',
-    properties: { locationId: 'a' },
-    geometry: {
-      type: 'LineString',
-      coordinates: [
-        [0, 0.001],
-        [0, 0],
-      ],
-    },
-  };
-  const options = { snapConnections: [connection] };
-  const overlay = walkshedOverlay([], [street], options);
-  expect(overlay.sources[WALKSHED_SNAP_SOURCE_ID]).toMatchObject({
-    data: { type: 'FeatureCollection', features: [connection] },
-  });
-  expect(overlay.onTop.at(-1)).toMatchObject({
-    id: WALKSHED_SNAP_LAYER_ID,
-    paint: { 'line-color': '#2563eb', 'line-dasharray': [2, 2] },
-  });
-  expect(walkshedOverlay([], null, options).sources[WALKSHED_SNAP_SOURCE_ID]).toBeUndefined();
 });

@@ -1,7 +1,7 @@
 # Methodology
 
 Purpose: Holds the written method for the index and the rules that govern which definitions may be implemented.
-Status: Current. No approved method. The application implements no FLM formulas or GIS calculations yet.
+Status: Current. No approved method. The application implements no approved FLM formulas; its walkshed polygons (decision 0017) are experimental and its index values (decision 0032) are illustrative samples.
 Read when: Implementing or changing a calculation, scoring rule, snapping rule or experimental policy.
 
 No reference implementation exists: the original ArcGIS model is not available. The method will be written in this document, approved by the designated methodology approver and CDOT reviewers, and verified against independent reference calculations (see [validation](validation.md)).
@@ -16,7 +16,7 @@ No reference implementation exists: the original ArcGIS model is not available. 
 ## Constraints that apply to any method
 
 - Missing data is not zero, and no residents is not the same as no coverage. Report each distinctly.
-- A failed or incomplete analysis is reported as failed. Never substitute a zero score or a circular buffer unless a separately labeled buffer mode is approved.
+- A failed or incomplete analysis is reported as failed. Never substitute a zero score or a circular buffer unless a separately labeled buffer mode is approved. The prototype's illustrative buffer ([decisions 0032](decisions/0032-required-concept-workflows.md) and [0034](decisions/0034-reconciled-analysis-workspace.md)) is drawn only when the user asks, only after a confirmed no-network result, and is labelled; it is not an approved buffer mode.
 - Counts can be summed. Rates are recomputed from summed numerators and denominators. Medians and averages are not summed or area-averaged without an approved method.
 - Walksheds of nearby stations can overlap. Per-station results may overlap; combined totals use unique coverage and never sum per-station totals.
 - Units are explicit. The accepted offline experiment uses international feet, miles, mph and seconds; geographic coordinates retain their stated angular CRS. Historical source fields retain their declared units.

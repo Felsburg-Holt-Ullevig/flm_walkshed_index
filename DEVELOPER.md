@@ -49,6 +49,7 @@ Run these from the repository root.
 | `pnpm format` | Applies automatic formatting and safe lint fixes |
 | `pnpm typecheck` | Reports TypeScript errors, if any, without emitting files |
 | `pnpm build` | Runs typechecking and creates `dist/` static assets |
+| `pnpm build:browser-test` | Same as `pnpm build`, without the default public pedestrian-network layer; use it before `pnpm test:browser` |
 | `pnpm preview` | Serves the built page at `http://127.0.0.1:4173/` until stopped |
 
 Both servers bind to the local computer on fixed ports. If a port is taken, find the process; do not stop an unrelated service. Do not open `index.html` from disk; Vite serves the TypeScript entry point.
@@ -57,7 +58,7 @@ Both servers bind to the local computer on fixed ports. If a port is taken, find
 
 - `?view=network-review` opens the experimental [network-review harness](pipeline/browser-network-review.md).
 - `?basemap=` selects a basemap style: `walking` (default), `standard`, `muted`, `dark`, `contrast`, `minimal`, `tinted`, `images` or `none`. The page has no style control.
-- `?labels=original` turns off the walkshed label preset. The label option in the panel keeps this in the address.
+- `?labels=original` turns off the walkshed label preset. Simplified Basemap Labels in the Layers list keeps this in the address.
 
 [Decision 0015](docs/decisions/0015-basemap-styles-labels-and-caching.md) describes each style.
 
@@ -72,7 +73,7 @@ See [decision 0014](docs/decisions/0014-map-renderer-and-provisional-basemap.md)
 
 ### Browser tests
 
-- `pnpm test:browser` serves `dist/`, so run `pnpm build` first.
+- `pnpm test:browser` serves `dist/`, so run `pnpm build:browser-test` first. A production `pnpm build` defaults to the live ArcGIS Online pedestrian layer, which the browser tests block.
 - The map shell tests replace the state services with local stand-ins.
 - To check the real services, run `pnpm build`, set `FLM_LIVE_SERVICES=1`, then run `pnpm test:browser tests/browser/live-basemap.spec.ts`. It reports whether each basemap loaded, the time taken and the hosts contacted. A failure there means a service problem, not an application regression.
 - `tests/browser/walkshed.spec.ts` starts the real Python local server on a synthetic fixture. It needs Python 3.9 or newer, with SQLite built with the R-tree module.
@@ -80,16 +81,26 @@ See [decision 0014](docs/decisions/0014-map-renderer-and-provisional-basemap.md)
 
 ### Walkshed polygons (experimental)
 
-**Create Walksheds** in the sidebar builds experimental polygons from a street layer served as an ArcGIS FeatureServer ([decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md)). Results are not authoritative. To try it with a local file:
+**Create Walksheds** in the sidebar builds experimental polygons from a street layer served as an ArcGIS FeatureServer ([decision 0017](docs/decisions/0017-experimental-browser-walkshed-polygons.md)). Results are not authoritative.
+
+Street sources, in order of precedence:
+
+1. A local GeoPackage named in `.env.local` (development server only; see below).
+2. A layer address set in **Developer Settings**, saved per browser.
+3. The build's default: `pnpm build` uses the pedestrian network layer on ArcGIS Online, or the public HTTPS layer named by `FLM_PUBLIC_NETWORK_URL` at build time. `pnpm dev` and `pnpm build:browser-test` have no default unless `FLM_PUBLIC_NETWORK_URL` is set.
+
+To have `pnpm dev` start the local server for you, put `FLM_LOCAL_NETWORK_GPKG=<path to the street GeoPackage>` in an ignored `.env.local` file (and `FLM_LOCAL_NETWORK_PYTHON` if Python is not `python3`, or `python` on Windows). The server runs on port 8086 and becomes the street source. Place search then also matches street intersections from `data/generated/prototype/intersections/`, which `python tools/featureserver/build_intersections.py <file.gpkg>` builds from the same GeoPackage.
+
+To try it with a local file by hand:
 
 1. Start the local server for a street GeoPackage by following [`tools/featureserver/README.md`](tools/featureserver/README.md). Keep it running.
 2. Run `pnpm dev` and open `http://127.0.0.1:5173/`.
-3. Add points. Open **Developer Settings** at the foot of the side panel, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
-4. In **Create Walksheds**, set the walk time (speed is under **Advanced Settings**) and select **Generate Walksheds**. Changed inputs mark results out of date until the next run.
+3. Add stops. Open **Developer Settings** at the foot of the side panel, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
+4. In **Create Walksheds**, set the walk time or distance (speed and crossing delay are under **Optional Settings**) and select **Create Walksheds**. With automatic updates on, later changes regenerate the walksheds.
 
 For a secured ArcGIS Online test layer, enter the HTTPS layer address without query parameters. Paste a current token into **ArcGIS Access Token (optional)**. The app keeps the token in memory until reload, replacement or clearing; saving an empty field clears it. Remove authorization headers from any network capture before sharing it. [Decision 0023](docs/decisions/0023-session-only-arcgis-street-source-tokens.md) sets the credential policy.
 
-**Show Reachable Streets** and **Show Snap Connections** in Developer Settings draw dashed blue lines from points to their routing starts, for successful runs with a nonzero snap distance. The line is a diagnostic and adds no walk time.
+**Show Reachable Streets** in Developer Settings draws the streets each walkshed reached. **Show Snap Connections** draws dashed blue lines from stops to their routing starts, for successful runs with a nonzero snap distance; the line is a diagnostic and adds no walk time.
 
 ## Roles and review
 

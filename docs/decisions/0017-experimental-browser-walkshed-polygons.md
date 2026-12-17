@@ -1,6 +1,6 @@
 # 0017. Experimental browser walkshed polygons from a FeatureServer street layer
 
-Status: Accepted for experimental development; display colours superseded by [0021](0021-neutral-walkshed-fill-with-outline.md) and download limits by [0028](0028-parallel-street-downloads.md)
+Status: Accepted for experimental development; display colours superseded by [0021](0021-neutral-walkshed-fill-with-outline.md) and download limits by [0028](0028-parallel-street-downloads.md); default walk time, saved results and automatic updates amended by [0032](0032-required-concept-workflows.md), and the default street source by [0034](0034-reconciled-analysis-workspace.md)
 Date: 2026-12-04
 
 ## Context

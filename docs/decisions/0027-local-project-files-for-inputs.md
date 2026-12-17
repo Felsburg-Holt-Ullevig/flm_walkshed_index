@@ -1,6 +1,6 @@
 # 0027. Local project files for inputs
 
-Status: Accepted for the prototype
+Status: Superseded by 0034
 Date: 2026-12-11
 
 ## Context

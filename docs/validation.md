@@ -12,12 +12,26 @@ Read when: Choosing checks for a change, writing a verification report, or revie
 | `pnpm lint` | Biome formatting and lint, including the recommended accessibility rules and the `src/domain/` import restriction |
 | `pnpm typecheck` | TypeScript under four configurations (browser app, build tooling, domain modules and tests), without emitting files |
 | `pnpm build` | The same typecheck, then the static build |
+| `pnpm build:browser-test` | The same typecheck, then a static build without the default public pedestrian-network layer, for the browser tests |
 | `pnpm schema:check` | The generated package contract types match the schema |
 | `pnpm test` | The Vitest suite |
-| `pnpm test:browser` | The Playwright Chromium suite against the built application. Run `pnpm build` first. If Chromium is missing, run `pnpm exec playwright install chromium`. |
+| `pnpm test:browser` | The Playwright Chromium suite against the built application. Run `pnpm build:browser-test` first: a `pnpm build` points at the live ArcGIS Online pedestrian layer, which the tests block. If Chromium is missing, run `pnpm exec playwright install chromium`. |
 | `python -m pytest pipeline/tests pipeline/tools/tests -q` | The offline pipeline suites. Use the locked Windows environment's Python; see [the environment guide](../pipeline/environment-win-py312.md). |
 
 CI runs these on pull requests; see "Automated checks and deployment" in [`DEVELOPER.md`](../DEVELOPER.md).
+
+## Before pushing
+
+Run the checks that apply to the whole change being pushed, in this order. They match the CI jobs **Verify foundation** and **Verify offline pipeline**.
+
+| Change | Commands |
+|---|---|
+| Any change | `pnpm lint`; `pnpm docs:check`. When the pull request base is known, set `DOCS_CHECK_BASE` to the up-to-date base ref (for example `DOCS_CHECK_BASE=origin/main pnpm docs:check`), as pull request CI does. |
+| Application, map, configuration or dependencies | `pnpm schema:check`; `pnpm test`; `pnpm build` (includes the typecheck); then `pnpm build:browser-test` and `pnpm test:browser`. The browser-test build replaces `dist/`, so run it after `pnpm build`. If Chromium is missing, run `pnpm exec playwright install chromium` first. |
+| Synthetic network fixture | The browser suite reads it. Generate it if missing with `python pipeline/tools/package_network.py build-synthetic --release-id synthetic-f01-task52-20261104-e`, and rebuild it before the browser suite for pipeline, network-package or schema changes. |
+| Pipeline, network package or schema | Also `python -m pytest pipeline/tests pipeline/tools/tests -q` in the locked Windows Python environment. |
+| Interface | Also inspect the running app at desktop width and at 390 and 320 CSS pixels, and check keyboard access to the changed controls. Report the widths and what was checked. |
+| Documentation only | `pnpm docs:check`, with `DOCS_CHECK_BASE` as above. |
 
 ## Verification by change
 
@@ -45,7 +59,7 @@ Limits of the browser tests:
 - `tests/browser/live-basemap.spec.ts` contacts the real services only when `FLM_LIVE_SERVICES=1`.
 - They do not establish WCAG conformance, behavior in other browser engines, or performance on the CDOT host.
 
-[Validation records](validation-records.md#map-shell-test-coverage-december-2026) list what each suite covers.
+[Validation records](validation-records.md#reconciled-workspace-test-coverage-december-17-2026) list what each suite covers.
 
 ## Analytical benchmark governance
 

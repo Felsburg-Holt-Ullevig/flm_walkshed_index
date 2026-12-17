@@ -1,6 +1,6 @@
 # 0018. Workspace layout and interface design guidelines
 
-Status: Accepted for the prototype; header colour, logo, environment label and control colour superseded by 0024
+Status: Accepted for the prototype; header colour, logo, environment label and control colour superseded by 0024; sidebar headings replaced by the tabbed steps of [0030](0030-stage-one-analysis-workspace.md)
 Date: 2026-12-07
 
 ## Context

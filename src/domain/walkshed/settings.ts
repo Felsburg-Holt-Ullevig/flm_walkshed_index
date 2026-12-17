@@ -3,17 +3,26 @@
 export const KM_PER_MILE = 1.609344; // international mile
 export const FT_TO_KM = 0.0003048; // international foot
 export const M2_PER_ACRE = 4046.86;
+export const MIN_MINUTES = 1;
 export const MAX_MINUTES = 60;
+export const MIN_DISTANCE_MILES = 0.25;
+export const MAX_DISTANCE_MILES = 5;
+export const DEFAULT_DISTANCE_MILES = 0.5;
+export type BudgetMode = 'time' | 'distance';
 export const SNAP_MAX_FT = 500;
 // Written as a literal rather than SNAP_MAX_FT * FT_TO_KM so the snap limit is the
 // documented constant itself, not a product of two floating-point factors.
 export const SNAP_MAX_KM = 0.1524;
 export const GRID_REFERENCE_KM = 1.25;
 
-const MIN_SPEED_MPH = 0.5;
-const MAX_SPEED_MPH = 6;
-const MINUTES_ERROR = 'Enter whole minutes from 1 to 60.';
-const SPEED_ERROR = 'Enter a walking speed from 0.5 to 6 mph.';
+export const MIN_SPEED_MPH = 0.5;
+export const MAX_SPEED_MPH = 6;
+export const MIN_CROSSING_SEC = 0;
+export const MAX_CROSSING_SEC = 60;
+export const DEFAULT_CROSSING_SEC = 0;
+const MINUTES_ERROR = `Enter whole minutes from ${MIN_MINUTES} to ${MAX_MINUTES}.`;
+const SPEED_ERROR = `Enter a walking speed from ${MIN_SPEED_MPH} to ${MAX_SPEED_MPH} mph.`;
+const CROSSING_ERROR = `Enter crossing delay from ${MIN_CROSSING_SEC} to ${MAX_CROSSING_SEC} seconds.`;
 
 export interface ShapeSettingsFt {
   holeAcres: number;
@@ -34,14 +43,14 @@ export interface CrossingSettings {
 }
 
 export const WALKSHED_DEFAULTS: {
-  readonly visibleMinutes: 15;
+  readonly visibleMinutes: 10;
   readonly hiddenMinutes: readonly (number | null)[];
   readonly walkSpeedMph: 2.8;
   readonly shape: Readonly<ShapeSettingsFt>;
   readonly crossing: Readonly<CrossingSettings>;
   readonly flattenOverlaps: false;
 } = {
-  visibleMinutes: 15,
+  visibleMinutes: 10,
   hiddenMinutes: [null, null],
   walkSpeedMph: 2.8,
   shape: { holeAcres: 10, gridFt: 80, offStreetFt: 330 },
@@ -49,9 +58,12 @@ export const WALKSHED_DEFAULTS: {
   flattenOverlaps: false,
 };
 
-export const BAND_COLORS: readonly string[] = ['#475569', '#64748b', '#94a3b8'];
-export const FILL_OPACITY = 0.18;
-export const STREETS_COLOR = '#16a34a';
+/** The worker represents distance budgets as equivalent minutes at the default speed. */
+export function maxBudgetMinutes(mode: BudgetMode = 'time'): number {
+  return mode === 'distance'
+    ? (MAX_DISTANCE_MILES / WALKSHED_DEFAULTS.walkSpeedMph) * 60
+    : MAX_MINUTES;
+}
 
 /**
  * Budgets in use for a build: the visible one plus any hidden ones, valid values only,
@@ -59,13 +71,18 @@ export const STREETS_COLOR = '#16a34a';
  * empty hidden slot never adds a budget. If nothing valid remains, the visible budget is
  * used, capped at the maximum, so a build always has at least one budget.
  */
-export function activeBudgets(visible: number, hidden: readonly (number | null)[]): number[] {
+export function activeBudgets(
+  visible: number,
+  hidden: readonly (number | null)[],
+  mode?: BudgetMode,
+): number[] {
+  const max = maxBudgetMinutes(mode);
   const values: number[] = [];
   for (const minutes of [visible, ...hidden]) {
-    if (minutes !== null && minutes > 0) values.push(Math.min(minutes, MAX_MINUTES));
+    if (minutes !== null && minutes > 0) values.push(Math.min(minutes, max));
   }
   const unique = [...new Set(values)].sort((a, b) => a - b);
-  if (unique.length === 0) return [Math.min(visible, MAX_MINUTES)];
+  if (unique.length === 0) return [Math.min(visible, max)];
   return unique;
 }
 
@@ -99,10 +116,15 @@ export function parseMinutes(
 ): { ok: true; value: number } | { ok: false; error: string } {
   const trimmed = text.trim();
   const value = Number(trimmed);
-  if (!/^\d+$/.test(trimmed) || value < 1 || value > MAX_MINUTES) {
+  if (!/^\d+$/.test(trimmed) || value < MIN_MINUTES || value > MAX_MINUTES) {
     return { ok: false, error: MINUTES_ERROR };
   }
   return { ok: true, value };
+}
+
+export function parseDistance(text: string): number | null {
+  const value = Number(text);
+  return value >= MIN_DISTANCE_MILES && value <= MAX_DISTANCE_MILES ? value : null;
 }
 
 /**
@@ -120,7 +142,20 @@ export function parseSpeed(
   return { ok: true, value };
 }
 
+/** Street crossing delay in whole seconds. */
+export function parseCrossingSeconds(
+  text: string,
+): { ok: true; value: number } | { ok: false; error: string } {
+  const trimmed = text.trim();
+  const value = Number(trimmed);
+  if (!/^\d+$/.test(trimmed) || value < MIN_CROSSING_SEC || value > MAX_CROSSING_SEC) {
+    return { ok: false, error: CROSSING_ERROR };
+  }
+  return { ok: true, value };
+}
+
 export interface SignatureInput {
+  mode?: BudgetMode;
   visibleMinutes: number;
   hiddenMinutes: readonly (number | null)[];
   walkSpeedMph: number;
@@ -141,7 +176,7 @@ export function locationSignature(
   return [
     location.lng.toFixed(6),
     location.lat.toFixed(6),
-    activeBudgets(s.visibleMinutes, s.hiddenMinutes).join(','),
+    activeBudgets(s.visibleMinutes, s.hiddenMinutes, s.mode).join(','),
     String(s.walkSpeedMph),
     s.sourceUrl,
     `${s.shape.holeAcres}:${s.shape.gridFt}:${s.shape.offStreetFt}`,

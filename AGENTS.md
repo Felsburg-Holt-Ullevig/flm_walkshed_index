@@ -40,23 +40,37 @@ This covers commit messages, pull request text, code and review comments, releas
 
 ## Verification
 
-[`docs/validation.md`](docs/validation.md) sets the evidence for each kind of change. The usual minimum:
-
-- TypeScript, JSON or CSS: `pnpm lint`. `pnpm format` fixes formatting.
-- TypeScript: `pnpm typecheck`. Application or configuration: `pnpm build`, which includes the typecheck.
-- Markdown: `pnpm docs:check`.
-- Interface: run the app and check desktop width, narrow width and keyboard use. A passing build does not show correct rendering.
+[`docs/validation.md`](docs/validation.md) is the single list of checks: the evidence each kind of change needs, and the commands to run before pushing. `pnpm format` fixes formatting. A passing build does not show correct rendering, so interface changes also need a look at the running app.
 
 Rules:
 
 - Add meaningful tests for new analytical, data-loading, persistence, worker or other nontrivial behavior.
 - Never invent test counts or cite an empty or unrelated suite as evidence.
 - Never regenerate expected values just to clear a failure. Explain the difference and get the methodology or data owner's approval.
+- When a change alters visible wording, layout or behavior, update the affected tests in the same change. Do not rewrite expectations only to clear a failure; state what changed and why.
+
+### Before pushing
+
+- A request to push includes running the checks in [validation](docs/validation.md#before-pushing) "Before pushing" that apply to the full change, before `git push`.
+- Report each check as pass, fail or not run, and report skipped tests separately.
+- Fix in-scope failures and rerun the affected checks. If a check still fails or cannot run, report the blocker and get explicit authorization before pushing.
+
+### After pushing
+
+- Open a pull request only when explicitly asked. Default to a draft targeting `main` unless the task names another base or asks for one ready for review. A push updates any open pull request for the branch; keep its draft or ready-for-review status.
+- If the branch has an open pull request, wait for **Verify foundation** and **Verify offline pipeline** on the latest pushed commit. Investigate failures, fix those within the task's scope and recheck. Report each job's result with the pull request link, or the blocker if GitHub cannot run a check.
+- Report GitHub checks separately from local checks. A push request does not authorize merging or deploying.
+
+### Publishing the preview
+
+- GitHub Pages hosts one shared, public development preview. It deploys only from `main`, after CI passes ([decision 0007](docs/decisions/0007-preview-hosting-relative-base-path-and-deploy-gating.md)). Each deployment replaces the previous one.
+- No workflow publishes other branches. If asked to publish a branch, stop and say so. Adding branch publishing changes the workflow and decision 0007, and needs explicit authorization.
+- To confirm a deployment, check that the run built the expected `main` commit and that **Help** shows that commit's identifier at the preview URL.
 
 ## Git and publication
 
 - Use a descriptive feature branch for meaningful work. Concurrent tasks need separate checkouts or worktrees with clear ownership.
-- Commit, push, and create PRs when authorized by the task or standing team workflow.
+- Commit and push when authorized by the task or standing team workflow. Open pull requests only as "After pushing" describes.
 - Production publishing, access or visibility changes, history rewrites and destructive operations need explicit authority.
 - Stage intended paths explicitly. Do not sweep unrelated files into a commit.
 - Do not force-push or discard user work without authorization.

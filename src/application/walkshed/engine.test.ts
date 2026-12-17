@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { SquareResult } from '../../adapters/featureserver/client';
 import type { MetadataCheck } from '../../adapters/featureserver/layer';
 import { RecordingTransferMeter } from '../../adapters/featureserver/transfer-meter';
+import { DEFAULT_WORKSPACE_SETTINGS, geometryInputs } from '../../domain/walkshed/input-mode';
+import { budgetKm, KM_PER_MILE } from '../../domain/walkshed/settings';
 import { SYNTHETIC_ORIGIN, syntheticNetwork } from '../../domain/walkshed/synthetic-network';
 import { type EngineDeps, type StreetClient, WalkshedEngine } from './engine';
 import type { BuildReply, BuildRequest, FromWorker } from './protocol';
@@ -200,7 +202,28 @@ const A = { id: 'A', lng: SYNTHETIC_ORIGIN[0], lat: SYNTHETIC_ORIGIN[1] };
 const G = { id: 'G', lng: -105.011, lat: 39.75 };
 
 describe('WalkshedEngine', () => {
-  it('needs a source and at least one location', async () => {
+  it('uses the full five-mile distance budget for the displayed network walkshed', async () => {
+    const { engine, built } = setup(fakeClient());
+    const geometry = geometryInputs({
+      ...DEFAULT_WORKSPACE_SETTINGS,
+      mode: 'distance',
+      distanceMiles: 5,
+    });
+    await engine.handle({ type: 'configure', url: URL_A });
+    await engine.handle({
+      type: 'build',
+      runId: 1,
+      request: { ...request([A]), mode: 'distance', visibleMinutes: geometry.visibleMinutes },
+    });
+    const result = built(1);
+    if (!result?.ok) throw new Error('build failed');
+    expect(result.entries[0]?.status).toBe('ok');
+    const displayedMinutes = result.fill[0]?.properties.minutes;
+    expect(displayedMinutes).toBe(geometry.visibleMinutes);
+    expect(budgetKm(displayedMinutes ?? 0, geometry.speedMph)).toBeCloseTo(5 * KM_PER_MILE);
+    engine.dispose();
+  });
+  it('needs a source and at least one stop', async () => {
     const { engine, built } = setup(fakeClient());
     await engine.handle({ type: 'build', runId: 1, request: request([A]) });
     expect(built(1)).toMatchObject({
@@ -210,7 +233,7 @@ describe('WalkshedEngine', () => {
     });
     await engine.handle({ type: 'configure', url: URL_A });
     await engine.handle({ type: 'build', runId: 2, request: request([]) });
-    expect(built(2)).toMatchObject({ ok: false, error: 'Add at least one location.' });
+    expect(built(2)).toMatchObject({ ok: false, error: 'Add at least one stop.' });
     engine.dispose();
   });
 

@@ -12,7 +12,7 @@ for (const [name, code] of [
 ] as const) {
   test(`rejects ${name} candidate and preserves current graph`, async ({ page }) => {
     await page.goto('/?view=network-review');
-    await page.getByRole('button', { name: 'Load package' }).click();
+    await page.getByRole('button', { name: 'Load Package' }).click();
     await expect(page.getByRole('status')).toContainText('Loaded synthetic');
     const manifest = JSON.parse(readFileSync(`${root}manifest.json`, 'utf8'));
     if (name === 'version') manifest.schema_version = 'unsupported';
@@ -36,9 +36,9 @@ for (const [name, code] of [
         body: name === 'html' ? '<html>fallback</html>' : JSON.stringify(manifest),
       }),
     );
-    await page.getByRole('button', { name: 'Load package' }).click();
+    await page.getByRole('button', { name: 'Load Package' }).click();
     await expect(page.getByRole('status')).toContainText(code);
-    await page.getByRole('button', { name: 'Calculate reachability' }).click();
+    await page.getByRole('button', { name: 'Calculate Reachability' }).click();
     await expect(page.getByTestId('total')).toContainText('150.000000');
   });
 }
@@ -48,7 +48,7 @@ test('cancels a pending candidate', async ({ page }) => {
     await new Promise((resolve) => setTimeout(resolve, 500));
     await route.abort();
   });
-  await page.getByRole('button', { name: 'Load package' }).click();
+  await page.getByRole('button', { name: 'Load Package' }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('cancelled');
 });

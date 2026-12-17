@@ -1,6 +1,6 @@
 import { inBounds, type Location, type LocationSet, MAX_LOCATIONS } from '../../domain/locations';
 
-/** Browser storage for the user's locations. Undo history is not kept across reloads. */
+/** Browser storage for the user's stops. Undo history is not kept across reloads. */
 export const LOCATIONS_STORAGE_KEY = 'flm-walkshed-index:locations';
 export const LOCATIONS_FORMAT_VERSION = 2;
 
@@ -10,15 +10,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isPointNumber(value: unknown): value is number {
+function isStopNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
 function migrateLocations(locations: Location[], nextNumber: number): LocationSet {
   const candidates = locations.map(({ name }) => {
-    const match = /^Point ([1-9][0-9]*)$/.exec(name);
+    const match = /^(?:Point|Stop) ([1-9][0-9]*)$/.exec(name);
     const number = Number(match?.[1]);
-    return isPointNumber(number) && number < nextNumber ? number : null;
+    return isStopNumber(number) && number < nextNumber ? number : null;
   });
   const used = new Set(
     candidates.filter((n) => n !== null && candidates.indexOf(n) === candidates.lastIndexOf(n)),
@@ -31,7 +31,7 @@ function migrateLocations(locations: Location[], nextNumber: number): LocationSe
     } else if (nextNumber < Number.MAX_SAFE_INTEGER) {
       location.number = nextNumber++;
     } else {
-      // A legacy counter at the integer limit still needs to preserve saved points.
+      // A legacy counter at the integer limit still needs to preserve saved stops.
       while (used.has(nextUnused)) nextUnused++;
       location.number = nextUnused++;
     }
@@ -39,7 +39,7 @@ function migrateLocations(locations: Location[], nextNumber: number): LocationSe
   return { locations, nextNumber };
 }
 
-/** Validates a stored document and upgrades the legacy format without changing point names. */
+/** Validates a stored document and upgrades the legacy format without changing stop names. */
 export function parseStoredLocations(text: string | null): LocationSet | null {
   if (text === null) return null;
   let doc: unknown;
@@ -53,7 +53,7 @@ export function parseStoredLocations(text: string | null): LocationSet | null {
   return doc.version === 1 ? readLocationSet(doc, true) : validateLocationSet(doc);
 }
 
-/** Validates numbered points and copies only the fields supported by the current format. */
+/** Validates numbered stops and copies only the fields supported by the current format. */
 export function validateLocationSet(value: unknown): LocationSet | null {
   return isRecord(value) ? readLocationSet(value, false) : null;
 }
@@ -61,28 +61,33 @@ export function validateLocationSet(value: unknown): LocationSet | null {
 function readLocationSet(value: Record<string, unknown>, legacy: boolean): LocationSet | null {
   const { locations, nextNumber } = value;
   if (!Array.isArray(locations) || locations.length > MAX_LOCATIONS) return null;
-  if (!isPointNumber(nextNumber)) return null;
+  if (!isStopNumber(nextNumber)) return null;
   const ids = new Set<string>();
   const numbers = new Set<number>();
-  const points: Location[] = [];
+  const stops: Location[] = [];
   for (const item of locations) {
     if (!isRecord(item)) return null;
-    const { id, name, lng, lat } = item;
+    const { id, name, lng, lat, sourceId } = item;
     if (typeof id !== 'string' || id === '' || ids.has(id)) return null;
     if (typeof name !== 'string' || name.trim() === '' || name.length > MAX_NAME_LENGTH)
       return null;
     if (typeof lng !== 'number' || typeof lat !== 'number' || !inBounds(lng, lat)) return null;
+    if (
+      sourceId !== undefined &&
+      (typeof sourceId !== 'string' || sourceId.length > MAX_NAME_LENGTH)
+    )
+      return null;
     let number = 0;
     if (!legacy) {
       const stored = item.number;
-      if (!isPointNumber(stored) || stored >= nextNumber || numbers.has(stored)) return null;
+      if (!isStopNumber(stored) || stored >= nextNumber || numbers.has(stored)) return null;
       number = stored;
       numbers.add(number);
     }
     ids.add(id);
-    points.push({ id, number, name, lng, lat });
+    stops.push({ ...(sourceId === undefined ? {} : { sourceId }), id, number, name, lng, lat });
   }
-  return legacy ? migrateLocations(points, nextNumber) : { locations: points, nextNumber };
+  return legacy ? migrateLocations(stops, nextNumber) : { locations: stops, nextNumber };
 }
 
 export function serializeLocations(set: LocationSet): string {

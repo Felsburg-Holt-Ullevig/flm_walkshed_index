@@ -22,27 +22,12 @@ export interface SourceFormError {
   message: string;
 }
 
-export interface WalkshedPanelProps {
-  /** Whether the section starts expanded; it stays under the user's control afterwards. */
-  defaultOpen?: boolean;
+export interface DeveloperSettingsProps {
   sourceUrl: string | null;
   sourceCheck: { state: 'idle' | 'checking' | 'ok' | 'error'; text: string };
   /** Returns an error text, or null when the address was saved. */
   onSaveSource: (url: string, token: string) => SourceFormError | null;
-  minutesText: string;
-  onMinutesText: (v: string) => void;
-  minutesError: string | null;
-  speedText: string;
-  onSpeedText: (v: string) => void;
-  speedError: string | null;
-  canBuild: boolean;
   running: boolean;
-  hasResults: boolean;
-  stale: boolean;
-  onBuild: () => void;
-  onCancel: () => void;
-  onClear: () => void;
-  status: { kind: 'idle' | 'running' | 'done' | 'error'; text: string };
   debug: {
     showStreets: boolean;
     onShowStreets: (on: boolean) => void;
@@ -69,7 +54,7 @@ const EXAMPLE_SOURCE =
   'http://127.0.0.1:8086/arcgis/rest/services/CO_pedestrian_network_compact/FeatureServer/0';
 
 export function DeveloperSettings(
-  props: WalkshedPanelProps & { sampleIndex?: boolean; onSampleIndex?: (on: boolean) => void },
+  props: DeveloperSettingsProps & { sampleIndex?: boolean; onSampleIndex?: (on: boolean) => void },
 ) {
   const { sourceUrl, sourceCheck, debug } = props;
   const [formOpen, setFormOpen] = useState(false);
@@ -120,7 +105,6 @@ export function DeveloperSettings(
   };
 
   return (
-    // Narrow screens stack the panel above the map, so the section can start collapsed there.
     <details className="dev-settings">
       <summary>Developer Settings</summary>
       <div className="dev-panel panel-content">
@@ -300,10 +284,10 @@ export function DeveloperSettings(
           <p className="dev-basemap-usage hint">{debug.basemapLine}</p>
           {debug.locations.length > 0 && (
             <table className="dev-points">
-              <caption>Point Results</caption>
+              <caption>Stop Results</caption>
               <thead>
                 <tr>
-                  <th scope="col">Point</th>
+                  <th scope="col">Stop</th>
                   <th scope="col">Result and Details</th>
                 </tr>
               </thead>

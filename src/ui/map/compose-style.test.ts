@@ -54,6 +54,26 @@ describe('composeStyle', () => {
     expect(Object.keys(style.sources)).toEqual(['basemap-v', 's']);
   });
 
+  it('softens basemap trail lines while keeping other features and the original style', () => {
+    const trail: LayerSpecification = {
+      id: 'basemap/trail',
+      type: 'line',
+      source: 'basemap-v',
+      'source-layer': 'COTREX',
+      paint: { 'line-color': '#5faf70', 'line-width': 1.8 },
+    };
+    const basemap = { ...vectorBasemap, layers: [trail, ...vectorBasemap.layers] };
+    const style = composeStyle(basemap, overlays, true);
+    expect(style.layers[1]).toEqual({
+      ...trail,
+      paint: { 'line-color': '#81957b', 'line-width': 1.1, 'line-opacity': 0.66 },
+    });
+    expect(style.layers.find((layer) => layer.id === 'basemap/roads')).toBe(
+      vectorBasemap.layers[1],
+    );
+    expect(composeStyle(basemap, overlays).layers[1]).toEqual(trail);
+  });
+
   it('places all overlays above a basemap that has no labels', () => {
     const raster: BasemapStyle = {
       sources: { 'basemap-r': { type: 'raster', tiles: ['https://x.test/{z}'] } },

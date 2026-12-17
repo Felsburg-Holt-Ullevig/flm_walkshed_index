@@ -5,10 +5,10 @@ for (const path of ['/', '/review/']) {
   test(`real package fetch and worker traversal at ${path}`, async ({ page }) => {
     page.on('pageerror', (error) => console.log('page error', error.message));
     await page.goto(`${path}?view=network-review`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Load package' }).click();
+    await page.getByRole('button', { name: 'Load Package' }).click();
     await expect(page.getByRole('status')).toContainText('Loaded synthetic');
     console.log('load observation', await page.getByRole('status').textContent());
-    await page.getByRole('button', { name: 'Calculate reachability' }).click();
+    await page.getByRole('button', { name: 'Calculate Reachability' }).click();
     await expect(page.getByTestId('total')).toHaveText('Unique length: 150.000000 feet');
     const expected = JSON.parse(
       readFileSync(
@@ -25,21 +25,21 @@ for (const path of ['/', '/review/']) {
       fullPage: true,
     });
     console.log('compute observation', await page.getByRole('status').textContent());
-    await page.getByLabel('Source node ID').fill('3');
-    await page.getByRole('button', { name: 'Calculate reachability' }).click();
+    await page.getByLabel('Source Node ID').fill('3');
+    await page.getByRole('button', { name: 'Calculate Reachability' }).click();
     await expect(page.getByTestId('total')).toHaveText('Unique length: 0.000000 feet');
-    await page.getByLabel('Source node ID').fill('1');
-    await page.getByLabel('Walking budget (seconds)').fill('0');
-    await page.getByRole('button', { name: 'Calculate reachability' }).click();
+    await page.getByLabel('Source Node ID').fill('1');
+    await page.getByLabel('Walking Budget (sec)').fill('0');
+    await page.getByRole('button', { name: 'Calculate Reachability' }).click();
     await expect(page.getByTestId('total')).toHaveText('Unique length: 0.000000 feet');
-    await page.getByLabel('Walking budget (seconds)').fill('36.576');
-    await page.getByLabel('Source node ID').fill('999');
-    await page.getByRole('button', { name: 'Calculate reachability' }).click();
+    await page.getByLabel('Walking Budget (sec)').fill('36.576');
+    await page.getByLabel('Source Node ID').fill('999');
+    await page.getByRole('button', { name: 'Calculate Reachability' }).click();
     await expect(page.getByRole('status')).toContainText('no_network');
     await page.route('**/nodes.json', (route) =>
       route.fulfill({ contentType: 'application/json', body: '{}' }),
     );
-    await page.getByRole('button', { name: 'Load package' }).click();
+    await page.getByRole('button', { name: 'Load Package' }).click();
     await expect(page.getByRole('status')).toContainText('integrity_mismatch');
     await expect(page.getByText('Active release:', { exact: false })).toContainText(
       'synthetic-f01',
@@ -48,9 +48,9 @@ for (const path of ['/', '/review/']) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await page.getByLabel('Source node ID').focus();
+    await page.getByLabel('Source Node ID').focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Walking budget (seconds)')).toBeFocused();
+    await expect(page.getByLabel('Walking Budget (sec)')).toBeFocused();
     await page.screenshot({
       path: `data/staging/prototype/task53-${path === '/' ? 'root' : 'subdirectory'}-narrow.png`,
       fullPage: true,

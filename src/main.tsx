@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { CACHED_BASEMAP_HOST, COUNTED_BASEMAP_HOSTS } from './adapters/basemaps/registry';
 import { startBasemapUsage } from './adapters/basemaps/usage';
 import { App } from './ui/App';
-import './ui/styles/index.css';
+import './ui/styles.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Application root element is missing.');

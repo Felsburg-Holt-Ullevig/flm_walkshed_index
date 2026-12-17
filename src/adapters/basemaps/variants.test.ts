@@ -12,6 +12,7 @@ function stateStyle(): BasemapStyle {
       source: 'basemap-oit-vector',
       'source-layer': sourceLayer,
       paint,
+      ...(sourceLayer === 'COTREX' && type === 'line' ? { minzoom: 13.5894 } : {}),
       ...(layout ? { layout } : {}),
     }) as unknown as LayerSpecification;
   return {
@@ -20,11 +21,14 @@ function stateStyle(): BasemapStyle {
       layer('forest', 'fill', 'National Forests', { 'fill-color': 'rgba(204,255,204,0.4)' }),
       layer('park', 'fill', 'Denver Parks', { 'fill-color': 'rgba(215,234,183,0.7)' }),
       layer('lake', 'fill', 'NHD Waterbodies', { 'fill-color': '#1462C3' }),
-      layer('trail', 'line', 'COTREX', {
-        'line-color': '#806A59',
-        'line-width': 1,
-        'line-dasharray': [2, 2],
-      }),
+      {
+        ...layer('trail', 'line', 'COTREX', {
+          'line-color': '#806A59',
+          'line-width': 1,
+          'line-dasharray': [2, 2],
+        }),
+        minzoom: 13.5894,
+      },
       layer(
         'trail-label',
         'symbol',
@@ -53,16 +57,7 @@ function stateStyle(): BasemapStyle {
         { 'text-color': '#004DA8', 'text-halo-color': '#FFFFFF' },
         { 'text-field': '{_name}' },
       ),
-      layer('road', 'line', 'Local Roads', { 'line-color': '#B09881' }),
-      layer('major-road', 'line', 'Major Roads', { 'line-color': '#B09881' }),
-      layer('city-dot', 'circle', 'Colorado City Point Locations', { 'circle-color': '#444444' }),
-      layer(
-        'city-name',
-        'symbol',
-        'Colorado City Point Locations',
-        { 'text-color': '#444444' },
-        { 'text-field': '{_name}' },
-      ),
+      { ...layer('road', 'line', 'Local Roads', { 'line-color': '#B09881' }), minzoom: 13.8524 },
       layer('city', 'fill', 'Municipal Boundaries', {
         'fill-color': 'rgba(178,178,178,0.2)',
         'fill-outline-color': 'rgba(204,204,204,0.5)',
@@ -72,6 +67,7 @@ function stateStyle(): BasemapStyle {
         'fill-opacity': 0.7,
         'fill-outline-color': '#779BAB',
       }),
+      { ...layer('intermediate-road', 'line', 'Major Roads', {}), minzoom: 10.53 },
       layer('rail', 'line', 'Rail Lines', { 'line-color': '#686868', 'line-width': 1.06667 }),
       layer(
         'rail-ties',
@@ -80,9 +76,12 @@ function stateStyle(): BasemapStyle {
         { 'icon-color': '#000000' },
         { 'icon-image': 'ties' },
       ),
-      layer('buildings', 'fill', 'OpenStreetMap Building Footprints', {
-        'fill-color': 'rgba(204,204,204,0.4)',
-      }),
+      {
+        ...layer('buildings', 'fill', 'OpenStreetMap Building Footprints', {
+          'fill-color': 'rgba(204,204,204,0.4)',
+        }),
+        minzoom: 15.8524,
+      },
       layer(
         'road-label',
         'symbol',
@@ -114,6 +113,18 @@ const ids = (style: BasemapStyle) => style.layers.map((layer) => layer.id.replac
 const VARIANTS: BasemapVariant[] = ['dark', 'contrast', 'minimal', 'walking', 'tinted'];
 
 describe('styleVariant', () => {
+  it('walking shows local roads with trails while preserving earlier road visibility and other variants', () => {
+    const original = stateStyle();
+    expect(byId(styleVariant(original, 'walking'), 'road')).toMatchObject({ minzoom: 13.5894 });
+    expect(byId(styleVariant(original, 'walking'), 'trail')).toMatchObject({ minzoom: 13.5894 });
+    expect(byId(styleVariant(original, 'tinted'), 'road')).toMatchObject({ minzoom: 13.8524 });
+    expect(byId(original, 'road')).toMatchObject({ minzoom: 13.8524 });
+    const road = original.layers.find((layer) => layer.id === 'basemap/road');
+    if (!road) throw Error('Missing road fixture');
+    road.minzoom = 12;
+    expect(byId(styleVariant(original, 'walking'), 'road')).toMatchObject({ minzoom: 12 });
+  });
+
   it.each(VARIANTS)('%s keeps highway shield labels and leaves the input unchanged', (variant) => {
     const input = stateStyle();
     const result = styleVariant(input, variant);
@@ -150,8 +161,8 @@ describe('styleVariant', () => {
       'stream',
       'water-label',
       'road',
-      'major-road',
       'state-park',
+      'intermediate-road',
       'road-label',
       'shield',
     ]);
@@ -172,6 +183,15 @@ describe('styleVariant', () => {
     expect(byId(result, 'city')?.paint['fill-color']).toBe('rgba(0, 0, 0, 0)');
     expect(byId(result, 'city')?.paint['fill-outline-color']).toMatch(/^rgba\(/);
     expect(byId(result, 'state-park')?.paint['fill-outline-color']).toBe('rgb(156, 189, 142)');
+  });
+
+  it('walking draws building footprints from zoom 14 without changing other variants', () => {
+    const original = stateStyle();
+    expect(byId(styleVariant(original, 'walking'), 'buildings')).toMatchObject({
+      minzoom: 14,
+    });
+    expect(byId(styleVariant(original, 'tinted'), 'buildings')).toMatchObject({ minzoom: 15.8524 });
+    expect(byId(original, 'buildings')).toMatchObject({ minzoom: 15.8524 });
   });
 
   it('walking draws trails solid and green, wide at overview zooms and easing off when close', () => {
@@ -216,7 +236,7 @@ describe('styleVariant', () => {
     });
   });
 
-  it('walking draws pale rail lines without rail ties at every zoom', () => {
+  it('walking draws pale rail lines, faint far out and firmer close in, without rail ties', () => {
     const result = styleVariant(stateStyle(), 'walking');
     const grey = (id: string) =>
       Number(String(byId(result, id)?.paint['line-color']).match(/\d+/)?.[0]);
@@ -231,11 +251,31 @@ describe('styleVariant', () => {
       16,
       0.85,
     ]);
-    // Muted and other styles leave rail ties at full strength.
+    expect(byId(result, 'rail')).toMatchObject({ minzoom: 10.53 });
+    // Other styles keep rail ties (minimal hides all rail).
     expect(byId(styleVariant(stateStyle(), 'minimal'), 'rail-ties')).toBeUndefined();
+    expect(byId(styleVariant(stateStyle(), 'tinted'), 'rail-ties')).toBeDefined();
     expect(
-      byId(styleVariant(stateStyle(), 'tinted'), 'rail-ties')?.paint['icon-opacity'],
+      byId(styleVariant(stateStyle(), 'tinted'), 'rail')?.paint['line-opacity'],
     ).toBeUndefined();
+  });
+
+  it('walking quiets Interstate shields and spaces them further apart below zoom 11', () => {
+    const input = stateStyle();
+    expect(byId(styleVariant(input, 'walking'), 'shield')).toMatchObject({
+      layout: {
+        'icon-image': WALKING_INTERSTATE_SPRITE,
+        'text-field': '{_name}',
+        'symbol-spacing': ['step', ['zoom'], 850, 11, 550],
+      },
+      paint: { 'text-color': 'rgb(255, 255, 255)' },
+    });
+    expect(byId(input, 'shield')).toMatchObject({
+      layout: { 'icon-image': INTERSTATE_SPRITE, 'symbol-spacing': 550 },
+    });
+    expect(byId(styleVariant(input, 'dark'), 'shield')).toMatchObject({
+      layout: { 'icon-image': INTERSTATE_SPRITE, 'symbol-spacing': 550 },
+    });
   });
 
   it('tinted shifts greys towards blue', () => {
@@ -245,39 +285,25 @@ describe('styleVariant', () => {
   });
 });
 
-it('quiets only the Walking Interstate icon and reveals local street lines farther out', () => {
-  const input = stateStyle();
-  const original = (id: string) => input.layers.find((layer) => layer.id === `basemap/${id}`);
-  const roads = original('road');
-  const labels = original('road-label');
-  if (!roads || !labels) throw Error('Missing road fixtures');
-  roads.minzoom = 13.8524;
-  labels.minzoom = 14;
-  const walking = styleVariant(input, 'walking');
-  expect(byId(walking, 'shield')).toMatchObject({
-    layout: {
-      'icon-image': WALKING_INTERSTATE_SPRITE,
-      'text-field': '{_name}',
-      'symbol-spacing': ['step', ['zoom'], 850, 11, 550],
+it('removes only city dots while retaining labels and other circles in Walking focus', () => {
+  const style = stateStyle();
+  style.layers.push(
+    {
+      id: 'dot',
+      type: 'circle',
+      source: 'basemap-oit-vector',
+      'source-layer': 'Colorado City Point Locations',
     },
-    paint: { 'text-color': 'rgb(255, 255, 255)' },
-  });
-  expect(byId(walking, 'road')).toHaveProperty('minzoom', 13.5);
-  expect(byId(walking, 'road-label')).toHaveProperty('minzoom', 14);
-  expect(original('shield')).toMatchObject({ layout: { 'icon-image': INTERSTATE_SPRITE } });
-  expect(roads.minzoom).toBe(13.8524);
-  expect(byId(styleVariant(input, 'dark'), 'road')).toHaveProperty('minzoom', 13.8524);
-});
-
-it('hides city dots and delays major streets in Walking while keeping city names', () => {
-  const input = stateStyle();
-  const majorRoad = input.layers.find(({ id }) => id === 'basemap/major-road');
-  if (!majorRoad) throw Error('Missing major road fixture');
-  majorRoad.minzoom = 10.5305;
-  const walking = styleVariant(input, 'walking');
-  expect(ids(walking)).not.toContain('city-dot');
-  expect(ids(walking)).toContain('city-name');
-  expect(byId(walking, 'major-road')).toHaveProperty('minzoom', 11.2);
-  expect(ids(styleVariant(input, 'dark'))).toContain('city-dot');
-  expect(majorRoad.minzoom).toBe(10.5305);
+    {
+      id: 'city',
+      type: 'symbol',
+      source: 'basemap-oit-vector',
+      'source-layer': 'Colorado City Point Locations',
+    },
+    { id: 'other', type: 'circle', source: 'basemap-oit-vector', 'source-layer': 'Other' },
+  );
+  const ids = styleVariant(style, 'walking').layers.map((layer) => layer.id);
+  expect(ids).not.toContain('dot');
+  expect(ids).toContain('city');
+  expect(ids).toContain('other');
 });

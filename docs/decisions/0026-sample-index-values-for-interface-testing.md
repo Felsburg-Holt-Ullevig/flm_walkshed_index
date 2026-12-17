@@ -1,6 +1,6 @@
 # 0026. Sample index values for interface testing
 
-Status: Accepted for development only
+Status: Superseded by 0034
 Date: 2026-12-11
 
 ## Context

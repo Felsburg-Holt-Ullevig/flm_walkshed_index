@@ -1,6 +1,6 @@
 # 0022. Stable point numbers as display labels
 
-Status: Accepted for the prototype
+Status: Accepted for the prototype; applies to stops under [0034](0034-reconciled-analysis-workspace.md)
 Date: 2026-12-10
 
 ## Context

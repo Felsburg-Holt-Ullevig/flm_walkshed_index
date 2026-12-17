@@ -1,0 +1,664 @@
+/*
+ * Colour and type tokens. Brand values follow the CDOT brand quick guide; their use here is
+ * provisional until CDOT confirms branding for this application. Orange is decorative only
+ * (3.1:1 on white); yellow is never used on light backgrounds.
+ */
+:root {
+  --cdot-dark-blue: #001970;
+  --cdot-orange: #e57200;
+  --cdot-red: #c3002f;
+  --text: #1d1f24;
+  --text-muted: #4a4f57;
+  --surface: #ffffff;
+  --surface-muted: #f3f4f6;
+  --border: #d4d7dd;
+  --control-border: #6b7280;
+  --focus: #001970;
+  /* Roles that rules use. The workspace sets them to its own palette; the brand values above
+     are never redefined. */
+  --accent: var(--cdot-dark-blue);
+  --accent-decoration: var(--cdot-orange);
+  --on-accent: #fff;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 20%);
+  --shadow-menu: 0 4px 12px rgb(0 0 0 / 20%);
+  --text-dev-footer: #444;
+  /* Type scale. Rules use these sizes only, never raw values. */
+  --type-small: 0.75rem; /* 12px: labels, counts, hints, pills, legend */
+  --type-body: 0.8125rem; /* 13px: body, inputs, buttons, messages */
+  --type-large: 1rem; /* 16px: application and dialog titles, small glyphs */
+  --type-icon: 1.25rem; /* 20px: icon glyphs such as zoom, collapse and the stop menu */
+  /* Font weights. The brand stack has two faces: 400 and 700. */
+  --weight-regular: 400;
+  --weight-bold: 700;
+  /* Corner radii. */
+  --radius-small: 2px; /* swatches, grips, items inside a menu */
+  --radius: 4px; /* controls, cards, map cards, menus */
+  --radius-large: 8px; /* dialogs */
+  --radius-pill: 999px;
+  --radius-round: 50%;
+  /* Focus ring. Its colour is --focus, which the workspace sets. */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --focus-offset-inset: -3px; /* controls that sit edge to edge */
+  --focus-offset-slider: -5px; /* inside the slider track */
+  /* Control sizes. */
+  --size-target-min: 24px; /* smallest pointer target (WCAG 2.5.8) */
+  --size-compact: 28px; /* table header buttons, layer rows, inline rename */
+  --size-control: 32px; /* buttons and inputs */
+  --size-control-large: 36px; /* place search, walkshed actions */
+  --size-map-button: 40px; /* map tools and zoom */
+  --size-row: 42px; /* workflow tabs and disclosure summaries */
+  --size-touch: 44px; /* controls at phone width */
+  /* Stacking order, lowest first. Table layers apply inside the results table only. */
+  --layer-raised: 1;
+  --layer-table-frozen: 1;
+  --layer-table-head: 2;
+  --layer-table-corner: 3;
+  --layer-map-message: 3;
+  --layer-map-search: 4;
+  --layer-map-controls: 5;
+  --layer-search-list: 5;
+  --layer-map-panel: 6;
+  --layer-map-tools: 7;
+  --layer-workflow-bar: 7;
+  --layer-sidebar-toggle: 8;
+  --layer-skip-link: 10;
+  --layer-header: 20;
+  --font-body:
+    "Trebuchet MS", "Lucida Grande", "Lucida Sans Unicode", "Lucida Sans", Tahoma, sans-serif;
+  --panel-width: 22rem;
+  color-scheme: light;
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--surface);
+  font-synthesis: none;
+  line-height: 1.45;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+}
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* Application shell */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: var(--layer-skip-link);
+  padding: 0.6rem 0.9rem;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+.app-header {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-bottom: 4px solid var(--accent-decoration);
+  /* Keeps the search results above the map. */
+  position: relative;
+  z-index: var(--layer-header);
+}
+.app-header h1 {
+  margin: 0;
+  font-size: var(--type-large);
+  line-height: 1.2;
+}
+.app-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--panel-width) minmax(0, 1fr);
+}
+
+/* Analysis panel */
+
+.panel {
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+.panel:focus-visible {
+  outline-offset: var(--focus-offset-inset);
+}
+button {
+  font: inherit;
+}
+.panel-content {
+  padding: 0 1rem 1rem;
+}
+.build {
+  margin: 1rem 0 0;
+  color: var(--text-muted);
+  font-size: var(--type-body);
+}
+
+/* Form controls */
+
+input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.1rem 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.check {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+.panel-options > .panel-content,
+.panel-options > .walkshed {
+  padding-top: 0.5rem;
+}
+.panel-options > summary {
+  position: sticky;
+  top: 0;
+  z-index: var(--layer-raised);
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--type-large);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+/* Place search: sits at the right of the header; results drop down over the map. */
+
+.place-search {
+  position: relative;
+  margin-left: auto;
+  flex: 0 1 22rem;
+  min-width: 12rem;
+}
+.place-search input {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+/* The default dark blue outline would vanish against the header. */
+.place-search input:focus-visible {
+  outline-color: var(--on-accent);
+}
+.place-search [role="listbox"] {
+  position: absolute;
+  z-index: var(--layer-search-list);
+  left: 0;
+  right: 0;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0;
+  max-height: min(15rem, 40dvh);
+  overflow-y: auto;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-menu);
+}
+.search-error {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0.25rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--type-body);
+}
+.place-search [role="option"] {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+.place-search [role="option"]:hover {
+  background: var(--surface-muted);
+}
+.place-search [role="option"][aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.option-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.option-kind {
+  flex: none;
+  font-size: var(--type-body);
+  opacity: 0.85;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Locations */
+
+.locations {
+  padding: 0.75rem 1rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.locations h2 {
+  margin: 0 0 0.5rem;
+  font-size: var(--type-large);
+}
+.locations .count {
+  color: var(--text-muted);
+  font-size: var(--type-body);
+  font-weight: var(--weight-regular);
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0;
+}
+.button-row button,
+.notice-action {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.notice-action {
+  margin-inline-start: 0.6rem;
+}
+.button-row button:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+.button-row button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.button-row button:disabled {
+  color: var(--text-muted);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+.hint {
+  margin: 0.5rem 0;
+  color: var(--text-muted);
+  font-size: var(--type-body);
+}
+.location-list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.location-list li[data-selected] {
+  background: var(--surface-muted);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+.location-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.location-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--on-accent);
+  border-radius: var(--radius-round);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--on-accent);
+  font-size: var(--type-small);
+  font-weight: var(--weight-bold);
+}
+li:is([data-selected="true"], [data-checked="true"]) .location-number {
+  box-shadow: 0 0 0 3px var(--map-highlight);
+}
+.location-name,
+.location-coords {
+  display: block;
+}
+.location-name {
+  font-weight: var(--weight-bold);
+}
+.location-coords {
+  color: var(--text-muted);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+.location-actions,
+.location-edit {
+  margin: 0;
+  padding: 0 0.5rem 0.6rem 2.7rem;
+}
+.location-edit label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: var(--type-body);
+}
+.location-edit input {
+  display: block;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.field-error {
+  margin: 0.25rem 0;
+  color: var(--cdot-red);
+  font-size: var(--type-body);
+}
+
+/* Walksheds (top padding comes from the .panel-options child rule) */
+
+.walkshed-source {
+  margin: 0.25rem 0;
+  font-size: var(--type-body);
+  overflow-wrap: anywhere;
+}
+.walkshed label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: var(--type-body);
+}
+.walkshed label.check {
+  display: flex;
+}
+.walkshed input[type="url"],
+.walkshed input[inputmode] {
+  display: block;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.walkshed-source-form {
+  margin: 0.25rem 0 0.75rem;
+}
+.walkshed-status {
+  margin: 0.5rem 0;
+  font-size: var(--type-body);
+}
+.walkshed-status[data-kind="error"] {
+  color: var(--cdot-red);
+}
+/* Walkshed street inspector (debug) */
+
+.walkshed-inspect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+  margin: 0.5rem 0;
+}
+.street-inspector {
+  position: absolute;
+  top: 2.75rem;
+  left: 0.75rem;
+  z-index: var(--layer-map-panel);
+  width: min(26rem, calc(100% - 4.5rem));
+  max-height: calc(100% - 4.5rem);
+  overflow: auto;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--map-inspected-street);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font-size: var(--type-body);
+  user-select: text;
+  cursor: auto;
+}
+.street-inspector:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+}
+.street-inspector header {
+  display: flex;
+  gap: 0.5rem;
+  align-items: start;
+  justify-content: space-between;
+}
+.street-inspector h2 {
+  margin: 0.25rem 0;
+  font-size: var(--type-large);
+  overflow-wrap: anywhere;
+}
+.street-inspector h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: var(--type-body);
+}
+.street-inspector table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.street-inspector th,
+.street-inspector td {
+  padding: 0.125rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.street-inspector .hint:empty {
+  display: none;
+}
+
+.walkshed-debug {
+  margin-top: 0.75rem;
+  font-size: var(--type-body);
+}
+.walkshed-debug summary {
+  cursor: pointer;
+}
+.walkshed-debug table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-body);
+}
+.walkshed-debug caption {
+  text-align: left;
+  font-weight: var(--weight-bold);
+}
+.walkshed-debug th,
+.walkshed-debug td {
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* Result words are short; breaking them mid-word reads as a different word. */
+.walkshed-debug td:nth-child(2) {
+  overflow-wrap: normal;
+}
+
+/* Map */
+
+.map-area {
+  position: relative;
+  min-height: 0;
+  background: var(--map-background);
+}
+/* Qualified so it outranks MapLibre's own .maplibregl-map rule, which loads later. */
+.map-area .map-canvas {
+  position: absolute;
+  inset: 0;
+}
+/* An arrow, not MapLibre's open hand, until a drag starts; MapLibre still shows grabbing.
+   Qualified so it outranks MapLibre's own rule. */
+.map-area .maplibregl-interactive:not(:active) {
+  cursor: default;
+}
+.maplibregl-canvas:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset-inset);
+}
+.map-status {
+  position: absolute;
+  /* Below the scale bar in the top-left corner. */
+  top: 2.75rem;
+  left: 0.75rem;
+  right: 3.5rem;
+  max-width: 32rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font-size: var(--type-body);
+}
+.map-status[data-kind="notice"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.map-status[data-kind="partial"] {
+  border-left-color: var(--accent-decoration);
+}
+.map-status[data-kind="unavailable"] {
+  border-left-color: var(--cdot-red);
+}
+/* Once the basemap is ready the message stays available to assistive technology only. */
+.map-status[data-kind="ready"] {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 48rem) {
+  .place-search {
+    flex: 1 1 100%;
+  }
+  .app {
+    height: auto;
+    min-height: 100dvh;
+  }
+  /* Stacked: the panel takes its natural height and the map fills the rest of the screen. */
+  .app-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .panel {
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .location-list {
+    max-height: 16rem;
+    overflow-y: auto;
+  }
+  .button-row button {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+  }
+  .map-area {
+    flex: 1 0 auto;
+    min-height: max(20rem, 60vh);
+  }
+}
+
+/* Experimental network review harness (?view=network-review) */
+
+.network-review main {
+  max-width: 60rem;
+  margin: auto;
+  padding: 2rem;
+}
+.network-review h1 {
+  margin: 0;
+  font-size: var(--type-large);
+  line-height: 1.2;
+}
+.network-review footer {
+  padding: 0 2rem 2rem;
+  color: var(--text-dev-footer);
+  font-size: var(--type-body);
+}
+.network-review footer p {
+  margin: 0;
+}
+.network-review label {
+  display: block;
+  margin: 1rem 0;
+}
+.network-review input {
+  display: block;
+  width: 100%;
+  padding: 0.6rem;
+  font: inherit;
+}
+.network-review button {
+  padding: 0.7rem;
+  margin-right: 0.5rem;
+}
+.network-review pre {
+  overflow: auto;
+  padding: 1rem;
+  background: var(--surface-muted);
+}
+@media (max-width: 30rem) {
+  .network-review main {
+    padding: 1rem;
+  }
+  .network-review h1 {
+    font-size: var(--type-large);
+  }
+}
