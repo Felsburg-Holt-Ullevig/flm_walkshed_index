@@ -41,12 +41,25 @@ import type { Inspection, InspectionContext } from './StreetInspector';
 import type { DebugLocationRow, WalkshedPanelProps } from './WalkshedPanel';
 
 type OkReply = Extract<BuildReply, { ok: true }>;
-type StatusKind = WalkshedPanelProps['status']['kind'];
+function buildFailure(error: string, repeated: boolean): WalkshedPanelProps['status'] {
+  const temporary =
+    /could not reach|browser could not complete|timed out|HTTP (408|429|5\d\d)|server error (429|5\d\d)/i.test(
+      error,
+    );
+  return {
+    kind: 'error',
+    retry: true,
+    report: !temporary || repeated,
+    text: temporary
+      ? 'The street service is unavailable. Your stops and previous results are still available.'
+      : 'Walksheds could not be created. Your stops and previous results are still available.',
+  };
+}
+
 export type WalkshedState = 'idle' | 'running' | 'done' | 'error';
 
 type Run = SavedWalkshed;
 
-const plural = (n: number, word: string) => `${n} ${word}(s)`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 function runTiming(totalMs: number, reply: OkReply): DebugRunTiming {
   const { timings, streets } = reply;
@@ -161,7 +174,8 @@ export function useWalkshed(
   );
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const inspectSeq = useRef(0);
-  const [status, setStatus] = useState<{ kind: StatusKind; text: string }>({
+  const lastFailure = useRef<string | null>(null);
+  const [status, setStatus] = useState<WalkshedPanelProps['status']>({
     kind: 'idle',
     text: '',
   });
@@ -204,6 +218,15 @@ export function useWalkshed(
   const visibleMinutes = budget.visibleMinutes;
   const speedMph = budget.speedMph;
   const analysisSource = sourceForResults.current ?? sourceUrl ?? 'concept:illustrative';
+  const networkRunId =
+    run && !run.illustrative && !restored.current && run.sourceUrl === sourceUrl
+      ? run.record.runId
+      : null;
+  const readNetwork = useCallback(
+    (scope: import('../../adapters/featureserver/network-scope').NetworkScope) =>
+      networkRunId === null ? Promise.resolve(null) : getClient().network(networkRunId, scope),
+    [getClient, networkRunId],
+  );
   const changeMinutes = (text: string) => {
     setMinutesText(text);
     const parsed = parseMinutes(text);
@@ -423,10 +446,8 @@ export function useWalkshed(
         if (latestRun.current !== runId) return;
         setRunning(false);
         setState('error');
-        setStatus({
-          kind: 'error',
-          text: `${error instanceof Error ? error.message : String(error)} Try Create Walksheds again; existing inputs and results are retained.`,
-        });
+        console.warn('Walkshed request failed', error);
+        setStatus(buildFailure('', true));
         return;
       }
       if (latestRun.current !== runId) return;
@@ -446,14 +467,16 @@ export function useWalkshed(
       }
       if (!reply.ok) {
         setState(reply.cancelled ? 'idle' : 'error');
-        setStatus({
-          kind: reply.cancelled ? 'idle' : 'error',
-          text: reply.cancelled
-            ? reply.error
-            : `${reply.error} Try Create Walksheds again; existing inputs and results are retained.`,
-        });
+        if (!reply.cancelled) console.warn('Walkshed creation failed', reply.error);
+        setStatus(
+          reply.cancelled
+            ? { kind: 'idle', text: 'Walkshed creation canceled.' }
+            : buildFailure(reply.error, lastFailure.current === buildingKey.current),
+        );
+        lastFailure.current = reply.cancelled ? null : buildingKey.current;
         return;
       }
+      lastFailure.current = null;
       const entries = reply.entries.map((e) => ({
         locationId: e.locationId,
         signature: signatures.get(e.locationId) ?? '',
@@ -479,14 +502,14 @@ export function useWalkshed(
       if (built === 0) {
         setStatus({
           kind: 'error',
-          text: `No walksheds built. Review the ${plural(rejected, 'stop')} in the summary.`,
+          text: `No walksheds were created. Check the stops listed below.`,
         });
       } else {
         setStatus({
           kind: 'done',
           text:
-            `Built ${plural(built, 'walkshed')}.` +
-            (rejected > 0 ? ` ${plural(rejected, 'stop')} rejected.` : ''),
+            `Built ${built} ${built === 1 ? 'walkshed' : 'walksheds'}.` +
+            (rejected > 0 ? ' Check the stops listed below.' : ''),
         });
       }
       console.table(
@@ -561,7 +584,7 @@ export function useWalkshed(
     latestRun.current++;
     setRunning(false);
     setState(run ? 'done' : 'idle');
-    setStatus({ kind: 'idle', text: 'Build cancelled.' });
+    setStatus({ kind: 'idle', text: 'Walkshed creation canceled.' });
     autoPausedFor.current = CANCEL_MARKER;
     if (run) {
       sourceForResults.current = run.sourceUrl;
@@ -583,6 +606,7 @@ export function useWalkshed(
     if (running) getClient().cancel(latestRun.current);
     latestRun.current++;
     setRunning(false);
+    lastFailure.current = null;
     setRun(null);
     setFill([]);
     setFillIds([]);
@@ -904,6 +928,7 @@ export function useWalkshed(
       );
       setStatus({ kind: 'done', text: 'Illustrative circular buffer generated.' });
     },
+    readNetwork,
     fill: shownFill,
     generation,
     snapConnections,

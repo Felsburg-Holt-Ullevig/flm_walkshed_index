@@ -8,6 +8,7 @@ function requestIds(message: ToWorker): { requestId: number | null; runId: numbe
   switch (message.type) {
     case 'checkSource':
       return { requestId: message.requestId, runId: null };
+    case 'network':
     case 'display':
     case 'streets':
     case 'downloaded':

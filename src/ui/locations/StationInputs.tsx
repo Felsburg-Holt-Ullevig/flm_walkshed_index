@@ -231,19 +231,11 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
       )}
       {props.locations.length > 0 && (
         <>
-          {filter.trim() && (
-            <div className="station-count">
-              <span id={`${listId}-shown`} className="station-filter-count">
-                {filtered.length} of {props.locations.length} shown
-              </span>
-            </div>
-          )}
           <label className="station-filter">
             <input
               type="search"
               aria-label="Search Stop Names"
               placeholder="Search stop name"
-              aria-describedby={filter.trim() ? `${listId}-shown` : undefined}
               value={filter}
               onChange={(event) => setFilter(event.currentTarget.value)}
             />
@@ -503,7 +495,7 @@ export function StationInputs(props: StopEditingProps & (StopEntryProps | { edit
       )}
       {!props.editOnly && !props.storageAvailable && (
         <p className="hint storage-warning">
-          Browser storage is unavailable; stops will not be kept after reload.
+          Stops will be lost when you reload this page. Save a project file to keep your work.
         </p>
       )}
     </section>

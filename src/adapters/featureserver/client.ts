@@ -204,6 +204,8 @@ export class FeatureServerClient {
       timeoutMs: number;
       maxPageSize?: number;
       maxFeatures?: number;
+      /** Display only. An incomplete response is still a failed square. */
+      onDisplayLimit?: (partial: SquarePayload) => void;
       onPage?: (progress: { pages: number; features: number }) => void;
     },
   ): Promise<SquareResult> {
@@ -228,9 +230,13 @@ export class FeatureServerClient {
       const oidField = meta.objectIdField;
       const seen = new Set<string>();
       const features: unknown[] = [];
+      const overLimit = () => {
+        if (features.length) opts.onDisplayLimit?.({ features, objectIdField: oidField });
+        return fail('too big', true);
+      };
       let offset = 0;
       for (let n = 1; ; n++) {
-        if (n > opts.pageCap) return fail('too big', true);
+        if (n > opts.pageCap) return overLimit();
         requests++;
         pages++;
         const what = `page ${n}`;
@@ -257,7 +263,7 @@ export class FeatureServerClient {
           opts.maxFeatures !== undefined &&
           features.length + pageFeatures.length > opts.maxFeatures
         )
-          return fail('too big', true);
+          return overLimit();
         for (const feature of pageFeatures) {
           const properties = isRecord(feature) ? feature.properties : undefined;
           const id = String(isRecord(properties) ? properties[oidField] : '');

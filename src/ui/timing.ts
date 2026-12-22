@@ -1,5 +1,14 @@
 /** Interface delays, in milliseconds. */
 
+export const NOTICE_DURATION_MS = {
+  project: 5000,
+  single: 8000,
+  bulk: 10000,
+};
+
+/** Desktop sidebar slide in either direction. */
+export const SIDEBAR_SLIDE_MS = 200;
+
 /** Wait after the last settings change before an automatic walkshed or index update. */
 export const AUTO_UPDATE_DELAY_MS = 450;
 /** Wait for repeated zooming, panning and panel resizing to stop before loading the network. */

@@ -17,12 +17,14 @@ describe('station file input', () => {
     if (!rows[0] || !rows[1] || !rows[2]) throw Error('Expected three source records');
     expect(stationIssue(rows[0])).toBeNull();
     expect(stationIssue(rows[1])).toBe('Enter numeric latitude and longitude.');
-    expect(stationIssue(rows[2])).toBe('Outside the supported map area.');
+    expect(stationIssue(rows[2])).toBe('Enter coordinates within the supported map area.');
   });
   it('rejects structural damage without repairing or dropping rows', () => {
     expect(() => parseStationCsv('name,x,y\n"bad,-105,40')).toThrow('Unclosed');
     expect(() => parseStationCsv('name,x,y\nbad,-105,40,extra')).toThrow('number of columns');
-    expect(() => parseStationCsv('name,name,x,y\nA,B,-105,40')).toThrow('unique');
+    expect(() => parseStationCsv('name,name,x,y\nA,B,-105,40')).toThrow(
+      'Give each column a different heading',
+    );
     expect(() =>
       parseStationGeoJson({ type: 'FeatureCollection', crs: { name: 'EPSG:3857' }, features: [] }),
     ).toThrow('WGS 84');
@@ -52,7 +54,7 @@ describe('station file input', () => {
     });
     expect(rows[0]).toMatchObject({ sourceId: '007', name: 'A' });
     if (!rows[0] || !rows[1]) throw Error('Expected both source records');
-    expect(stationIssue(rows[1])).toBe('One point per record is required.');
+    expect(stationIssue(rows[1])).toBe('Use one point for each stop.');
     expect(possibleDuplicate(rows[0], [{ sourceId: '007', lng: -104, lat: 39 }])).toBe(true);
   });
   it('numbers CSV records by the physical line a user sees, and accepts padding after quotes', () => {
@@ -81,7 +83,9 @@ describe('station file input', () => {
     expect(parseStationGeoJson(withCrs('urn:ogc:def:crs:OGC:1.3:CRS84'))).toHaveLength(1);
     expect(() => parseStationGeoJson(withCrs('EPSG:3857'))).toThrow('WGS 84');
     expect(() => parseStationGeoJson(withCrs('EPSG:43260'))).toThrow('WGS 84');
-    expect(() => parseStationGeoJson(point)).toThrow('FeatureCollection');
+    expect(() => parseStationGeoJson(point)).toThrow(
+      'Choose a GeoJSON file that contains point locations.',
+    );
   });
   it('enforces 2,000 records per file', () => {
     const csv = (count: number) => `lat,lng\n${'39.75,-105\n'.repeat(count)}`;
@@ -99,13 +103,13 @@ describe('station file input', () => {
       readStationFile(new File([new Uint8Array(MAX_STATION_FILE_BYTES + 1)], 'large.csv')),
     ).rejects.toThrow('Files must be 5 MB or smaller.');
     await expect(readStationFile(new File(['lat,lng\n'], 'empty.csv'))).rejects.toThrow(
-      'No stop records were found in this file.',
+      'This file contains no stops.',
     );
     await expect(readStationFile(new File(['oops'], 'damaged.geojson'))).rejects.toThrow(
       'Invalid JSON.',
     );
     await expect(readStationFile(new File([''], 'stops.xlsx'))).rejects.toThrow(
-      'Choose a zipped shapefile, CSV, GeoJSON or KML file.',
+      'Choose a CSV, GeoJSON, KML, or ZIP file containing a stop shapefile.',
     );
   });
   it('commits the entire import atomically and can undo a replacement', () => {

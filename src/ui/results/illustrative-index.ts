@@ -2,9 +2,9 @@ import type { ConceptIndexRow } from '../../application/workspace-document';
 
 export const OVERALL_INDEX_LABEL = 'Overall Index Score';
 export const COMPARISON_SUB_INDICES = [
-  { key: 'component-0', label: 'Sub-index 1: Population' },
-  { key: 'component-1', label: 'Sub-index 2: Transit Ridership' },
-  { key: 'component-2', label: 'Sub-index 3: Traffic Safety' },
+  { key: 'component-0', label: 'Population' },
+  { key: 'component-1', label: 'Transit Ridership' },
+  { key: 'component-2', label: 'Traffic Safety' },
 ];
 
 function sampleValue(id: string, column: number): number {

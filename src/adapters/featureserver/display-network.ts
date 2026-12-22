@@ -1,4 +1,4 @@
-import { FeatureServerClient, type FetchLike } from './client';
+import { FeatureServerClient, type FetchLike, type SquarePayload } from './client';
 import { DEFAULT_PRESET, parseLayerUrl, type StreetCollection, toStreetFeatures } from './layer';
 
 export type NetworkBounds = readonly [west: number, south: number, east: number, north: number];
@@ -16,6 +16,30 @@ export const NETWORK_DISPLAY_OPTIONS = {
 const CACHE_FEATURES = 50000;
 const CACHE_VIEWS = 24;
 
+export class NetworkDisplayLimitError extends Error {
+  constructor(readonly preview: StreetCollection) {
+    super('Too many streets to display in this view.');
+  }
+}
+
+function validatedCollection(payload: SquarePayload) {
+  const { collection, report } = toStreetFeatures(
+    payload.features,
+    DEFAULT_PRESET,
+    payload.objectIdField,
+  );
+  const invalidLines = collection.features.some((feature) => {
+    const lines =
+      feature.geometry.type === 'LineString'
+        ? [feature.geometry.coordinates]
+        : feature.geometry.coordinates;
+    return lines.length === 0 || lines.some((line) => line.length < 2);
+  });
+  if (report.skipped || invalidLines || collection.features.length !== payload.features.length)
+    throw new Error('The street response could not be displayed completely.');
+  return collection;
+}
+
 interface CachedView {
   source: string;
   bounds: NetworkBounds;
@@ -25,7 +49,7 @@ function overlaps(a: NetworkBounds, b: NetworkBounds): boolean {
   return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 }
 /** Subtract complete cached rectangles; never treat a bounding-box union as coverage. */
-function uncovered(
+export function uncovered(
   bounds: NetworkBounds,
   views: readonly { bounds: NetworkBounds }[],
 ): NetworkBounds[] {
@@ -82,6 +106,7 @@ export class DisplayNetworkLoader {
     views: readonly NetworkBounds[],
     signal: AbortSignal,
     onProgress?: (progress: NetworkLoadProgress) => void,
+    pad = true,
   ): Promise<StreetCollection> {
     const parsed = parseLayerUrl(address);
     if (!parsed.ok) throw new Error(parsed.error);
@@ -110,21 +135,36 @@ export class DisplayNetworkLoader {
     }
     const queries: NetworkBounds[] = [];
     for (const bounds of views) {
-      const queryBounds = padded(bounds);
+      const queryBounds = pad ? padded(bounds) : bounds;
       const covered = [...available, ...queries.map((bounds) => ({ bounds }))];
       const missing = uncovered(queryBounds, covered);
       // Limit fragmentation within each station area without joining distant areas.
       queries.push(...(missing.length > 8 ? [queryBounds] : missing));
     }
     const additions: CachedView[] = [];
+    // A display preview is never stored as complete coverage.
+    const limit = (partial?: StreetCollection) => {
+      const features = new Map<number, StreetCollection['features'][number]>();
+      for (const entry of [...available, ...additions])
+        for (const street of entry.collection.features)
+          features.set(street.properties.fsId, street);
+      for (const street of partial?.features ?? []) features.set(street.properties.fsId, street);
+      return new NetworkDisplayLimitError({
+        type: 'FeatureCollection',
+        features: [...features.values()],
+      });
+    };
     let pages = 0;
     let features = 0;
     onProgress?.({ pages, features });
     for (const query of queries) {
-      if (pages >= NETWORK_DISPLAY_OPTIONS.pageCap)
-        throw new Error('Too many streets to display at this scale. Zoom in and try again.');
+      if (pages >= NETWORK_DISPLAY_OPTIONS.pageCap) throw limit();
+      let preview: StreetCollection | undefined;
       const reply = await this.client.fetchSquare(parsed.base, query, signal, {
         ...NETWORK_DISPLAY_OPTIONS,
+        onDisplayLimit: (payload) => {
+          preview = validatedCollection(payload);
+        },
         pageCap: NETWORK_DISPLAY_OPTIONS.pageCap - pages,
         maxFeatures: NETWORK_DISPLAY_OPTIONS.maxFeatures - features,
         onPage: (progress) => {
@@ -133,30 +173,11 @@ export class DisplayNetworkLoader {
         },
       });
       if (signal.aborted) throw new Error('Network display request cancelled.');
-      if (!reply.ok)
-        throw new Error(
-          reply.tooBig
-            ? 'Too many streets to display at this scale. Zoom in and try again.'
-            : reply.error,
-        );
-      const { collection, report } = toStreetFeatures(
-        reply.payload.features,
-        DEFAULT_PRESET,
-        reply.payload.objectIdField,
-      );
-      const invalidLines = collection.features.some((feature) => {
-        const lines =
-          feature.geometry.type === 'LineString'
-            ? [feature.geometry.coordinates]
-            : feature.geometry.coordinates;
-        return lines.length === 0 || lines.some((line) => line.length < 2);
-      });
-      if (
-        report.skipped ||
-        invalidLines ||
-        collection.features.length !== reply.payload.features.length
-      )
-        throw new Error('The street response could not be displayed completely.');
+      if (!reply.ok) {
+        if (reply.tooBig) throw limit(preview);
+        throw new Error(reply.error);
+      }
+      const collection = validatedCollection(reply.payload);
       pages += reply.pages;
       features += collection.features.length;
       additions.push({ source: parsed.base, bounds: query, collection });
@@ -184,7 +205,7 @@ export class DisplayNetworkLoader {
           ).length,
       )
     )
-      throw new Error('Too many streets to display at this scale. Zoom in and try again.');
+      throw limit();
     this.cache = next;
     this.merged = null;
     return this.collection(parsed.base);

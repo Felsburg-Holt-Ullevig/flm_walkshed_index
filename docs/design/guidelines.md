@@ -20,7 +20,7 @@ These guidelines describe how the application's interface looks, reads and behav
 ## 1. Principles
 
 1. **The map and the workflow share the screen.** The map is the largest region. The analysis steps sit beside it, not over it. Results open below the map, not over the steps.
-2. **One workflow, in order.** A workflow bar presents the steps in the order a user works: Add Stops, Create Walksheds, Run Index Analysis. Each step's controls appear in the sidebar beside the shared map.
+2. **One workflow, in order.** A workflow bar presents the steps in the order a user works: Stops, Walksheds, Index Analysis. Each step's controls appear in the sidebar beside the shared map.
 3. **Start explicitly, then keep results current.** The first walkshed generation and the first index run are explicit actions. After that, automatic updates (on by default) regenerate the stages already run when stops or settings change ([decision 0034](../decisions/0034-reconciled-analysis-workspace.md)). With automatic updates off, the map shows an update notice and the Results table marks outdated rows.
 4. **Undo instead of confirmation.** Destructive actions on the user's own inputs act at once and offer Undo. Open and Start Over ask for confirmation when they would replace unsaved changes.
 5. **Every map action has a non-map route.** Anything done by clicking or dragging on the map should also be possible from the sidebar with a keyboard (R-09). Upload File is the keyboard route for adding stops. Moving a stop still needs the map; this is a known gap.
@@ -36,12 +36,12 @@ These guidelines describe how the application's interface looks, reads and behav
 
 | Region | Position (≥ 48rem) | Contents | Rules |
 |---|---|---|---|
-| Header | top, full width, 64px minimum height plus a 1px border | CDOT logo, title, project name and unsaved indicator, Project, Methodology, User Guide, Help | Grey background (`--workspace-heading`) with ink text. No preview or beta label. The browser tab shows the project name before the application title. |
-| Workflow bar | below the header, full width | Add Stops, Create Walksheds, Run Index Analysis tabs | APG tabs; arrow keys, Home and End move between them. |
+| Header | top, full width, 64px minimum height plus a 1px border | CDOT logo, title, editable project name and file status, Project menu, Save, Help & Resources | Grey background (`--workspace-heading`) with ink text. No preview or beta label. The browser tab shows the project name before the application title. |
+| Workflow bar | below the header, full width | Stops, Walksheds, Index Analysis tabs | APG tabs; arrow keys, Home and End move between them. |
 | Sidebar | left, 304px by default | The active step's controls, then Developer Settings | Scrolls independently and can be collapsed. Drag the divider on its right edge or focus it and use Left/Right. |
 | Map region | right of the sidebar | Map, overlay slots | Overlays use the slots in 2.2 only. |
 | Results drawer | below the map, right of the sidebar | Comparison table, Stop Detail, export | Appears once index results exist. Drag its top edge or focus it and use Up/Down; dragging up or pressing Enter reopens it when closed. Home/End set the limits. Double-click resets the default height. The table scrolls within its own region. |
-| Dialogs | browser top layer | Help, Upload File, export, project save, replacement and file errors | Modal, native `<dialog>`. Help lists the keyboard shortcuts in a table. |
+| Dialogs | browser top layer | Help, Upload File, export, project save, replacement and file errors | Modal, native `<dialog>`. Keyboard Shortcuts lists the available keys in a table. |
 
 The skip link jumps to the sidebar.
 
@@ -49,8 +49,9 @@ The skip link jumps to the sidebar.
 
 | Slot | Holds | Z layer |
 |---|---|---|
-| top-left | Pan and box-selection tools; status and network messages below them (bottom-left at phone width, clear of the zoom stack); the street inspector | overlay |
-| top, beside the tools | Place search (Add Stops step only) | overlay |
+| top-left | Pan and box-selection tools and the street inspector | overlay |
+| top center | Map messages below search, shifted left when necessary to clear the legend. At phone widths they sit below Legend and Layers. | overlay |
+| top, beside the tools | Place search across all workflow steps | overlay |
 | top-right | Legend, then the Layers button; the Layers list opens in the browser top layer, anchored to its button and kept in the window | overlay; list in top layer |
 | bottom-right | Fit, zoom in and zoom out above the scale; attribution | MapLibre |
 
@@ -92,7 +93,7 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
 | CDOT orange | `MAP_COLORS.highlight` | `#e57200` | Selected stop rings and selected walkshed outlines | Text, or as the only sign of a state |
 | Danger | `--workspace-danger` | `#a80029` | Destructive labels | Decoration |
 | Warning | `--workspace-warning-*` | `#a97822` line, `#fff6df` fill, `#63400d` and `#8a4b00` text | Out-of-date and move banners, outdated rows, network-layer errors | Interface controls |
-| Export | `--workspace-export` | `#287a50` | Export Results button only | Anything else; under review with the palette |
+| Export | `--workspace-export` | `#287a50` | Export Results fill and Continue outlines | Analysis actions |
 | Pedestrian network | `MAP_COLORS.network` | `#8f99a3` | Network display | Interface controls |
 | Walkshed geometry | `MAP_COLORS.walkshedBands`, `.walkshedLine` | `#475569` fill at 18%; `#416984` outline, 2.5px | Unscored walksheds | Interface controls |
 | Score palette | `SCORE_COLORS` in `src/ui/map/palette.ts` | five blues | Scored walksheds and the score legend | Interface controls |
@@ -107,7 +108,7 @@ Interface palette following [decision 0024](../decisions/0024-grey-header-cdot-l
   - The button border (`--workspace-border-control`, 2.8:1) is below the 3:1 rule.
   - The walkshed outline uses the accent blue, which the accent's "Never" column rules out. [Decision 0021](../decisions/0021-neutral-walkshed-fill-with-outline.md) specifies a 1.5px outline in the slate band colour.
   - The interface has over twenty greys and grey-blues for borders, fills and disabled states, several nearly identical.
-  - The Export button is the only green.
+  - Green identifies Export and the success checkmark on map notices.
 - Yellow is never used on light backgrounds (CDOT brand guide).
 
 ---
@@ -150,7 +151,7 @@ Sizes, radii, focus and stacking are named properties in `src/ui/styles.css`. A 
   | `--size-row` | 42px | Workflow tabs and disclosure summaries |
   | `--size-touch` | 44px | Controls in the stacked layout |
 
-- **Radii:** `--radius` (4px) for controls, lists, menus and map cards; `--radius-small` (2px) for swatches, grips and items inside a menu; `--radius-large` (8px) for dialogs; `--radius-pill` and `--radius-round` for pills and dots.
+- **Radii:** `--radius` (4px) for controls, lists, menus and map cards; `--radius-small` (2px) for swatches, grips and items inside a menu; `--radius-large` (8px) for dialogs, stop entry buttons, the inset Time/Distance switch and workflow footer buttons; `--radius-pill` and `--radius-round` for pills and dots.
 - **Focus ring:** `--focus-width` (3px) in `--focus`, offset by `--focus-offset` (2px), or inset by `--focus-offset-inset` where controls sit edge to edge.
 - **Stacking:** the `--layer-*` properties list every z-index in order, lowest first: map messages, place search, map controls, map panels (inspector, drag box), map tools, the phone workflow bar, the sidebar toggle, the skip link and the header. Results-table layers apply only inside the table. A new overlay takes a named layer.
 - **Elevation:** map cards and popovers use a soft shadow; sidebar content is flat and uses dividers.
@@ -163,20 +164,21 @@ Use these before creating anything new.
 
 | Component | Where | Use for | Notes |
 |---|---|---|---|
-| Workflow tabs | `src/ui/shell/AppShell.tsx` | Add Stops, Create Walksheds, Run Index Analysis | APG tabs with arrow keys, Home and End. |
+| Workflow tabs | `src/ui/shell/AppShell.tsx` | Stops, Walksheds, Index Analysis | APG tabs with arrow keys, Home and End. |
 | Disclosures | Button with `aria-expanded` or native `details` | Optional settings, Developer Settings, Legend, Edit Stops, phone header menu | Opening does not move focus. Escape and an outside click close the phone header menu, and focus returns to Menu. |
 | Layers list | `popover="manual"` fieldset | Map layers and Simplified Basemap Labels | Positioned against its button and kept in the window. Escape and outside click close it; focus returns to the button. |
-| Action menus | Button + group of actions | Stop actions (Zoom To, Rename, Move, Delete) and the Project menu | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. Menus stay inside the viewport. |
+| Action menus | Button + group of actions | Stop actions (Zoom To, Rename, Move, Delete) and the Project and Help & Resources menus | Arrow keys, Home/End, Escape, Tab. Destructive items in red, last. Menus stay inside the viewport. |
 | `Modal` | `src/ui/workspace/Modal.tsx`, native `<dialog>` | Help, Upload File, export, project save, replacement and file errors | Focus returns to the opener. |
 | `StationUpload` | `src/ui/locations/` | CSV, GeoJSON, KML and zipped-shapefile stop files | Format hints, expandable examples and a CSV template; a focusable preview with record numbers, status and Include checkboxes. File errors keep current stops. Add or Replace is one undo step. |
 | `ResizeHandle` | `src/ui/workspace/` | Sidebar and results drawer | Separator role with a value; arrow keys and Home/End resize; Enter or double-click resets. |
 | `ResultsPanel` | `src/ui/results/` | Comparison table and Stop Detail | Frozen No. and Stop columns, sortable headers, selection shared with the map, out-of-date rows. |
-| Map messages | `.map-feedback` in `AppShell.tsx` | Status, basemap and network-layer messages | Polite live region. Each message has a dismiss button. A message is as wide as its text (up to 30rem), with its action and dismiss button on the same line; at phone width a long message wraps its action below it. The left edge is blue, or amber for a network-layer error. |
+| Map messages | `.map-feedback` in `AppShell.tsx` | Status, basemap and network-layer messages | Polite status messages use icons and text. Instructions use light blue, confirmations use a green check on white, warnings use amber and errors use red. Actions wrap when space is limited. |
 | Larger-screen notice | `.narrow-guidance` | Advice below 48rem | Dismissal lasts for the browser session. |
 | Fields | Label above input | All text entry | Errors sit under their own field, linked by `aria-describedby`, with `aria-invalid`. |
 | Icons | Inline 24-unit stroke SVG, `currentColor` | Controls and status | Decorative only (`aria-hidden`). The control has visible text or an `aria-label`. Do not import an icon library without a dependency decision. |
 
-- **Stop actions** in Add Stops are Add on Map and Upload File, with example stops below. The example stops carry no testing or beta label.
+- **Stop actions** are separate outlined rectangles with 8px corners for Add on Map and Upload File. Their height matches the Time and Distance switch. Use 16px sidebar insets, 20px above controls and between sections, and 12px between related controls. A collapsed Example Stops section below the list identifies beta scenarios.
+- **Step actions** follow the settings. On desktop, reserve 22.5rem above the action when space allows. Longer content can scroll while the action stays visible. Continue buttons use a green outline, pale green fill and right arrow for navigation. Filled primary buttons run calculations. The user advances manually after reviewing walksheds.
 - **Stop rows** show the stop's number badge and its name, with no dividers between rows. Default names use the number. Rename replaces the name with an input in the same row; Enter or leaving the field saves, Escape cancels, and a blank name shows an error. A renamed stop's badge is described as "Stop number N". Undo, Redo and Clear All Stops sit together below the list. [Decision 0022](../decisions/0022-stable-point-numbers.md) defines how numbers are assigned and retained.
 - **Walk settings** offer Time or Distance, with a 10-minute default, and optional crossing delay and automatic updates.
 
@@ -185,8 +187,9 @@ Use these before creating anything new.
 ## 7. Interaction rules
 
 - **Modes.** A toggled mode (Add on Map, Move) shows an instruction on the map and ends with Escape, a second press, or Save or Cancel in the stop list. Only one mode is active at a time.
+- **Map navigation.** Middle-button drag pans the map in every mode. The scroll wheel zooms while Select is active. Both gestures preserve the active mode.
 - **Selection.** The map, stop list and Results table share selection. The selected stop marker gains an orange ring, and the selected Results row scrolls into view.
-- **Filtering** affects lists only. It never changes analysis inputs, numbering or the map. While a filter is active, the stop count adds how many stops are shown. Adding or importing a stop that the filter would hide clears the filter.
+- **Filtering** affects lists only. It never changes analysis inputs, numbering or the map. The stop search stays in place while filtering, with an 8px gap above the list. Adding or importing a stop that the filter would hide clears the filter.
 - **Undo.** Every stop change, including Clear All Stops and imports, goes through the undoable reducer. Undo and Redo name the change they reverse. Opening or starting a project resets undo history. Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) work outside text fields.
 - **Escape** closes the innermost open thing: menu, popover, inline form, dialog, then add mode. Each component stops propagation once it has handled Escape.
 - **Focus.**
@@ -195,15 +198,17 @@ Use these before creating anything new.
   - Deleting an item moves focus to the next item, then the previous, then the add action.
 - **Messages.** Restoring browser-stored stops on startup fits the map to them without a notice.
   - Text is sentence case and short.
-  - The cause comes first, then the remedy.
+  - Explain what happened and what the user can still do. For a correctable input, name the field, file or row and give the exact correction.
+  - Use product terms and control labels. Keep service responses, internal limits and developer setup instructions out of workspace messages.
   - An action appears when one fixes the situation (Undo, Update Walksheds).
   - Adding, deleting, importing or clearing stops shows a message with Undo. Opening a project reports its stop count. These messages clear at the next stop change, so Undo always reverses the change the message names.
   - Choosing a search result that is not a stop shows "Showing ‹place›." with Add Stop Here.
   - A control that is unavailable for a reason other than a field error says why beside it, linked by `aria-describedby` (Create Walksheds without stops or during a move; Run Walkshed Index without current walksheds; PDF export). The reason disappears once the control is available.
-  - Status, basemap and network-layer messages on the map have a dismiss button. The add-on-map instruction stays while the mode is active.
-  - Nothing auto-dismisses.
+  - A dismissal applies to the current map or street display event. A later failure can show the same message again. Retry Map and Retry Search preserve the workspace. Dense views keep available streets visible and mark partial coverage in the legend and Layers.
+  - Status, basemap and network-layer messages on the map have a dismiss button. The add-on-map instruction stays while the mode is active. It shows the Esc shortcut when the desktop sidebar is open and offers Done Adding when collapsed or at phone width.
+  - Project open confirmations expire after 5 seconds, individual stop changes after 8 seconds, and imports and clears after 10 seconds. The timer pauses on hover, while focus is inside the message, or while the browser tab is hidden. It starts after add mode ends. Expiration preserves undo history. Other notices have no timer.
 - **Pointer.** The map shows an arrow, not an open hand, until a drag starts, then MapLibre's grabbing hand. Add on Map shows a crosshair; a stop or walkshed under the pointer shows a pointing hand; a stop being moved shows an open hand.
-- **Motion.** Interface controls do not animate; chevrons change without a transition. The network progress bar and map transitions (pans and eases of `MAP_ANIMATION_MS`) stop under `prefers-reduced-motion`. Interface delays and animation lengths are named in `src/ui/timing.ts`; automatic walkshed and index updates share one delay.
+- **Motion.** The desktop sidebar slides open and closed over `SIDEBAR_SLIDE_MS`. Drag resizing and chevron changes are immediate. Reduced motion disables the sidebar slide, network progress animation and map transitions. Interface delays and animation lengths are named in `src/ui/timing.ts`.
 
 ---
 
@@ -231,7 +236,7 @@ Use these before creating anything new.
 - **Stop markers:** navy dots with a white outline and the stop name beside them. Selected stops take an orange outline.
 - **Walksheds** before scoring: slate fill at 18% opacity with a slate outline, beneath basemap labels ([decision 0021](../decisions/0021-neutral-walkshed-fill-with-outline.md)). Scored walksheds take the score palette. Illustrative circular buffers are dashed and labelled in the legend.
 - **Pedestrian network** display: quiet grey `#8f99a3`.
-- **Basemap:** the Walking basemap's roads, trails, Interstate shields, faded rail and `#F5F5F5` background follow [decision 0035](../decisions/0035-walking-basemap-roads-and-trails.md) and [decision 0036](../decisions/0036-walking-basemap-overview-emphasis.md).
+- **Basemap:** Walking road lines stay at 35% opacity with or without the pedestrian network. Trails use muted green (`#81957b`), 1.1px width and 66% opacity in both states. The Walking basemap's roads, trails, Interstate shields, faded rail and `#F5F5F5` background follow [decision 0035](../decisions/0035-walking-basemap-roads-and-trails.md) and [decision 0036](../decisions/0036-walking-basemap-overview-emphasis.md).
 - **Debug layers** (reachable and downloaded streets, inspected street) keep their distinct colours. They appear only through Developer Settings.
 - **Legends** describe what is visible: a row appears and disappears with its layer.
 - **Scored outputs** use sample values today. An approved scoring method needs its palette confirmed with the method owner, colour-vision-safe and distinct from navy and orange, and recorded in a decision.

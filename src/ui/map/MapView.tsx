@@ -23,7 +23,7 @@ import { motionAllowed } from '../breakpoints';
 import { LOCATION_HIT_LAYER_ID, LOCATIONS_SOURCE_ID, locationsGeoJSON } from '../locations/overlay';
 import { MAP_ANIMATION_MS } from '../timing';
 import { WALKSHED_FILL_LAYER_ID } from '../walkshed/overlay';
-import { composeStyle, type OverlayStyle } from './compose-style';
+import { type BasemapMode, composeStyle, type OverlayStyle } from './compose-style';
 import { NETWORK_SOURCE_ID } from './network-overlay';
 
 setWorkerUrl(workerUrl);
@@ -40,6 +40,7 @@ export interface MapViewport {
 }
 
 interface MapViewProps {
+  basemapAttempt: number;
   basemapId: BasemapId;
   labels: LabelPreset;
   overlays: OverlayStyle;
@@ -78,6 +79,8 @@ export interface LocationInteraction {
 
 export interface MapController {
   projectStation: (lng: number, lat: number) => { x: number; y: number } | undefined;
+  panBy: (x: number, y: number, originalEvent: PointerEvent) => void;
+  zoomWithWheel: (event: WheelEvent) => void;
   restoreView: (bounds: readonly [number, number, number, number], zoom: number) => void;
   /** Pan only when a selected station is outside the visible map. */
   revealLocation: (lng: number, lat: number) => void;
@@ -121,6 +124,7 @@ interface LoadedBasemap {
  * basemap never discards application layers.
  */
 export function MapView({
+  basemapAttempt,
   basemapId,
   labels,
   overlays,
@@ -142,7 +146,7 @@ export function MapView({
     map: MapLibreMap;
     loaded: LoadedBasemap | null;
     overlays: OverlayStyle;
-    quietBasemapTrails: boolean;
+    mode: BasemapMode;
   } | null>(null);
   const viewportReport = useRef(onViewport);
   const navigationReport = useRef(onNavigation);
@@ -249,6 +253,11 @@ export function MapView({
     if (!controller) return;
     controller.current = {
       projectStation: (lng, lat) => mapRef.current?.project([lng, lat]),
+      panBy: (x, y, originalEvent) =>
+        mapRef.current?.panBy([x, y], { animate: false }, { originalEvent }),
+      zoomWithWheel: (event) => {
+        mapRef.current?.getCanvas().dispatchEvent(new WheelEvent('wheel', event));
+      },
       restoreView: (bounds, zoom) =>
         mapRef.current?.jumpTo({
           center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
@@ -399,6 +408,7 @@ export function MapView({
       }
     };
     const start = (event: MapLayerMouseEvent | MapLayerTouchEvent) => {
+      if ('button' in event.originalEvent && event.originalEvent.button !== 0) return;
       if ('points' in event && event.points.length !== 1) return;
       const id = markerAt(event.point);
       if (!id || interaction.current?.moveId !== id) return;
@@ -419,6 +429,7 @@ export function MapView({
       );
     };
     const end = (event: MapLayerMouseEvent | MapLayerTouchEvent) => {
+      if ('button' in event.originalEvent && event.originalEvent.button !== 0) return;
       const current = interaction.current;
       if (!dragging || !current) return;
       const { id, moved } = dragging;
@@ -466,12 +477,15 @@ export function MapView({
   useEffect(() => {
     const controller = new AbortController();
     requested.current = basemapId;
+    if (basemapAttempt) setLoaded(null);
     lastReport.current = '';
     emit({ kind: 'loading' });
     basemapById(basemapId)
       .load(controller.signal, { labels })
       .then(
-        (style) => setLoaded({ id: basemapId, style }),
+        (style) => {
+          if (!controller.signal.aborted) setLoaded({ id: basemapId, style });
+        },
         (error: unknown) => {
           if (controller.signal.aborted) return;
           setLoaded({ id: basemapId, style: null });
@@ -482,21 +496,25 @@ export function MapView({
         },
       );
     return () => controller.abort();
-  }, [basemapId, labels, emit]);
+  }, [basemapId, labels, emit, basemapAttempt]);
 
   useEffect(() => {
     overlaysRef.current = overlays;
     const map = mapRef.current;
     if (!map) return;
-    const quietBasemapTrails =
-      loaded?.id === 'oit-vector-walking' && (networkCollection?.features.length ?? 0) > 0;
+    const mode =
+      loaded?.id !== 'oit-vector-walking'
+        ? 'original'
+        : (networkCollection?.features.length ?? 0) > 0
+          ? 'network'
+          : 'walking';
     const previous = appliedStyle.current;
     const networkSource = map.getSource<GeoJSONSource>(NETWORK_SOURCE_ID);
     if (
       previous?.map === map &&
       previous.loaded === loaded &&
       previous.overlays === overlays &&
-      previous.quietBasemapTrails === quietBasemapTrails &&
+      previous.mode === mode &&
       networkSource &&
       networkCollection
     ) {
@@ -506,16 +524,18 @@ export function MapView({
         .catch((error: unknown) => console.warn('Could not update pedestrian network', error));
       return;
     }
-    const style = composeStyle(loaded?.style ?? null, overlays, quietBasemapTrails);
+    const style = composeStyle(loaded?.style ?? null, overlays, mode);
     const source = style.sources[NETWORK_SOURCE_ID];
     if (source?.type === 'geojson' && networkCollection) {
       style.sources[NETWORK_SOURCE_ID] = { ...source, data: networkCollection };
     }
     // A loaded layer means the style itself is ready even while tiles or marker data load.
     // Keep the basemap alive when stop edits arrive during those requests.
-    const canDiff = map.isStyleLoaded() === true || !!map.getLayer(LOCATION_HIT_LAYER_ID);
+    const canDiff =
+      previous?.loaded === loaded &&
+      (map.isStyleLoaded() === true || !!map.getLayer(LOCATION_HIT_LAYER_ID));
     map.setStyle(style, { diff: canDiff });
-    appliedStyle.current = { map, loaded, overlays, quietBasemapTrails };
+    appliedStyle.current = { map, loaded, overlays, mode };
     // An unchanged style draws nothing; request a frame so an idle event still follows.
     map.triggerRepaint();
   }, [loaded, overlays, networkCollection]);

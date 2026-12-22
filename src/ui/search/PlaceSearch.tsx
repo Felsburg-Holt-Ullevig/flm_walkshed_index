@@ -6,13 +6,13 @@ import { PLACE_SEARCH_DELAY_MS } from '../timing';
 interface PlaceSearchProps {
   places: readonly Place[];
   /** Set when the place names could not be loaded. */
-  error: string | null;
+  unavailable: boolean;
   onFocus: () => void;
   onChoose: (place: Place) => void;
 }
 
 /** ARIA 1.2 combobox with a list box of results. */
-export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchProps) {
+export function PlaceSearch({ places, unavailable, onFocus, onChoose }: PlaceSearchProps) {
   const id = useId();
   const listId = `${id}-list`;
   const [query, setQuery] = useState('');
@@ -42,8 +42,8 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
               query,
               items: [],
               error: request.address
-                ? 'House-number lookup needs a local address index. Try two streets separated by &.'
-                : 'Intersection index unavailable.',
+                ? 'Address search is unavailable.'
+                : 'Intersection search is unavailable.',
             });
         },
       );
@@ -100,8 +100,8 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
 
   let summary = '';
   if (request && !results.length)
-    summary = !local ? 'Searching…' : (local.error ?? 'No local matches.');
-  else if (error && !results.length) summary = `Place search unavailable (${error}).`;
+    summary = !local ? 'Searching…' : (local.error ?? 'No matches found.');
+  else if (unavailable && !results.length) summary = 'Place search is unavailable.';
   else if (searching && open)
     summary =
       results.length === 0
@@ -181,10 +181,26 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
         ))}
       </div>
       <p
-        className={error || (expanded && !results.length) ? 'search-error' : 'visually-hidden'}
+        className={
+          (unavailable && !results.length) || (expanded && !results.length)
+            ? 'search-error'
+            : 'visually-hidden'
+        }
         aria-live="polite"
       >
         {summary}
+        {unavailable && !results.length && !request && (
+          <button
+            type="button"
+            onClick={() => {
+              const input = document.getElementById(`${id}-input`);
+              if (input === document.activeElement) onFocus();
+              else input?.focus();
+            }}
+          >
+            Retry Search
+          </button>
+        )}
       </p>
     </div>
   );
