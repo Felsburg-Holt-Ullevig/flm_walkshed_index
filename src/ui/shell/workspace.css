@@ -308,6 +308,9 @@
   width: min(18rem, calc(100% - 24rem));
   z-index: var(--layer-map-search);
 }
+.map-search:has([aria-expanded="true"]) {
+  z-index: var(--layer-map-search-open);
+}
 .workspace-map-controls {
   margin: 0;
   padding: 0;

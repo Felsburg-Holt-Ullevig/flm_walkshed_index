@@ -753,7 +753,11 @@ export function AppShell() {
       setNotice(null);
       return;
     }
-    setNotice({ text: `Showing ${place.name}.`, place: { lng: place.lng, lat: place.lat } });
+    const area = place.kind === 'zip' || place.kind === 'city' || place.kind === 'street';
+    setNotice({
+      text: `Showing ${place.name}.`,
+      ...(!area && { place: { lng: place.lng, lat: place.lat } }),
+    });
   };
   const activeBasemap = layers.basemap ? basemapId : 'none';
   const basemapText =

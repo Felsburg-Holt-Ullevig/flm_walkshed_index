@@ -233,5 +233,12 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     await page.screenshot({ path: `data/staging/prototype/shell-${width}.png`, fullPage: true });
+    await page.getByRole('button', { name: 'Layers', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Search Places' }).fill('Golden');
+    await page
+      .getByRole('option', { name: /Golden/ })
+      .first()
+      .click();
+    await expect(page.getByRole('button', { name: 'Add Stop Here' })).toBeVisible();
   }
 });
