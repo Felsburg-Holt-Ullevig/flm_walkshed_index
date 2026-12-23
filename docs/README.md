@@ -25,7 +25,7 @@ Read the route for the task, plus any documents the issue lists under "Governing
 | Walkshed engine or street loading | [Architecture overview](../architecture_overview.md) "Runtime analysis options"; decisions [0017](decisions/0017-experimental-browser-walkshed-polygons.md) and [0028](decisions/0028-parallel-street-downloads.md) | Decisions 0011, 0021, 0023 |
 | Domain calculation or scoring | [Methodology](methodology.md); [validation](validation.md) "Analytical benchmark governance" | Decisions 0009–0013; [`src/domain/README.md`](../src/domain/README.md) |
 | Offline pipeline or network package | [Pipeline README](../pipeline/README.md); [data contract](data-contract.md); [network package contract](../contracts/network-package/v1/README.md) | [Pedestrian policy](../pipeline/pedestrian-policy.md); [routing graph contract](../pipeline/routing-graph-contract.md) |
-| Census or spatial allocation | [Census variable specification](../pipeline/census-variable-spec.md); [spatial allocation specification](../pipeline/spatial-allocation-spec.md) | Decision 0013; [allocation contract](../contracts/allocation-experiment/v1/README.md) |
+| Census or spatial allocation | [Census layers](../pipeline/census-layers.md); [Census variable specification](../pipeline/census-variable-spec.md); [spatial allocation specification](../pipeline/spatial-allocation-spec.md) | Decision 0013; [allocation contract](../contracts/allocation-experiment/v1/README.md) |
 | Data source or basemap | [Data contract](data-contract.md); decisions [0014](decisions/0014-map-renderer-and-provisional-basemap.md) and [0015](decisions/0015-basemap-styles-labels-and-caching.md) | [`public/data/README.md`](../public/data/README.md); [`public/fonts/README.md`](../public/fonts/README.md) |
 | Dependencies, toolchain or CI | [`DEVELOPER.md`](../DEVELOPER.md) "Setup" and "Automated checks and deployment"; decisions 0003–0007 | [Validation](validation.md) "Checks available now" |
 | Documentation only | This page; [validation](validation.md) "Verification by change" | [Decision index](decisions/README.md) |
@@ -124,6 +124,7 @@ Records:
 | [Routing graph contract](../pipeline/routing-graph-contract.md) | Current | Internal routing graph builder, outputs and failure behaviour |
 | [Routing reference specification](../pipeline/routing-reference-spec.md) | Current | Accepted experimental routing references and tolerances |
 | [Experimental routing](../pipeline/experimental-routing.md) | Current | Reachability traversal API and its semantics |
+| [Census layers](../pipeline/census-layers.md) | Current | Script that downloads and combines the Census data for the walkshed index |
 | [Census variable specification](../pipeline/census-variable-spec.md) | Current | Census sample dataset, variables, geography and handling rules |
 | [Spatial allocation specification](../pipeline/spatial-allocation-spec.md) | Current | Corridor polygon and Census allocation experiments |
 | [Spatial experiment guide](../pipeline/spatial-experiment-guide.md) | Current | How to run the local polygon and allocation experiment |

@@ -60,6 +60,10 @@ The browser runtime consumes the experimental v1 network package through `src/ad
 Task 5.5 implements a separate local Census ingestion path under `pipeline/src/flm_pipeline/`. It validates the accepted experiment/version and exact local source hashes, fetches only the configured 2024 ACS block-group fields through a key-safe HTTP/cache adapter, checks official variable metadata, reads the allowed 2020 block and 2024 block-group geometries, and requires a complete one-to-one ACS-to-2024-geography join. It writes separate ignored GeoPackages and compact JSONL evidence. It does not add Census fields to the closed network v1 manifest, join 2020 block counts to ACS, perform allocation, or create browser requests. Synthetic tests cover ingestion contracts and GIS round trips. The developer accepted the experiment and local files; both authenticated county queries and all 576 one-to-one block-group joins passed. All population pairs are valid; requested household/no-vehicle quartets are null throughout.
 
 
+## Census layers for the walkshed index
+
+`pipeline/tools/build_census_layers.py` writes one local GeoPackage with three Colorado polygon layers: `block_groups`, `tracts` and `job_blocks`. Each row has a Census ID, the data years, additive counts and the full polygon area in square feet. An empty count means that no usable estimate was published. [`census-layers.toml`](../pipeline/config/census-layers.toml) defines the ACS fields and is the only list of their table lines. The [guide](../pipeline/census-layers.md) describes the checks and the differences from [decision 0013](decisions/0013-census-indicator-definitions-and-deferred-methods.md). The fields await approval for scoring, and the browser does not read these layers yet.
+
 ## Local allocation measurement boundary
 
 The [allocation experiment contract](../contracts/allocation-experiment/v1/README.md)

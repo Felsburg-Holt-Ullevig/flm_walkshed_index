@@ -1,0 +1,245 @@
+# Field definitions for pipeline/tools/build_census_layers.py.
+# The guide is pipeline/census-layers.md.
+#
+# Each field is the sum of some lines of one American Community Survey (ACS) table.
+# `cells` pairs the label the Census Bureau prints on a line with the line numbers to
+# add. The build stops when the selected year prints another label or has another
+# number of lines, so a changed table cannot be read as the wrong count.
+#
+# role = "index"       an input named in the Walkshed Index Tool user guide
+# role = "reference"   kept for later use; not an input
+# share_of             the field that holds the matching total, for percentages
+
+version = "census-layers-1"
+approval = "Pending: the project lead has not approved these fields for scoring."
+
+# Lines in each table.
+[table_lines]
+B01001 = 49
+B01003 = 1
+B03002 = 21
+B11001 = 9
+B16004 = 67
+B17017 = 59
+B18101 = 39
+B19001 = 17
+B22010 = 7
+B25044 = 15
+C16002 = 14
+C17002 = 8
+
+
+# ---------- Block groups: inputs named in the user guide ----------
+
+[[field]]
+layer = "block_groups"
+name = "Tot_Pop"
+meaning = "Total population"
+unit = "people"
+role = "index"
+table = "B01003"
+cells = { "Total" = [1] }
+
+[[field]]
+layer = "block_groups"
+name = "Tot_HH"
+meaning = "Total households"
+unit = "households"
+role = "index"
+table = "B11001"
+cells = { "Total:" = [1] }
+
+# Everyone except people who are White alone and not Hispanic or Latino.
+[[field]]
+layer = "block_groups"
+name = "Min_Pop"
+meaning = "Racial and ethnic minority population"
+unit = "people"
+role = "index"
+share_of = "Tot_Pop"
+table = "B03002"
+[field.cells]
+"Black or African American alone" = [4]
+"American Indian and Alaska Native alone" = [5]
+"Asian alone" = [6]
+"Native Hawaiian and Other Pacific Islander alone" = [7]
+"Some other race alone" = [8]
+"Two or more races:" = [9]
+"Hispanic or Latino:" = [12]
+
+[[field]]
+layer = "block_groups"
+name = "LEP_HH"
+meaning = "Households that are limited English-speaking"
+unit = "households"
+role = "index"
+share_of = "Tot_HH"
+table = "C16002"
+cells = { "Limited English speaking household" = [4, 7, 10, 13] }
+
+[[field]]
+layer = "block_groups"
+name = "Und_18_Pop"
+meaning = "Population under 18"
+unit = "people"
+role = "index"
+share_of = "Tot_Pop"
+table = "B01001"
+[field.cells]
+"Under 5 years" = [3, 27]
+"5 to 9 years" = [4, 28]
+"10 to 14 years" = [5, 29]
+"15 to 17 years" = [6, 30]
+
+# The guide says "over 65". ACS age groups start at 65, so people aged 65 are included.
+[[field]]
+layer = "block_groups"
+name = "F65_Plus_Pop"
+meaning = "Population 65 and over"
+unit = "people"
+role = "index"
+share_of = "Tot_Pop"
+table = "B01001"
+[field.cells]
+"65 and 66 years" = [20, 44]
+"67 to 69 years" = [21, 45]
+"70 to 74 years" = [22, 46]
+"75 to 79 years" = [23, 47]
+"80 to 84 years" = [24, 48]
+"85 years and over" = [25, 49]
+
+[[field]]
+layer = "block_groups"
+name = "LowIncHH"
+meaning = "Low-income households: income below the poverty line"
+unit = "households"
+role = "index"
+share_of = "Tot_HH"
+table = "B17017"
+cells = { "Income in the past 12 months below poverty level:" = [2] }
+
+[[field]]
+layer = "block_groups"
+name = "ZeroVehHH"
+meaning = "Zero-car households"
+unit = "households"
+role = "index"
+share_of = "Tot_HH"
+table = "B25044"
+cells = { "No vehicle available" = [3, 10] }
+
+
+# ---------- Block groups: kept for later use ----------
+
+[[field]]
+layer = "block_groups"
+name = "Pop_5Plus"
+meaning = "Population 5 years and over"
+unit = "people"
+role = "reference"
+table = "B16004"
+cells = { "Total:" = [1] }
+
+[[field]]
+layer = "block_groups"
+name = "LEP_Pop"
+meaning = "People 5 and over who speak English less than very well"
+unit = "people"
+role = "reference"
+share_of = "Pop_5Plus"
+table = "B16004"
+[field.cells]
+'Speak English "well"' = [6, 11, 16, 21, 28, 33, 38, 43, 50, 55, 60, 65]
+'Speak English "not well"' = [7, 12, 17, 22, 29, 34, 39, 44, 51, 56, 61, 66]
+'Speak English "not at all"' = [8, 13, 18, 23, 30, 35, 40, 45, 52, 57, 62, 67]
+
+[[field]]
+layer = "block_groups"
+name = "Pop_PovStatus"
+meaning = "People whose poverty status is determined"
+unit = "people"
+role = "reference"
+table = "C17002"
+cells = { "Total:" = [1] }
+
+# Other low-income thresholds. Each step adds one more line to the step before it.
+[[threshold]]
+layer = "block_groups"
+unit = "people"
+share_of = "Pop_PovStatus"
+table = "C17002"
+steps = [
+  { name = "Pop_Under_50Pov", meaning = "People below 50% of the poverty line", label = "Under .50", line = 2 },
+  { name = "Pop_Under_100Pov", meaning = "People below the poverty line", label = ".50 to .99", line = 3 },
+  { name = "Pop_Under_125Pov", meaning = "People below 125% of the poverty line", label = "1.00 to 1.24", line = 4 },
+  { name = "Pop_Under_150Pov", meaning = "People below 150% of the poverty line", label = "1.25 to 1.49", line = 5 },
+  { name = "Pop_Under_185Pov", meaning = "People below 185% of the poverty line", label = "1.50 to 1.84", line = 6 },
+  { name = "Pop_Under_200Pov", meaning = "People below 200% of the poverty line", label = "1.85 to 1.99", line = 7 },
+]
+
+[[threshold]]
+layer = "block_groups"
+unit = "households"
+share_of = "Tot_HH"
+table = "B19001"
+steps = [
+  { name = "HH_Under_10K", meaning = "Households with income under $10,000", label = "Less than $10,000", line = 2 },
+  { name = "HH_Under_15K", meaning = "Households with income under $15,000", label = "$10,000 to $14,999", line = 3 },
+  { name = "HH_Under_20K", meaning = "Households with income under $20,000", label = "$15,000 to $19,999", line = 4 },
+  { name = "HH_Under_25K", meaning = "Households with income under $25,000", label = "$20,000 to $24,999", line = 5 },
+  { name = "HH_Under_30K", meaning = "Households with income under $30,000", label = "$25,000 to $29,999", line = 6 },
+  { name = "HH_Under_35K", meaning = "Households with income under $35,000", label = "$30,000 to $34,999", line = 7 },
+  { name = "HH_Under_40K", meaning = "Households with income under $40,000", label = "$35,000 to $39,999", line = 8 },
+  { name = "HH_Under_45K", meaning = "Households with income under $45,000", label = "$40,000 to $44,999", line = 9 },
+  { name = "HH_Under_50K", meaning = "Households with income under $50,000", label = "$45,000 to $49,999", line = 10 },
+  { name = "HH_Under_60K", meaning = "Households with income under $60,000", label = "$50,000 to $59,999", line = 11 },
+  { name = "HH_Under_75K", meaning = "Households with income under $75,000", label = "$60,000 to $74,999", line = 12 },
+  { name = "HH_Under_100K", meaning = "Households with income under $100,000", label = "$75,000 to $99,999", line = 13 },
+  { name = "HH_Under_125K", meaning = "Households with income under $125,000", label = "$100,000 to $124,999", line = 14 },
+  { name = "HH_Under_150K", meaning = "Households with income under $150,000", label = "$125,000 to $149,999", line = 15 },
+  { name = "HH_Under_200K", meaning = "Households with income under $200,000", label = "$150,000 to $199,999", line = 16 },
+]
+
+
+# ---------- Tracts: inputs named in the user guide ----------
+
+[[field]]
+layer = "tracts"
+name = "Tot_HH"
+meaning = "Total households"
+unit = "households"
+role = "index"
+table = "B22010"
+cells = { "Total:" = [1] }
+
+[[field]]
+layer = "tracts"
+name = "Disabled_HH"
+meaning = "Households with at least one person with a disability"
+unit = "households"
+role = "index"
+share_of = "Tot_HH"
+table = "B22010"
+cells = { "Households with 1 or more persons with a disability" = [3, 6] }
+
+
+# ---------- Tracts: kept for later use ----------
+
+[[field]]
+layer = "tracts"
+name = "Pop_Civilian"
+meaning = "Civilian population living outside institutions"
+unit = "people"
+role = "reference"
+table = "B18101"
+cells = { "Total:" = [1] }
+
+[[field]]
+layer = "tracts"
+name = "Disabled_Pop"
+meaning = "People with a disability"
+unit = "people"
+role = "reference"
+share_of = "Pop_Civilian"
+table = "B18101"
+cells = { "With a disability" = [4, 7, 10, 13, 16, 19, 23, 26, 29, 32, 35, 38] }

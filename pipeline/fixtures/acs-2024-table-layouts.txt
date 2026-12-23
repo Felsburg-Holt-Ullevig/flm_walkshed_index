@@ -1,0 +1,307 @@
+Table ID|Line|Indent|Unique ID|Label|Title|Universe|Type
+B01001|1.0|0|B01001_001|Total:|Sex by Age|Total population|int
+B01001|2.0|1|B01001_002|Male:|Sex by Age|Total population|int
+B01001|3.0|2|B01001_003|Under 5 years|Sex by Age|Total population|int
+B01001|4.0|2|B01001_004|5 to 9 years|Sex by Age|Total population|int
+B01001|5.0|2|B01001_005|10 to 14 years|Sex by Age|Total population|int
+B01001|6.0|2|B01001_006|15 to 17 years|Sex by Age|Total population|int
+B01001|7.0|2|B01001_007|18 and 19 years|Sex by Age|Total population|int
+B01001|8.0|2|B01001_008|20 years|Sex by Age|Total population|int
+B01001|9.0|2|B01001_009|21 years|Sex by Age|Total population|int
+B01001|10.0|2|B01001_010|22 to 24 years|Sex by Age|Total population|int
+B01001|11.0|2|B01001_011|25 to 29 years|Sex by Age|Total population|int
+B01001|12.0|2|B01001_012|30 to 34 years|Sex by Age|Total population|int
+B01001|13.0|2|B01001_013|35 to 39 years|Sex by Age|Total population|int
+B01001|14.0|2|B01001_014|40 to 44 years|Sex by Age|Total population|int
+B01001|15.0|2|B01001_015|45 to 49 years|Sex by Age|Total population|int
+B01001|16.0|2|B01001_016|50 to 54 years|Sex by Age|Total population|int
+B01001|17.0|2|B01001_017|55 to 59 years|Sex by Age|Total population|int
+B01001|18.0|2|B01001_018|60 and 61 years|Sex by Age|Total population|int
+B01001|19.0|2|B01001_019|62 to 64 years|Sex by Age|Total population|int
+B01001|20.0|2|B01001_020|65 and 66 years|Sex by Age|Total population|int
+B01001|21.0|2|B01001_021|67 to 69 years|Sex by Age|Total population|int
+B01001|22.0|2|B01001_022|70 to 74 years|Sex by Age|Total population|int
+B01001|23.0|2|B01001_023|75 to 79 years|Sex by Age|Total population|int
+B01001|24.0|2|B01001_024|80 to 84 years|Sex by Age|Total population|int
+B01001|25.0|2|B01001_025|85 years and over|Sex by Age|Total population|int
+B01001|26.0|1|B01001_026|Female:|Sex by Age|Total population|int
+B01001|27.0|2|B01001_027|Under 5 years|Sex by Age|Total population|int
+B01001|28.0|2|B01001_028|5 to 9 years|Sex by Age|Total population|int
+B01001|29.0|2|B01001_029|10 to 14 years|Sex by Age|Total population|int
+B01001|30.0|2|B01001_030|15 to 17 years|Sex by Age|Total population|int
+B01001|31.0|2|B01001_031|18 and 19 years|Sex by Age|Total population|int
+B01001|32.0|2|B01001_032|20 years|Sex by Age|Total population|int
+B01001|33.0|2|B01001_033|21 years|Sex by Age|Total population|int
+B01001|34.0|2|B01001_034|22 to 24 years|Sex by Age|Total population|int
+B01001|35.0|2|B01001_035|25 to 29 years|Sex by Age|Total population|int
+B01001|36.0|2|B01001_036|30 to 34 years|Sex by Age|Total population|int
+B01001|37.0|2|B01001_037|35 to 39 years|Sex by Age|Total population|int
+B01001|38.0|2|B01001_038|40 to 44 years|Sex by Age|Total population|int
+B01001|39.0|2|B01001_039|45 to 49 years|Sex by Age|Total population|int
+B01001|40.0|2|B01001_040|50 to 54 years|Sex by Age|Total population|int
+B01001|41.0|2|B01001_041|55 to 59 years|Sex by Age|Total population|int
+B01001|42.0|2|B01001_042|60 and 61 years|Sex by Age|Total population|int
+B01001|43.0|2|B01001_043|62 to 64 years|Sex by Age|Total population|int
+B01001|44.0|2|B01001_044|65 and 66 years|Sex by Age|Total population|int
+B01001|45.0|2|B01001_045|67 to 69 years|Sex by Age|Total population|int
+B01001|46.0|2|B01001_046|70 to 74 years|Sex by Age|Total population|int
+B01001|47.0|2|B01001_047|75 to 79 years|Sex by Age|Total population|int
+B01001|48.0|2|B01001_048|80 to 84 years|Sex by Age|Total population|int
+B01001|49.0|2|B01001_049|85 years and over|Sex by Age|Total population|int
+B01003|1.0|0|B01003_001|Total|Total Population|Total population|int
+B03002|1.0|0|B03002_001|Total:|Hispanic or Latino Origin by Race|Total population|int
+B03002|2.0|1|B03002_002|Not Hispanic or Latino:|Hispanic or Latino Origin by Race|Total population|int
+B03002|3.0|2|B03002_003|White alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|4.0|2|B03002_004|Black or African American alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|5.0|2|B03002_005|American Indian and Alaska Native alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|6.0|2|B03002_006|Asian alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|7.0|2|B03002_007|Native Hawaiian and Other Pacific Islander alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|8.0|2|B03002_008|Some other race alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|9.0|2|B03002_009|Two or more races:|Hispanic or Latino Origin by Race|Total population|int
+B03002|10.0|3|B03002_010|Two races including Some other race|Hispanic or Latino Origin by Race|Total population|int
+B03002|11.0|3|B03002_011|Two races excluding Some other race, and three or more races|Hispanic or Latino Origin by Race|Total population|int
+B03002|12.0|1|B03002_012|Hispanic or Latino:|Hispanic or Latino Origin by Race|Total population|int
+B03002|13.0|2|B03002_013|White alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|14.0|2|B03002_014|Black or African American alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|15.0|2|B03002_015|American Indian and Alaska Native alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|16.0|2|B03002_016|Asian alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|17.0|2|B03002_017|Native Hawaiian and Other Pacific Islander alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|18.0|2|B03002_018|Some other race alone|Hispanic or Latino Origin by Race|Total population|int
+B03002|19.0|2|B03002_019|Two or more races:|Hispanic or Latino Origin by Race|Total population|int
+B03002|20.0|3|B03002_020|Two races including Some other race|Hispanic or Latino Origin by Race|Total population|int
+B03002|21.0|3|B03002_021|Two races excluding Some other race, and three or more races|Hispanic or Latino Origin by Race|Total population|int
+B11001|1.0|0|B11001_001|Total:|Household Type (Including Living Alone)|Households|int
+B11001|2.0|1|B11001_002|Family households:|Household Type (Including Living Alone)|Households|int
+B11001|3.0|2|B11001_003|Married-couple family|Household Type (Including Living Alone)|Households|int
+B11001|4.0|2|B11001_004|Other family:|Household Type (Including Living Alone)|Households|int
+B11001|5.0|3|B11001_005|Male householder, no spouse present|Household Type (Including Living Alone)|Households|int
+B11001|6.0|3|B11001_006|Female householder, no spouse present|Household Type (Including Living Alone)|Households|int
+B11001|7.0|1|B11001_007|Nonfamily households:|Household Type (Including Living Alone)|Households|int
+B11001|8.0|2|B11001_008|Householder living alone|Household Type (Including Living Alone)|Households|int
+B11001|9.0|2|B11001_009|Householder not living alone|Household Type (Including Living Alone)|Households|int
+B16004|1.0|0|B16004_001|Total:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|2.0|1|B16004_002|5 to 17 years:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|3.0|2|B16004_003|Speak only English|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|4.0|2|B16004_004|Speak Spanish:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|5.0|3|B16004_005|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|6.0|3|B16004_006|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|7.0|3|B16004_007|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|8.0|3|B16004_008|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|9.0|2|B16004_009|Speak other Indo-European languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|10.0|3|B16004_010|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|11.0|3|B16004_011|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|12.0|3|B16004_012|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|13.0|3|B16004_013|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|14.0|2|B16004_014|Speak Asian and Pacific Island languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|15.0|3|B16004_015|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|16.0|3|B16004_016|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|17.0|3|B16004_017|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|18.0|3|B16004_018|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|19.0|2|B16004_019|Speak other languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|20.0|3|B16004_020|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|21.0|3|B16004_021|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|22.0|3|B16004_022|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|23.0|3|B16004_023|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|24.0|1|B16004_024|18 to 64 years:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|25.0|2|B16004_025|Speak only English|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|26.0|2|B16004_026|Speak Spanish:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|27.0|3|B16004_027|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|28.0|3|B16004_028|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|29.0|3|B16004_029|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|30.0|3|B16004_030|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|31.0|2|B16004_031|Speak other Indo-European languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|32.0|3|B16004_032|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|33.0|3|B16004_033|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|34.0|3|B16004_034|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|35.0|3|B16004_035|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|36.0|2|B16004_036|Speak Asian and Pacific Island languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|37.0|3|B16004_037|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|38.0|3|B16004_038|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|39.0|3|B16004_039|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|40.0|3|B16004_040|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|41.0|2|B16004_041|Speak other languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|42.0|3|B16004_042|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|43.0|3|B16004_043|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|44.0|3|B16004_044|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|45.0|3|B16004_045|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|46.0|1|B16004_046|65 years and over:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|47.0|2|B16004_047|Speak only English|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|48.0|2|B16004_048|Speak Spanish:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|49.0|3|B16004_049|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|50.0|3|B16004_050|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|51.0|3|B16004_051|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|52.0|3|B16004_052|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|53.0|2|B16004_053|Speak other Indo-European languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|54.0|3|B16004_054|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|55.0|3|B16004_055|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|56.0|3|B16004_056|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|57.0|3|B16004_057|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|58.0|2|B16004_058|Speak Asian and Pacific Island languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|59.0|3|B16004_059|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|60.0|3|B16004_060|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|61.0|3|B16004_061|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|62.0|3|B16004_062|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|63.0|2|B16004_063|Speak other languages:|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|64.0|3|B16004_064|Speak English "very well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|65.0|3|B16004_065|Speak English "well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|66.0|3|B16004_066|Speak English "not well"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B16004|67.0|3|B16004_067|Speak English "not at all"|Age by Language Spoken at Home by Ability to Speak English for the Population 5 Years and Over|Population 5 years and over|int
+B17017|1.0|0|B17017_001|Total:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|2.0|1|B17017_002|Income in the past 12 months below poverty level:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|3.0|2|B17017_003|Family households:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|4.0|3|B17017_004|Married-couple family:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|5.0|4|B17017_005|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|6.0|4|B17017_006|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|7.0|4|B17017_007|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|8.0|4|B17017_008|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|9.0|3|B17017_009|Other family:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|10.0|4|B17017_010|Male householder, no spouse present:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|11.0|5|B17017_011|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|12.0|5|B17017_012|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|13.0|5|B17017_013|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|14.0|5|B17017_014|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|15.0|4|B17017_015|Female householder, no spouse present:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|16.0|5|B17017_016|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|17.0|5|B17017_017|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|18.0|5|B17017_018|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|19.0|5|B17017_019|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|20.0|2|B17017_020|Nonfamily households:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|21.0|3|B17017_021|Male householder:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|22.0|4|B17017_022|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|23.0|4|B17017_023|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|24.0|4|B17017_024|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|25.0|4|B17017_025|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|26.0|3|B17017_026|Female householder:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|27.0|4|B17017_027|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|28.0|4|B17017_028|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|29.0|4|B17017_029|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|30.0|4|B17017_030|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|31.0|1|B17017_031|Income in the past 12 months at or above poverty level:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|32.0|2|B17017_032|Family households:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|33.0|3|B17017_033|Married-couple family:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|34.0|4|B17017_034|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|35.0|4|B17017_035|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|36.0|4|B17017_036|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|37.0|4|B17017_037|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|38.0|3|B17017_038|Other family:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|39.0|4|B17017_039|Male householder, no spouse present:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|40.0|5|B17017_040|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|41.0|5|B17017_041|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|42.0|5|B17017_042|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|43.0|5|B17017_043|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|44.0|4|B17017_044|Female householder, no spouse present:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|45.0|5|B17017_045|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|46.0|5|B17017_046|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|47.0|5|B17017_047|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|48.0|5|B17017_048|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|49.0|2|B17017_049|Nonfamily households:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|50.0|3|B17017_050|Male householder:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|51.0|4|B17017_051|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|52.0|4|B17017_052|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|53.0|4|B17017_053|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|54.0|4|B17017_054|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|55.0|3|B17017_055|Female householder:|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|56.0|4|B17017_056|Householder under 25 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|57.0|4|B17017_057|Householder 25 to 44 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|58.0|4|B17017_058|Householder 45 to 64 years|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B17017|59.0|4|B17017_059|Householder 65 years and over|Poverty Status in the Past 12 Months by Household Type by Age of Householder|Households|int
+B18101|1.0|0|B18101_001|Total:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|2.0|1|B18101_002|Male:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|3.0|2|B18101_003|Under 5 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|4.0|3|B18101_004|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|5.0|3|B18101_005|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|6.0|2|B18101_006|5 to 17 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|7.0|3|B18101_007|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|8.0|3|B18101_008|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|9.0|2|B18101_009|18 to 34 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|10.0|3|B18101_010|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|11.0|3|B18101_011|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|12.0|2|B18101_012|35 to 64 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|13.0|3|B18101_013|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|14.0|3|B18101_014|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|15.0|2|B18101_015|65 to 74 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|16.0|3|B18101_016|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|17.0|3|B18101_017|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|18.0|2|B18101_018|75 years and over:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|19.0|3|B18101_019|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|20.0|3|B18101_020|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|21.0|1|B18101_021|Female:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|22.0|2|B18101_022|Under 5 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|23.0|3|B18101_023|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|24.0|3|B18101_024|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|25.0|2|B18101_025|5 to 17 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|26.0|3|B18101_026|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|27.0|3|B18101_027|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|28.0|2|B18101_028|18 to 34 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|29.0|3|B18101_029|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|30.0|3|B18101_030|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|31.0|2|B18101_031|35 to 64 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|32.0|3|B18101_032|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|33.0|3|B18101_033|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|34.0|2|B18101_034|65 to 74 years:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|35.0|3|B18101_035|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|36.0|3|B18101_036|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|37.0|2|B18101_037|75 years and over:|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|38.0|3|B18101_038|With a disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B18101|39.0|3|B18101_039|No disability|Sex by Age by Disability Status|Civilian noninstitutionalized population|int
+B19001|1.0|0|B19001_001|Total:|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|2.0|1|B19001_002|Less than $10,000|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|3.0|1|B19001_003|$10,000 to $14,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|4.0|1|B19001_004|$15,000 to $19,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|5.0|1|B19001_005|$20,000 to $24,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|6.0|1|B19001_006|$25,000 to $29,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|7.0|1|B19001_007|$30,000 to $34,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|8.0|1|B19001_008|$35,000 to $39,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|9.0|1|B19001_009|$40,000 to $44,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|10.0|1|B19001_010|$45,000 to $49,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|11.0|1|B19001_011|$50,000 to $59,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|12.0|1|B19001_012|$60,000 to $74,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|13.0|1|B19001_013|$75,000 to $99,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|14.0|1|B19001_014|$100,000 to $124,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|15.0|1|B19001_015|$125,000 to $149,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|16.0|1|B19001_016|$150,000 to $199,999|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B19001|17.0|1|B19001_017|$200,000 or more|Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)|Households|int
+B22010|1.0|0|B22010_001|Total:|Receipt of Food Stamps/SNAP in the Past 12 Months by Disability Status for Households|Households|int
+B22010|2.0|1|B22010_002|Household received Food Stamps/SNAP in the past 12 months:|Receipt of Food Stamps/SNAP in the Past 12 Months by Disability Status for Households|Households|int
+B22010|3.0|2|B22010_003|Households with 1 or more persons with a disability|Receipt of Food Stamps/SNAP in the Past 12 Months by Disability Status for Households|Households|int
+B22010|4.0|2|B22010_004|Households with no persons with a disability|Receipt of Food Stamps/SNAP in the Past 12 Months by Disability Status for Households|Households|int
+B22010|5.0|1|B22010_005|Household did not receive Food Stamps/SNAP in the past 12 months:|Receipt of Food Stamps/SNAP in the Past 12 Months by Disability Status for Households|Households|int
+B22010|6.0|2|B22010_006|Households with 1 or more persons with a disability|Receipt of Food Stamps/SNAP in the Past 12 Months by Disability Status for Households|Households|int
+B22010|7.0|2|B22010_007|Households with no persons with a disability|Receipt of Food Stamps/SNAP in the Past 12 Months by Disability Status for Households|Households|int
+B25044|1.0|0|B25044_001|Total:|Tenure by Vehicles Available|Occupied housing units|int
+B25044|2.0|1|B25044_002|Owner occupied:|Tenure by Vehicles Available|Occupied housing units|int
+B25044|3.0|2|B25044_003|No vehicle available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|4.0|2|B25044_004|1 vehicle available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|5.0|2|B25044_005|2 vehicles available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|6.0|2|B25044_006|3 vehicles available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|7.0|2|B25044_007|4 vehicles available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|8.0|2|B25044_008|5 or more vehicles available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|9.0|1|B25044_009|Renter occupied:|Tenure by Vehicles Available|Occupied housing units|int
+B25044|10.0|2|B25044_010|No vehicle available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|11.0|2|B25044_011|1 vehicle available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|12.0|2|B25044_012|2 vehicles available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|13.0|2|B25044_013|3 vehicles available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|14.0|2|B25044_014|4 vehicles available|Tenure by Vehicles Available|Occupied housing units|int
+B25044|15.0|2|B25044_015|5 or more vehicles available|Tenure by Vehicles Available|Occupied housing units|int
+C16002|1.0|0|C16002_001|Total:|Household Language by Household Limited English Speaking Status|Households|int
+C16002|2.0|1|C16002_002|English only|Household Language by Household Limited English Speaking Status|Households|int
+C16002|3.0|1|C16002_003|Spanish:|Household Language by Household Limited English Speaking Status|Households|int
+C16002|4.0|2|C16002_004|Limited English speaking household|Household Language by Household Limited English Speaking Status|Households|int
+C16002|5.0|2|C16002_005|Not a limited English speaking household|Household Language by Household Limited English Speaking Status|Households|int
+C16002|6.0|1|C16002_006|Other Indo-European languages:|Household Language by Household Limited English Speaking Status|Households|int
+C16002|7.0|2|C16002_007|Limited English speaking household|Household Language by Household Limited English Speaking Status|Households|int
+C16002|8.0|2|C16002_008|Not a limited English speaking household|Household Language by Household Limited English Speaking Status|Households|int
+C16002|9.0|1|C16002_009|Asian and Pacific Island languages:|Household Language by Household Limited English Speaking Status|Households|int
+C16002|10.0|2|C16002_010|Limited English speaking household|Household Language by Household Limited English Speaking Status|Households|int
+C16002|11.0|2|C16002_011|Not a limited English speaking household|Household Language by Household Limited English Speaking Status|Households|int
+C16002|12.0|1|C16002_012|Other languages:|Household Language by Household Limited English Speaking Status|Households|int
+C16002|13.0|2|C16002_013|Limited English speaking household|Household Language by Household Limited English Speaking Status|Households|int
+C16002|14.0|2|C16002_014|Not a limited English speaking household|Household Language by Household Limited English Speaking Status|Households|int
+C17002|1.0|0|C17002_001|Total:|Ratio of Income to Poverty Level in the Past 12 Months|Population for whom poverty status is determined|int
+C17002|2.0|1|C17002_002|Under .50|Ratio of Income to Poverty Level in the Past 12 Months|Population for whom poverty status is determined|int
+C17002|3.0|1|C17002_003|.50 to .99|Ratio of Income to Poverty Level in the Past 12 Months|Population for whom poverty status is determined|int
+C17002|4.0|1|C17002_004|1.00 to 1.24|Ratio of Income to Poverty Level in the Past 12 Months|Population for whom poverty status is determined|int
+C17002|5.0|1|C17002_005|1.25 to 1.49|Ratio of Income to Poverty Level in the Past 12 Months|Population for whom poverty status is determined|int
+C17002|6.0|1|C17002_006|1.50 to 1.84|Ratio of Income to Poverty Level in the Past 12 Months|Population for whom poverty status is determined|int
+C17002|7.0|1|C17002_007|1.85 to 1.99|Ratio of Income to Poverty Level in the Past 12 Months|Population for whom poverty status is determined|int
+C17002|8.0|1|C17002_008|2.00 and over|Ratio of Income to Poverty Level in the Past 12 Months|Population for whom poverty status is determined|int

@@ -49,6 +49,17 @@ profile, GIS export, driveway and vehicle-access pruning, and tagged compact
 output. Use this guide to resume local Larimer GIS work. The county profile
 is an experiment alongside the default policy 0.3.
 
+## Census layers for the walkshed index
+
+One script downloads the Census data for the index and combines it into one GeoPackage with block group, tract and job layers. It needs no API key. By default it uses the newest year that every source has published.
+
+```powershell
+& .\.venv\Scripts\python.exe pipeline\tools\build_census_layers.py --list-years
+& .\.venv\Scripts\python.exe pipeline\tools\build_census_layers.py
+```
+
+The [Census layers guide](census-layers.md) covers year selection, field definitions, checks and outputs. This script is separate from the `census-sample` experiment below.
+
 ## Experimental regional routing diagnostic
 
 Task 4.4 adds the local `pipeline/tools/run_regional_routing.py` command. Its ignored handoff and closeout are under `docs/planning/2026-11-02/`; the output contains a GeoPackage, a JSON run report, and common-core difference tables. To prepare an expanded extract and graph, then compare it with the accepted original graph, use the two commands below with the run IDs recorded in the active handoff:

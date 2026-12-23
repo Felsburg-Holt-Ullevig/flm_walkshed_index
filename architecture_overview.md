@@ -71,6 +71,7 @@ src/adapters/                bounded package loading, shared schema validation, 
 pipeline/src/flm_pipeline/   source inspection, GIS smoke, source inventory, extraction/export, KMZ inspection, pedestrian classification/audit, directed graph assembly, and fixed-grid walk-tile export/verification
 pipeline/tools/package_network.py   offline schema/content/GIS validation, synthetic package generation, and supervised local frozen-graph packaging
 pipeline/tools/build_walk_tiles.py  offline fixed-grid tile build from the accepted Denver package, with independent reopened-output checks
+pipeline/tools/build_census_layers.py  offline Census and LEHD download, checks and GeoPackage with block group, tract and job layers
 pipeline/tests/              Python config/runtime/GIS/inventory/extraction/export/supervisor/pedestrian-policy/graph tests
 data/                        small-fixture/catalog policy documented; datasets pending
 ```

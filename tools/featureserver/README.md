@@ -8,7 +8,8 @@ Skip when: Working on code that does not use a local GeoPackage.
 A small program that lets the app read street lines from a GeoPackage file
 (`.gpkg`) on your own computer. It answers the same kind of web requests as an
 ArcGIS "FeatureServer", so the app can treat your file like an online street
-service. It can also serve point and polygon layers.
+service. It can also serve point and polygon layers, such as the
+[Census layers](../../pipeline/census-layers.md).
 
 - **Read-only.** It never changes your file and never creates files in its
   folder.
