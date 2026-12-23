@@ -46,33 +46,38 @@ To compare years, run the command once for each year. The years appear in the fi
 
 ## Index fields
 
-These are the Census inputs listed in the CDOT Walkshed Index Tool user guide. [`census-layers.toml`](config/census-layers.toml) holds the exact definitions.
+These are the counts for the index, and the totals that go with them. They follow the CDOT Walkshed Index Tool user guide, except that limited English and disability count people, not households. [`census-layers.toml`](config/census-layers.toml) holds the exact definitions.
 
 | Layer | Field | Counts | Table and lines |
 |---|---|---|---|
 | `block_groups` | `Tot_Pop` | People | B01003 line 1 |
 | `block_groups` | `Tot_HH` | Households | B11001 line 1 |
 | `block_groups` | `Min_Pop` | People other than White alone, not Hispanic or Latino | B03002 lines 4–9 and 12 |
-| `block_groups` | `LEP_HH` | Limited English-speaking households | C16002 lines 4, 7, 10 and 13 |
+| `block_groups` | `Pop_5Plus` | People 5 and over, the total for `LEP_Pop` | B16004 line 1 |
+| `block_groups` | `LEP_Pop` | People 5 and over who speak English less than very well | B16004 lines 6–8, 11–13, 16–18, 21–23, 28–30, 33–35, 38–40, 43–45, 50–52, 55–57, 60–62 and 65–67 |
 | `block_groups` | `Und_18_Pop` | People under 18 | B01001 lines 3–6 and 27–30 |
 | `block_groups` | `F65_Plus_Pop` | People 65 and over | B01001 lines 20–25 and 44–49 |
 | `block_groups` | `LowIncHH` | Households with income below the poverty line | B17017 line 2 |
 | `block_groups` | `ZeroVehHH` | Households with no vehicle | B25044 lines 3 and 10 |
-| `tracts` | `Tot_HH` | Households | B22010 line 1 |
-| `tracts` | `Disabled_HH` | Households with at least one person with a disability | B22010 lines 3 and 6 |
+| `tracts` | `Pop_Civilian` | Civilians living outside institutions, the total for `Disabled_Pop` | B18101 line 1 |
+| `tracts` | `Disabled_Pop` | People with a disability | B18101 lines 4, 7, 10, 13, 16, 19, 23, 26, 29, 32, 35 and 38 |
 | `job_blocks` | `Jobs` | Jobs by place of work | LODES workplace file, `C000` |
 
 The user guide says "over 65". ACS age groups start at 65, so people aged 65 are included.
 
-### Differences from decision 0013
+### Where the user guide and decision 0013 differ
 
-[Decision 0013](../docs/decisions/0013-census-indicator-definitions-and-deferred-methods.md) accepted other definitions for three indicators. This script does not change that decision. It stores both counts, so either one can be scored once the project lead chooses.
+The user guide and [decision 0013](../docs/decisions/0013-census-indicator-definitions-and-deferred-methods.md) define three indicators differently. The layers store both counts.
 
-| Indicator | User guide (index field) | Decision 0013 (also stored) |
+| Indicator | Index field | Also stored |
 |---|---|---|
-| Low income | `LowIncHH`: households below the poverty line, of `Tot_HH` | `Pop_Under_200Pov`: people below 200% of the poverty line, of `Pop_PovStatus` |
-| Limited English | `LEP_HH`: limited English-speaking households, of `Tot_HH` | `LEP_Pop`: people aged 5 and over who speak English less than very well, of `Pop_5Plus` |
-| Disability | `Disabled_HH`: households with at least one person with a disability, of `Tot_HH` in `tracts` | `Disabled_Pop`: people with a disability, of `Pop_Civilian` in `tracts` |
+| Low income | User guide: `LowIncHH`, households below the poverty line, of `Tot_HH` | Decision 0013: `Pop_Under_200Pov`, people below 200% of the poverty line, of `Pop_PovStatus` |
+| Limited English | Decision 0013: `LEP_Pop`, people 5 and over who speak English less than very well, of `Pop_5Plus` | User guide: `LEP_HH`, limited English-speaking households, of `Tot_HH` |
+| Disability | Decision 0013: `Disabled_Pop`, people with a disability, of `Pop_Civilian` | User guide: `Disabled_HH`, households with at least one person with a disability, of `Tot_HH` in `tracts` |
+
+Counting people for limited English and disability also matches the results of the original tool. Low income still differs from decision 0013. This script does not change that decision, and the project lead has not yet approved what is scored.
+
+Decision 0013 defines percentages, while the original tool scores the counts themselves. The layers hold the counts and their totals, so either can be calculated.
 
 Minority population, people 65 and over, and zero-vehicle households count the same groups in both. Decision 0013 does not cover people under 18 or jobs. Its population density can be calculated from `Tot_Pop` and `ALAND`.
 
@@ -86,7 +91,7 @@ Minority population, people 65 and over, and zero-vehicle households count the s
 ## Using the counts
 
 - Method A1 in the [allocation specification](spatial-allocation-spec.md) estimates a count inside a walkshed: multiply the count by the overlapping area divided by `Area_SqFt`. Measure the overlap in EPSG:26913 too. The method is still experimental.
-- Add counts first, then divide for a percentage. Divide disability counts by the totals in `tracts`.
+- For a percentage, add the counts first, then divide by the matching total. The `share_of` column in `field-dictionary.csv` names the total for each field.
 - An empty count means the Census Bureau published no usable estimate. Do not read it as zero.
 - `job_blocks` leaves out blocks with no jobs. Colorado land that no job block covers has zero jobs in the LEHD file.
 

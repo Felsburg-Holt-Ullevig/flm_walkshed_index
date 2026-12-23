@@ -6,11 +6,11 @@
 # add. The build stops when the selected year prints another label or has another
 # number of lines, so a changed table cannot be read as the wrong count.
 #
-# role = "index"       an input named in the Walkshed Index Tool user guide
-# role = "reference"   kept for later use; not an input
+# role = "index"       a count for the walkshed index, or its matching total
+# role = "reference"   kept for comparison or later use
 # share_of             the field that holds the matching total, for percentages
 
-version = "census-layers-1"
+version = "census-layers-2"
 approval = "Pending: the project lead has not approved these fields for scoring."
 
 # Lines in each table.
@@ -29,7 +29,7 @@ C16002 = 14
 C17002 = 8
 
 
-# ---------- Block groups: inputs named in the user guide ----------
+# ---------- Block groups: for the index ----------
 
 [[field]]
 layer = "block_groups"
@@ -69,13 +69,27 @@ table = "B03002"
 
 [[field]]
 layer = "block_groups"
-name = "LEP_HH"
-meaning = "Households that are limited English-speaking"
-unit = "households"
+name = "Pop_5Plus"
+meaning = "Population 5 years and over"
+unit = "people"
 role = "index"
-share_of = "Tot_HH"
-table = "C16002"
-cells = { "Limited English speaking household" = [4, 7, 10, 13] }
+table = "B16004"
+cells = { "Total:" = [1] }
+
+# The user guide lists households, kept below as LEP_HH. The index counts people, which
+# matches decision 0013 and the results of the original tool.
+[[field]]
+layer = "block_groups"
+name = "LEP_Pop"
+meaning = "People 5 and over who speak English less than very well"
+unit = "people"
+role = "index"
+share_of = "Pop_5Plus"
+table = "B16004"
+[field.cells]
+'Speak English "well"' = [6, 11, 16, 21, 28, 33, 38, 43, 50, 55, 60, 65]
+'Speak English "not well"' = [7, 12, 17, 22, 29, 34, 39, 44, 51, 56, 61, 66]
+'Speak English "not at all"' = [8, 13, 18, 23, 30, 35, 40, 45, 52, 57, 62, 67]
 
 [[field]]
 layer = "block_groups"
@@ -129,29 +143,17 @@ table = "B25044"
 cells = { "No vehicle available" = [3, 10] }
 
 
-# ---------- Block groups: kept for later use ----------
+# ---------- Block groups: kept for comparison or later use ----------
 
 [[field]]
 layer = "block_groups"
-name = "Pop_5Plus"
-meaning = "Population 5 years and over"
-unit = "people"
+name = "LEP_HH"
+meaning = "Households that are limited English-speaking"
+unit = "households"
 role = "reference"
-table = "B16004"
-cells = { "Total:" = [1] }
-
-[[field]]
-layer = "block_groups"
-name = "LEP_Pop"
-meaning = "People 5 and over who speak English less than very well"
-unit = "people"
-role = "reference"
-share_of = "Pop_5Plus"
-table = "B16004"
-[field.cells]
-'Speak English "well"' = [6, 11, 16, 21, 28, 33, 38, 43, 50, 55, 60, 65]
-'Speak English "not well"' = [7, 12, 17, 22, 29, 34, 39, 44, 51, 56, 61, 66]
-'Speak English "not at all"' = [8, 13, 18, 23, 30, 35, 40, 45, 52, 57, 62, 67]
+share_of = "Tot_HH"
+table = "C16002"
+cells = { "Limited English speaking household" = [4, 7, 10, 13] }
 
 [[field]]
 layer = "block_groups"
@@ -201,14 +203,38 @@ steps = [
 ]
 
 
-# ---------- Tracts: inputs named in the user guide ----------
+# ---------- Tracts: for the index ----------
+
+[[field]]
+layer = "tracts"
+name = "Pop_Civilian"
+meaning = "Civilian population living outside institutions"
+unit = "people"
+role = "index"
+table = "B18101"
+cells = { "Total:" = [1] }
+
+# The user guide lists households, kept below as Disabled_HH. The index counts people, which
+# matches decision 0013 and the results of the original tool.
+[[field]]
+layer = "tracts"
+name = "Disabled_Pop"
+meaning = "People with a disability"
+unit = "people"
+role = "index"
+share_of = "Pop_Civilian"
+table = "B18101"
+cells = { "With a disability" = [4, 7, 10, 13, 16, 19, 23, 26, 29, 32, 35, 38] }
+
+
+# ---------- Tracts: kept for comparison or later use ----------
 
 [[field]]
 layer = "tracts"
 name = "Tot_HH"
 meaning = "Total households"
 unit = "households"
-role = "index"
+role = "reference"
 table = "B22010"
 cells = { "Total:" = [1] }
 
@@ -217,29 +243,7 @@ layer = "tracts"
 name = "Disabled_HH"
 meaning = "Households with at least one person with a disability"
 unit = "households"
-role = "index"
+role = "reference"
 share_of = "Tot_HH"
 table = "B22010"
 cells = { "Households with 1 or more persons with a disability" = [3, 6] }
-
-
-# ---------- Tracts: kept for later use ----------
-
-[[field]]
-layer = "tracts"
-name = "Pop_Civilian"
-meaning = "Civilian population living outside institutions"
-unit = "people"
-role = "reference"
-table = "B18101"
-cells = { "Total:" = [1] }
-
-[[field]]
-layer = "tracts"
-name = "Disabled_Pop"
-meaning = "People with a disability"
-unit = "people"
-role = "reference"
-share_of = "Pop_Civilian"
-table = "B18101"
-cells = { "With a disability" = [4, 7, 10, 13, 16, 19, 23, 26, 29, 32, 35, 38] }

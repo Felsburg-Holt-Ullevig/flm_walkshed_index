@@ -208,11 +208,15 @@ def test_definitions_use_the_right_lines_of_the_published_tables():
     assert fields["Disabled_Pop"].lines == lines("B18101", lambda label: label == "With a disability")
 
 
-def test_guide_lists_every_index_field_with_its_table():
-    guide = (ROOT / "pipeline" / "census-layers.md").read_text(encoding="utf-8").splitlines()
-    for field in DEFINITIONS.fields:
-        if field.role == "index":
-            assert any(f"`{field.name}`" in line and field.table in line for line in guide), field.name
+def test_guide_lists_exactly_the_index_fields_with_their_table_lines():
+    guide = (ROOT / "pipeline" / "census-layers.md").read_text(encoding="utf-8")
+    section = guide.split("\n## Index fields\n")[1].split("\n#")[0]
+    listed = {}
+    for layer, name, table, text in re.findall(r"^\| `(\w+)` \| `(\w+)` \| [^|]+ \| (\w+) ([^|]+) \|$", section, re.M):
+        ranges = [(int(first), int(last or first)) for first, last in re.findall(r"(\d+)(?:–(\d+))?", text)]
+        listed[layer, name] = (table, [line for first, last in ranges for line in range(first, last + 1)])
+    assert listed.pop(("job_blocks", "Jobs"))[0] == "LODES"
+    assert listed == {(field.layer, field.name): (field.table, field.lines) for field in DEFINITIONS.fields if field.role == "index"}
 
 
 def test_build_joins_counts_and_keeps_missing_values_missing(site, tmp_path):

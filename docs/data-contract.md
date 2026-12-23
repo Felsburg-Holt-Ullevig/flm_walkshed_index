@@ -62,7 +62,7 @@ Task 5.5 implements a separate local Census ingestion path under `pipeline/src/f
 
 ## Census layers for the walkshed index
 
-`pipeline/tools/build_census_layers.py` writes one local GeoPackage with three Colorado polygon layers: `block_groups`, `tracts` and `job_blocks`. Each row has a Census ID, the data years, additive counts and the full polygon area in square feet. An empty count means that no usable estimate was published. [`census-layers.toml`](../pipeline/config/census-layers.toml) defines the ACS fields and is the only list of their table lines. The [guide](../pipeline/census-layers.md) describes the checks and the differences from [decision 0013](decisions/0013-census-indicator-definitions-and-deferred-methods.md). The fields await approval for scoring, and the browser does not read these layers yet.
+`pipeline/tools/build_census_layers.py` writes one local GeoPackage with three Colorado polygon layers: `block_groups`, `tracts` and `job_blocks`. Each row has a Census ID, the data years, additive counts and the full polygon area in square feet. An empty count means that no usable estimate was published. [`census-layers.toml`](../pipeline/config/census-layers.toml) defines the ACS fields and their table lines. The [guide](../pipeline/census-layers.md) describes the checks and where the definitions differ from [decision 0013](decisions/0013-census-indicator-definitions-and-deferred-methods.md). The fields await approval for scoring, and the browser does not read these layers yet.
 
 ## Local allocation measurement boundary
 
