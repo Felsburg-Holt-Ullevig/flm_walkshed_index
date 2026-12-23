@@ -61,7 +61,7 @@ src/adapters/local-search.ts development-only intersection search over a local n
 src/adapters/storage/walkshed-source-store.ts  street-source address kept per browser
 src/domain/walkshed/        pure snapping, graph, shortest-path flood, sampling, contouring and result modules
 src/domain/prefetch-grid.ts fixed square grid used to plan background street downloads
-tools/featureserver/        local read-only FeatureServer for a GeoPackage, fixture builder and 20 server checks (developer tool, not part of the app)
+tools/featureserver/        local read-only FeatureServer for a GeoPackage, fixture builder and 24 server checks (developer tool, not part of the app)
 public/fonts/                self-hosted Noto Sans label glyphs (SIL OFL)
 public/data/                 place-label points built by scripts/build-place-labels.mjs (Census, USGS GNIS, OpenStreetMap)
 public/sw.js                 service worker caching basemap responses between visits and counting basemap traffic (production builds)

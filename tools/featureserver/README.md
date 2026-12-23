@@ -8,7 +8,7 @@ Skip when: Working on code that does not use a local GeoPackage.
 A small program that lets the app read street lines from a GeoPackage file
 (`.gpkg`) on your own computer. It answers the same kind of web requests as an
 ArcGIS "FeatureServer", so the app can treat your file like an online street
-service.
+service. It can also serve point and polygon layers.
 
 - **Read-only.** It never changes your file and never creates files in its
   folder.
@@ -101,14 +101,15 @@ preview on GitHub Pages may be blocked the same way, so use `pnpm dev` (see
 
 ## Test fixture and checks
 
-To build a small test GeoPackage with 18 line edges:
+To build a small test GeoPackage with 18 line edges, their end points and two
+polygons:
 
 ```
 python3 -I tools/featureserver/make_fixture.py <out.gpkg>
 ```
 
-To run the 20 server checks, which build their own fixture in a temporary folder
-and end with `PASS — 20/20 checks passed` when all pass:
+To run the 24 server checks, which build their own fixture in a temporary folder
+and end with `PASS — 24/24 checks passed` when all pass:
 
 ```
 pnpm test:featureserver

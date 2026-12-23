@@ -143,16 +143,26 @@ def _read_wkb(buf, pos):
         (n,) = struct.unpack_from(endian + "I", buf, pos)
         pts, pos = read_points(n, pos + 4)
         return {"type": "LineString", "coordinates": pts}, pos
-    if base == 5:
+    if base == 3:
         (n,) = struct.unpack_from(endian + "I", buf, pos)
         pos += 4
-        lines = []
+        rings = []
+        for _ in range(n):
+            (count,) = struct.unpack_from(endian + "I", buf, pos)
+            pts, pos = read_points(count, pos + 4)
+            rings.append(pts)
+        return {"type": "Polygon", "coordinates": rings}, pos
+    if base in (5, 6):
+        single = "LineString" if base == 5 else "Polygon"
+        (n,) = struct.unpack_from(endian + "I", buf, pos)
+        pos += 4
+        parts = []
         for _ in range(n):
             part, pos = _read_wkb(buf, pos)
-            if part["type"] != "LineString":
+            if part["type"] != single:
                 raise ValueError("unsupported geometry type %d" % code)
-            lines.append(part["coordinates"])
-        return {"type": "MultiLineString", "coordinates": lines}, pos
+            parts.append(part["coordinates"])
+        return {"type": "Multi" + single, "coordinates": parts}, pos
     raise ValueError("unsupported geometry type %d" % code)
 
 

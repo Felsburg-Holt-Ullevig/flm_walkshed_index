@@ -7,7 +7,8 @@ The output path is taken from the command line and is deleted first if it exists
 Parent folders are created. The file is 18 edges on a 3 x 3 node grid, with a few
 deliberate oddities a service export can carry (big-endian blobs, a MultiLineString in
 a LINESTRING column, a header with no envelope, NULL sidewalk fields, and one edge far
-from the grid so the table extent is not just the grid).
+from the grid so the table extent is not just the grid). A third layer holds two
+polygons: one with a hole and one in two parts.
 """
 
 import os
@@ -46,6 +47,28 @@ def wkb_multilinestring(lines, le=True):
     for line in lines:
         out += wkb_linestring(line, le)
     return out
+
+
+def wkb_polygon(rings, le=True):
+    bo = '<' if le else '>'
+    out = struct.pack(bo + 'BII', 1 if le else 0, 3, len(rings))
+    for ring in rings:
+        out += struct.pack(bo + 'I', len(ring))
+        for x, y in ring:
+            out += struct.pack(bo + 'dd', x, y)
+    return out
+
+
+def wkb_multipolygon(polygons, le=True):
+    bo = '<' if le else '>'
+    out = struct.pack(bo + 'BII', 1 if le else 0, 6, len(polygons))
+    for rings in polygons:
+        out += wkb_polygon(rings, le)
+    return out
+
+
+def square(xmin, ymin, xmax, ymax):
+    return [(xmin, ymin), (xmax, ymin), (xmax, ymax), (xmin, ymax), (xmin, ymin)]
 
 
 def bbox(coords):
@@ -92,6 +115,17 @@ def edge_specs():
     specs.append(('f1', 'f2', [[(-108.5, 39.06), (-108.499, 39.061)]], False, True, True))
     specs.append(('g1', 'g2', [[(-104.997, 40.0), (-104.995, 40.002)]], False, True, True))
     return specs
+
+
+# (GEOID, Tot_Pop, polygons, little_endian) for fid 1 and 2.
+AREAS = [
+    # A hole in the middle: a query box inside the hole must not match.
+    ('080010001001', 100, [[square(-105.0, 40.0, -104.99, 40.01),
+                            square(-104.996, 40.004, -104.994, 40.006)]], True),
+    # Two parts, big-endian, no count: a query box between the parts must not match.
+    ('080010001002', None, [[square(-104.98, 40.0, -104.978, 40.002)],
+                            [square(-104.972, 40.0, -104.97, 40.002)]], False),
+]
 
 
 # Attribute values that differ from the defaults, keyed by fid.
@@ -188,15 +222,25 @@ def build(out_path):
             conn.execute('INSERT INTO rtree_pedestrian_edges_geom VALUES (?, ?, ?, ?, ?)',
                          (fid, box[0], box[2], box[1], box[3]))
 
-        conn.execute('INSERT INTO gpkg_extensions VALUES (?, ?, ?, ?, ?)',
-                     ('pedestrian_edges', 'geom', 'gpkg_rtree_index',
-                      'http://www.geopackage.org/spec120/#extension_rtree', 'write-only'))
-        conn.execute('INSERT INTO gpkg_extensions VALUES (?, ?, ?, ?, ?)',
-                     ('pedestrian_nodes', 'geom', 'gpkg_rtree_index',
-                      'http://www.geopackage.org/spec120/#extension_rtree', 'write-only'))
+        conn.execute('CREATE TABLE census_areas (fid INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, '
+                     'geom MULTIPOLYGON, GEOID TEXT, Tot_Pop MEDIUMINT)')
+        conn.execute('CREATE VIRTUAL TABLE rtree_census_areas_geom USING rtree(id, minx, maxx, miny, maxy)')
+        area_boxes = []
+        for fid, (geoid, people, polygons, le) in enumerate(AREAS, start=1):
+            box = bbox([pt for rings in polygons for pt in rings[0]])
+            area_boxes.append(box)
+            wkb = wkb_multipolygon(polygons, le) if len(polygons) > 1 else wkb_polygon(polygons[0], le)
+            conn.execute('INSERT INTO census_areas (fid, geom, GEOID, Tot_Pop) VALUES (?, ?, ?, ?)',
+                         (fid, gpkg_blob(wkb, box, le=le), geoid, people))
+            conn.execute('INSERT INTO rtree_census_areas_geom VALUES (?, ?, ?, ?, ?)',
+                         (fid, box[0], box[2], box[1], box[3]))
 
         for table, geom_type, boxes in (('pedestrian_edges', 'LINESTRING', edge_boxes),
-                                        ('pedestrian_nodes', 'POINT', node_boxes)):
+                                        ('pedestrian_nodes', 'POINT', node_boxes),
+                                        ('census_areas', 'MULTIPOLYGON', area_boxes)):
+            conn.execute('INSERT INTO gpkg_extensions VALUES (?, ?, ?, ?, ?)',
+                         (table, 'geom', 'gpkg_rtree_index',
+                          'http://www.geopackage.org/spec120/#extension_rtree', 'write-only'))
             conn.execute('INSERT INTO gpkg_geometry_columns VALUES (?, ?, ?, ?, ?, ?)',
                          (table, 'geom', geom_type, SRS_ID, 0, 0))
             mx0, my0, mx1, my1 = extent(boxes)

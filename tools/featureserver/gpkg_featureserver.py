@@ -100,6 +100,20 @@ def _line_hits(coords, box):
     return False
 
 
+def _polygon_hits(rings, box):
+    """Does the polygon touch the closed rectangle? Holes count as outside."""
+    if any(_line_hits(ring, box) for ring in rings):
+        return True
+    # No edge touches the box, so the box is wholly inside or wholly outside.
+    x, y = box[0], box[1]
+    inside = False
+    for ring in rings:
+        for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+            if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+                inside = not inside
+    return inside
+
+
 def geometry_intersects(geom, box):
     if geom is None:
         return False
@@ -111,6 +125,10 @@ def geometry_intersects(geom, box):
         return _line_hits(geom["coordinates"], box)
     if t == "MultiLineString":
         return any(_line_hits(part, box) for part in geom["coordinates"])
+    if t == "Polygon":
+        return _polygon_hits(geom["coordinates"], box)
+    if t == "MultiPolygon":
+        return any(_polygon_hits(part, box) for part in geom["coordinates"])
     return False
 
 
@@ -124,16 +142,15 @@ def make_mercator_rounder(resolution):
         return [math.degrees(x / R_EARTH),
                 math.degrees(2 * math.atan(math.exp(y / R_EARTH)) - math.pi / 2)]
 
+    def snap(coords):
+        if coords and isinstance(coords[0], float):
+            return snap_pt(coords)
+        return [snap(part) for part in coords]
+
     def apply(geom):
         if geom is None:
             return None
-        t = geom["type"]
-        c = geom["coordinates"]
-        if t == "Point":
-            return {"type": t, "coordinates": snap_pt(c)}
-        if t == "LineString":
-            return {"type": t, "coordinates": [snap_pt(p) for p in c]}
-        return {"type": t, "coordinates": [[snap_pt(p) for p in part] for part in c]}
+        return {"type": geom["type"], "coordinates": snap(geom["coordinates"])}
     return apply
 
 

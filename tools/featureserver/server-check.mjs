@@ -30,13 +30,16 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const FIXTURE_SCRIPT = path.join(ROOT, 'tools', 'featureserver', 'make_fixture.py');
 const SERVER_SCRIPT = path.join(ROOT, 'tools', 'featureserver', 'gpkg_featureserver.py');
 const SERVICE_PATH = '/arcgis/rest/services/edges_net/FeatureServer';
-const TOTAL = 20;
+const TOTAL = 24;
 const PYTHON = process.env.PYTHON ?? (process.platform === 'win32' ? 'python' : 'python3');
 
 // BOX_A covers fids 1-16 and 18; BOX_B overlaps fid 18's bounding box but not its line.
 const BOX_A = [-105.0011, 39.9989, -104.9939, 40.0031];
 const BOX_B = [-104.9969, 40.0012, -104.9962, 40.0019];
 const ALL_A_IDS = [...Array.from({ length: 16 }, (_, i) => i + 1), 18];
+// Layer 2 holds two polygons. BOX_AREAS covers both.
+const AREAS = 2;
+const BOX_AREAS = [-105.001, 39.999, -104.969, 40.011];
 
 let fixture = '';
 let dir = null;
@@ -111,7 +114,7 @@ async function getJson(url) {
 }
 
 // Extra params override or extend the standard set; the order of the standard set is fixed.
-function query(base, box, offset, extra = {}) {
+function query(base, box, offset, extra = {}, layer = 0) {
   const params = new Map([
     ['where', '1=1'],
     ['geometry', box.join(',')],
@@ -132,7 +135,7 @@ function query(base, box, offset, extra = {}) {
   const qs = [...params]
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join('&');
-  return `${base}/0/query?${qs}`;
+  return `${base}/${layer}/query?${qs}`;
 }
 
 // Follows pages while the server says more follow, exactly as the app's client does.
@@ -463,6 +466,86 @@ async function runChecks() {
         `property keys of fid ${f.id}`,
       );
     }
+  });
+
+  await check('polygon-metadata', async () => {
+    const root = await getJson(`${plain.base}?f=json`);
+    same(root.body.layers[AREAS].name, 'census_areas', 'layers[2].name');
+    const { body } = await getJson(`${plain.base}/${AREAS}?f=json`);
+    same(body.geometryType, 'esriGeometryPolygon', 'geometryType');
+    same(
+      body.fields.find((f) => f.name === 'Tot_Pop')?.type,
+      'esriFieldTypeInteger',
+      'Tot_Pop field type',
+    );
+  });
+
+  await check('polygon-decoding', async () => {
+    const { body } = await getJson(query(plain.base, BOX_AREAS, 0, {}, AREAS));
+    const [hole, twoParts] = body.features;
+    same(hole.geometry.type, 'Polygon', 'fid 1 type');
+    same(
+      hole.geometry.coordinates,
+      [
+        [
+          [-105.0, 40.0],
+          [-104.99, 40.0],
+          [-104.99, 40.01],
+          [-105.0, 40.01],
+          [-105.0, 40.0],
+        ],
+        [
+          [-104.996, 40.004],
+          [-104.994, 40.004],
+          [-104.994, 40.006],
+          [-104.996, 40.006],
+          [-104.996, 40.004],
+        ],
+      ],
+      'fid 1 coordinates',
+    );
+    same(twoParts.geometry.type, 'MultiPolygon', 'fid 2 type');
+    same(
+      twoParts.geometry.coordinates.map((rings) => rings[0][0]),
+      [
+        [-104.98, 40.0],
+        [-104.972, 40.0],
+      ],
+      'fid 2 first corner of each part',
+    );
+    same([hole.properties.Tot_Pop, twoParts.properties.Tot_Pop], [100, null], 'Tot_Pop');
+  });
+
+  await check('polygon-boxes', async () => {
+    const cases = [
+      ['inside a polygon, touching no edge', [-104.999, 40.001, -104.998, 40.002], [1]],
+      ['inside the hole', [-104.9955, 40.0045, -104.9945, 40.0055], []],
+      ['across the edge of the hole', [-104.9965, 40.0045, -104.9955, 40.0055], [1]],
+      ['between two parts', [-104.977, 40.0005, -104.973, 40.0015], []],
+      ['across the edge of a part', [-104.9725, 40.0005, -104.9715, 40.0015], [2]],
+      ['around everything', BOX_AREAS, [1, 2]],
+    ];
+    for (const [name, box, expected] of cases) {
+      const { body } = await getJson(query(plain.base, box, 0, {}, AREAS));
+      same(
+        body.features.map((f) => f.id),
+        expected,
+        `ids for a box ${name}`,
+      );
+    }
+  });
+
+  await check('polygon-mercator', async () => {
+    await withServer(['--mercator-roundtrip'], async (merc) => {
+      const before = await getJson(query(plain.base, BOX_AREAS, 0, {}, AREAS));
+      const after = await getJson(query(merc.base, BOX_AREAS, 0, {}, AREAS));
+      const flat = (r) => r.body.features.flatMap((f) => f.geometry.coordinates.flat(3));
+      const a = flat(before);
+      const b = flat(after);
+      same(b.length, a.length, 'ordinate count');
+      const maxDiff = Math.max(...a.map((value, i) => Math.abs(value - b[i])));
+      expectThat(maxDiff < 1e-8, 'max coordinate difference', String(maxDiff), '< 1e-8');
+    });
   });
 
   await check('loopback-only', async () => {
