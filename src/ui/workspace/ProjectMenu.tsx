@@ -1,38 +1,39 @@
-import { type FocusEvent, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   downloadLocal,
+  MAX_PROJECT_BYTES,
   parseProject,
+  prepareProjectSave,
   safeFilename,
-  serializeProject,
 } from '../../adapters/project-file';
 import type { WorkspaceDocument } from '../../application/workspace-document';
+import { HeaderIcon, HeaderMenu } from './HeaderMenu';
 import { Modal } from './Modal';
 
 export function ProjectMenu({
+  children,
+  rename,
   dirty,
   getProject,
   onSaved,
   onStartOver,
   onOpen,
 }: {
+  children: React.ReactNode;
+  rename: () => void;
   dirty: boolean;
   getProject: () => WorkspaceDocument;
   onSaved: () => void;
   onStartOver: () => void;
   onOpen: (project: WorkspaceDocument) => void;
 }) {
-  const [menu, setMenu] = useState(false);
   const [pending, setPending] = useState<'start-over' | 'open' | null>(null);
   const [opening, setOpening] = useState(false);
   const [candidate, setCandidate] = useState<WorkspaceDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inputsCopy, setInputsCopy] = useState<{ name: string; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
   const cancelPrompt = useRef<HTMLButtonElement>(null);
-  const menuRoot = useRef<HTMLDivElement>(null);
-  const closeIfOutside = (event: FocusEvent) => {
-    if (!menuRoot.current?.contains(event.relatedTarget)) setMenu(false);
-  };
   const readSequence = useRef(0);
   const closeOpen = () => {
     readSequence.current++;
@@ -43,11 +44,18 @@ export function ProjectMenu({
     setError(null);
     try {
       const project = getProject();
-      downloadLocal(`${safeFilename(project.name)}.flm.json`, serializeProject(project));
+      const prepared = prepareProjectSave(project);
+      if (prepared.inputsOnly) {
+        setPending(null);
+        setInputsCopy({ name: safeFilename(project.name), text: prepared.text });
+        return false;
+      }
+      downloadLocal(`${safeFilename(project.name)}.flm.json`, prepared.text);
       onSaved();
       return true;
-    } catch {
-      setError('The project could not be prepared. Your workspace is unchanged.');
+    } catch (cause) {
+      console.warn('Project save failed', cause);
+      setError('Your project could not be saved. Your work is still open.');
       return false;
     }
   };
@@ -61,8 +69,7 @@ export function ProjectMenu({
   };
   const request = (action: 'start-over' | 'open') => {
     setError(null);
-    setMenu(false);
-    trigger.current?.focus();
+
     if (dirty || action === 'start-over') setPending(action);
     else act(action);
   };
@@ -73,69 +80,96 @@ export function ProjectMenu({
     setError(null);
     setCandidate(null);
     try {
-      if (file.size > 20 * 1024 * 1024) throw Error('Project files must be smaller than 20 MB.');
-      const project = parseProject(await file.text());
+      if (file.size > MAX_PROJECT_BYTES)
+        throw Error('Choose a project file that is 20 MB or smaller.');
+      const content = await file.text().catch(() => {
+        throw Error('This file could not be read. Choose the project file again.');
+      });
+      const project = parseProject(content);
       if (request === readSequence.current) setCandidate(project);
     } catch (cause) {
       if (request === readSequence.current)
-        setError(cause instanceof Error ? cause.message : 'Could not open project.');
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : 'Could not open this project. Your current work is still open.',
+        );
     } finally {
       if (request === readSequence.current) setLoading(false);
     }
   };
   const startingOver = pending === 'start-over';
   return (
-    <div className="project-menu" ref={menuRoot}>
-      <span role="status" className="project-save-status">
-        {dirty ? 'Unsaved changes' : ''}
-      </span>
-      <button
-        ref={trigger}
-        type="button"
-        aria-expanded={menu}
-        aria-controls="project-actions"
-        onBlur={closeIfOutside}
-        onClick={() => setMenu(!menu)}
-        onKeyDown={(event) => {
-          if (menu && event.key === 'Escape') {
-            event.stopPropagation();
-            setMenu(false);
-          }
-        }}
-      >
-        Project <span aria-hidden="true">{'\u25be'}</span>
-      </button>
-      {menu && (
-        <fieldset
+    <>
+      <div className="project-menu">
+        <HeaderIcon name="file" />
+        <div className="project-label">
+          {dirty && <span className="project-dirty-dot" aria-hidden="true" />}
+          {children}
+          <span role="status" id="project-save-status" className="project-save-status">
+            {dirty ? 'Unsaved changes' : ''}
+          </span>
+        </div>
+        <HeaderMenu
+          label="Project"
           id="project-actions"
-          className="project-actions"
-          aria-label="Project actions"
-          onBlur={closeIfOutside}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              setMenu(false);
-              trigger.current?.focus();
-            }
-          }}
+          items={[
+            {
+              label: 'Rename',
+              detail: 'Change the project name',
+              icon: 'rename',
+              run: rename,
+            },
+            {
+              label: 'Open',
+              detail: 'Resume work from a saved file',
+              icon: 'open',
+              run: () => request('open'),
+            },
+            {
+              label: 'New',
+              detail: 'Start with an empty map',
+              icon: 'new',
+              run: () => request('start-over'),
+            },
+          ]}
         >
-          <button
-            type="button"
-            onClick={() => {
-              setMenu(false);
-              save();
-              trigger.current?.focus();
-            }}
-          >
-            Save
-          </button>
-          <button type="button" onClick={() => request('open')}>
-            Open
-          </button>
-          <button type="button" onClick={() => request('start-over')}>
-            Start Over
-          </button>
-        </fieldset>
+          {null}
+        </HeaderMenu>
+      </div>
+      <button type="button" className="save-project" disabled={!dirty} onClick={save}>
+        <HeaderIcon name="save" />
+        Save
+      </button>
+      {inputsCopy && (
+        <Modal title="Save project inputs?" onClose={() => setInputsCopy(null)}>
+          <p>The full project exceeds the file limits or contains results that cannot be saved.</p>
+          <p>
+            This copy includes your stops, settings and transit data. Create walksheds and run the
+            index again after opening it. Your full project will stay open with unsaved changes.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <div className="button-row">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                try {
+                  downloadLocal(`${inputsCopy.name}.inputs.flm.json`, inputsCopy.text);
+                  setInputsCopy(null);
+                  setError(null);
+                } catch {
+                  setError('The copy could not be saved. Your project is still open.');
+                }
+              }}
+            >
+              Save Inputs
+            </button>
+            <button type="button" onClick={() => setInputsCopy(null)}>
+              Cancel
+            </button>
+          </div>
+        </Modal>
       )}
       {pending && (
         <Modal
@@ -231,7 +265,7 @@ export function ProjectMenu({
           </div>
         </Modal>
       )}
-      {error && !opening && !pending && <p role="alert">{error}</p>}
-    </div>
+      {error && !opening && !pending && !inputsCopy && <p role="alert">{error}</p>}
+    </>
   );
 }

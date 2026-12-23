@@ -37,7 +37,7 @@ test('walking legend identifies green trails and follows basemap visibility', as
   await expect(legend.getByText('Selected station', { exact: true })).toHaveCount(0);
   await legend.screenshot({ path: 'output/legend-order-desktop.png' });
   await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
-  await expect(legend.locator('.legend-trail')).toHaveCSS('background-color', 'rgb(95, 175, 112)');
+  await expect(legend.locator('.legend-trail')).toHaveCSS('background-color', 'rgb(129, 149, 123)');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(legend.getByText('Trails', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
@@ -71,7 +71,7 @@ test('shows the shell with the Walking focus basemap and no style switcher', asy
   ).toHaveCount(0);
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-walking');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
-  await expect(status(page)).toHaveText('Basemap style loaded: Walking focus.');
+  await expect(status(page)).toHaveText('Walking focus background map loaded.');
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
   // Local place-label credits appear when those scale-dependent layers are visible.
   await page.getByRole('combobox', { name: 'Search Places' }).fill('Golden');
@@ -103,7 +103,7 @@ test('retains basemap and label choices from shared addresses', async ({ page })
 
   await page.goto('/?basemap=dark');
   await expect(mapArea(page)).toHaveAttribute('data-basemap', 'oit-vector-dark');
-  await expect(status(page)).toHaveText('Basemap style loaded: Dark.');
+  await expect(status(page)).toHaveText('Dark background map loaded.');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
   await expect.poll(async () => (await canvas.screenshot()).equals(walking)).toBe(false);
 
@@ -131,6 +131,30 @@ test('loads the map engine and its worker from a subdirectory', async ({ page })
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
 });
 
+test('retries the background map and place search without resetting the workspace', async ({
+  page,
+}) => {
+  const services = { style: 'unavailable' as 'unavailable' | 'ok' };
+  await stubServices(page, services);
+  await page.goto('/');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'unavailable');
+  services.style = 'ok';
+  await page.getByRole('button', { name: 'Retry Map' }).press('Enter');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
+  let unavailable = true;
+  await page.route('**/data/place-labels.geojson', (route) =>
+    unavailable ? route.fulfill({ status: 503 }) : route.continue(),
+  );
+  const input = page.getByRole('combobox', { name: 'Search Places' });
+  await input.fill('Golden');
+  const retry = page.getByRole('button', { name: 'Retry Search' });
+  await expect(retry).toBeVisible();
+  unavailable = false;
+  await retry.press('Enter');
+  await expect(input).toHaveValue('Golden');
+  await expect(page.getByRole('option').filter({ hasText: 'Golden' }).first()).toBeVisible();
+});
+
 test('reports an unavailable basemap and still opens the other styles from the address', async ({
   page,
 }) => {
@@ -138,9 +162,11 @@ test('reports an unavailable basemap and still opens the other styles from the a
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'unavailable');
   await expect(status(page)).toContainText(
-    'Basemap unavailable (fetch_failed: vector basemap style returned HTTP 503)',
+    'The background map did not load. You can still view your stops and walksheds.',
   );
-  const dismiss = page.getByRole('button', { name: /^Dismiss Message: Basemap unavailable/ });
+  const dismiss = page.getByRole('button', {
+    name: /^Dismiss Message: The background map did not load/,
+  });
   await dismiss.click();
   await expect(status(page)).not.toBeInViewport();
   await expect(dismiss).toHaveCount(0);
@@ -154,10 +180,14 @@ test('reports an unavailable basemap and still opens the other styles from the a
 });
 
 test('reports basemap tiles that fail to load', async ({ page }) => {
-  await stubServices(page, { tiles: 'failing' });
+  const services = { tiles: 'failing' as 'failing' | 'ok' };
+  await stubServices(page, services);
   await page.goto('/');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'partial');
   await expect(status(page)).toContainText('did not load');
+  services.tiles = 'ok';
+  await page.getByRole('button', { name: 'Retry Map' }).press('Enter');
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
 });
 
 test('supports keyboard use of the panel and station layer', async ({ page }) => {
@@ -203,5 +233,12 @@ test('reflows without horizontal scrolling at narrow widths', async ({ page }) =
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     await page.screenshot({ path: `data/staging/prototype/shell-${width}.png`, fullPage: true });
+    await page.getByRole('button', { name: 'Layers', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Search Places' }).fill('Golden');
+    await page
+      .getByRole('option', { name: /Golden/ })
+      .first()
+      .click();
+    await expect(page.getByRole('button', { name: 'Add Stop Here' })).toBeVisible();
   }
 });

@@ -22,7 +22,7 @@ export function stationIssue(row: StationCandidate): string | null {
     !Number.isFinite(row.lat)
   )
     return 'Enter numeric latitude and longitude.';
-  if (!inBounds(row.lng, row.lat)) return 'Outside the supported map area.';
+  if (!inBounds(row.lng, row.lat)) return 'Enter coordinates within the supported map area.';
   if (row.name.length > 200 || row.sourceId.length > 200)
     return 'Name and ID must be 200 characters or fewer.';
   return null;

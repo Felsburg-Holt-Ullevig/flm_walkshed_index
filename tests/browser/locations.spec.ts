@@ -218,6 +218,7 @@ test('works from the keyboard and at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await ready(page);
+  await page.locator('.examples-footer summary').press('Enter');
   await page.getByRole('button', { name: 'Add Example Stops', exact: true }).press('Enter');
   await expect(items(page)).toHaveCount(8);
   const search = page.getByRole('combobox', { name: 'Search Places' });
@@ -276,6 +277,7 @@ test('searches shipped place names and user locations', async ({ page }) => {
 
 test('public build loads example walk times and preserves custom stops', async ({ page }) => {
   await importStation(page, 'Custom station', '39.75', '-105');
+  await page.locator('.examples-footer summary').press('Enter');
   const examples = page.getByRole('combobox', { name: 'Example Stops', exact: true });
   const load = page.getByRole('button', { name: 'Add Example Stops', exact: true });
   const walkMinutes = page.getByLabel('Walk Time (min)', { exact: true });
@@ -292,9 +294,9 @@ test('public build loads example walk times and preserves custom stops', async (
   await expect(items(page).filter({ hasText: 'Custom station' })).toHaveCount(1);
   await expect(items(page).filter({ hasText: 'Steamboat Downtown' })).toHaveCount(1);
   await expect(walkMinutes).toHaveValue('10');
-  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('tab', { name: '2 Walksheds' }).click();
   await walkMinutes.fill('7');
-  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  await page.getByRole('tab', { name: '1 Stops' }).click();
   await examples.selectOption('rural');
   await load.click();
   await expect(items(page)).toHaveCount(5);
@@ -351,10 +353,15 @@ test('confirms stop changes on the map, with Undo for the change it names', asyn
   await expect(message).not.toContainText('Deleted Stop 3.');
   await expect(undo).toHaveCount(0);
 
-  // Filtering shows its count, and a new stop the filter would hide clears it.
+  // Filtering keeps the search field in place. Adding a hidden stop clears the filter.
   const filter = page.getByLabel('Search Stop Names');
+  const top = () => filter.evaluate((input) => input.getBoundingClientRect().top);
+  const initialTop = await top();
   await filter.fill('Union');
-  await expect(page.locator('.station-count')).toHaveText('1 of 2 shown');
+  expect(await top()).toBe(initialTop);
+  await filter.clear();
+  expect(await top()).toBe(initialTop);
+  await filter.fill('Union');
   await expect(items(page)).toHaveCount(1);
   await addOnMap(page, 500, 450);
   await expect(filter).toHaveValue('');
@@ -370,13 +377,13 @@ test('explains why Create Walksheds is unavailable and names the project in the 
   page,
 }) => {
   await expect(page).toHaveTitle('First/Last Mile Walkshed Index');
-  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('tab', { name: '2 Walksheds' }).click();
   const create = page.getByRole('button', { name: 'Create Walksheds', exact: true });
   await expect(create).toBeDisabled();
   await expect(create).toHaveAccessibleDescription('Add at least one stop in Step 1.');
-  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  await page.getByRole('tab', { name: '1 Stops' }).click();
   await addOnMap(page, 400, 300);
-  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('tab', { name: '2 Walksheds' }).click();
   await expect(page.getByText('Add at least one stop in Step 1.')).toHaveCount(0);
   await page.getByPlaceholder('Add project name').fill('Colfax corridor');
   await expect(page).toHaveTitle('Colfax corridor – First/Last Mile Walkshed Index');

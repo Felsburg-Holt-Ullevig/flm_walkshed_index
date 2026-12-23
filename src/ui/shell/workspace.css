@@ -12,6 +12,8 @@
   --workspace-soft: #f4f7f9;
   --workspace-blue: #416984; /* white text 5.9:1 */
   --workspace-blue-hover: #34566d;
+  --workspace-mode-fill: #dbeafe;
+  --workspace-mode-ink: #1e40af;
   --workspace-heading: #e4ebf0;
   --focus: #2b5875;
 
@@ -52,12 +54,19 @@
   --workspace-warning-text: #8a4b00; /* 6.8:1 on white */
   --workspace-unsaved: #854400; /* 6.2:1 on the header */
 
-  /* Export Results button: the only green in the interface, outside the colour roles. */
+  --workspace-info-fill: #e7f2ff;
+  --workspace-error-fill: #ffeded;
+  --workspace-error-ink: #a52d32;
+  --workspace-success-ink: #20734d;
+
   --workspace-export: #287a50; /* white text 5.3:1 */
   --workspace-export-hover: #20613f;
+  --workspace-continue-fill: #eef8f1;
+  --workspace-continue-hover: #dcefe2;
 
   /* Elevation. */
   --workspace-shadow-card: 0 2px 8px #0002;
+  --workspace-shadow-switch: 0 1px 3px #16334d40;
   --workspace-shadow-menu: 0 3px 10px #0002;
   --workspace-shadow-sort: 0 3px 10px #20324430;
   --workspace-shadow-popover: 0 4px 14px #0003;
@@ -94,70 +103,144 @@
   height: auto;
 }
 .project-controls,
-.project-label {
+.project-menu,
+.workspace .app-header .save-project,
+.workspace .header-disclosure > :where(button) {
   display: flex;
   align-items: center;
   gap: 0.45rem;
   min-width: 0;
 }
 .project-controls {
-  flex: 1 1 auto;
-  margin-inline-start: 0.65rem;
+  margin-left: auto;
 }
-.workspace .project-name {
-  width: clamp(9rem, 12vw, 12rem);
-  min-width: 0;
-  min-height: var(--size-control);
-  padding: 0.25rem 0.45rem;
-  border: 1px solid var(--workspace-border-quiet);
-  border-radius: var(--radius);
-  background: var(--workspace-soft);
-  color: var(--workspace-ink);
-  font-weight: var(--weight-bold);
-}
-.workspace .project-name::placeholder {
-  color: var(--workspace-placeholder);
-  font-weight: var(--weight-regular);
-  opacity: 1;
-}
-.workspace .project-name:focus {
-  border-color: var(--workspace-blue);
-  background: white;
-}
-.project-save-status {
-  color: var(--workspace-unsaved);
-  font-weight: var(--weight-bold);
-  font-size: var(--type-small);
-  white-space: nowrap;
-}
-.project-save-status:empty {
-  display: none;
-}
-.project-menu {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin-inline-start: auto;
+.project-menu,
+.header-disclosure {
   position: relative;
 }
-.project-menu > button {
-  white-space: nowrap;
+.project-menu {
+  background: var(--workspace-soft);
+  border: 1px solid var(--workspace-border-quiet);
+  border-radius: var(--radius);
+  padding-left: 0.6rem;
+  min-height: 44px;
 }
-.project-actions {
+.project-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.workspace .project-name {
+  width: clamp(10.5rem, 14vw, 15rem);
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  text-overflow: ellipsis;
+  color: var(--workspace-ink);
+}
+.workspace .project-name::placeholder {
+  color: var(--workspace-ink);
+  opacity: 1;
+}
+.project-dirty-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: var(--radius-round);
+  background: var(--workspace-unsaved);
+}
+.project-save-status {
+  position: absolute;
+  inset: 100% auto auto 0;
+  width: max-content;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--type-small);
+  color: var(--workspace-unsaved);
+  box-shadow: var(--workspace-shadow-card);
+  clip-path: inset(50%);
+  pointer-events: none;
+  z-index: var(--layer-header);
+}
+.project-label:has(.project-dirty-dot):is(:hover, :focus-within) .project-save-status {
+  clip-path: none;
+  pointer-events: auto;
+}
+.project-menu .header-disclosure {
+  position: static;
+}
+.workspace .app-header .save-project {
+  color: var(--workspace-blue-hover);
+  background: white;
+  border-color: var(--workspace-blue);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  padding: 0.55rem 0.7rem;
+}
+.workspace .app-header .header-disclosure > :where(button) {
+  border: 0;
+  white-space: nowrap;
+  padding: 0.5rem;
+  min-height: 40px;
+}
+.workspace .app-header .header-disclosure > :where(button[aria-expanded="true"]) {
+  background: white;
+}
+.header-actions {
   position: absolute;
   right: 0;
-  top: calc(100% + 0.4rem);
+  top: calc(100% + 0.35rem);
+  width: min(19rem, calc(100vw - 2rem));
+  min-width: 0;
   margin: 0;
-  padding: 0.4rem;
-  min-width: 10rem;
+  padding: 0.35rem;
+  border-radius: var(--radius-large);
   border: 1px solid var(--workspace-line);
   background: white;
   box-shadow: var(--workspace-shadow-menu);
+  max-height: 60dvh;
+  overflow: auto;
+  z-index: var(--layer-header);
 }
-.project-actions button {
-  display: block;
+.workspace .app-header .header-actions :is(button, a) {
+  display: flex;
+  align-items: center;
   width: 100%;
+  gap: 0.65rem;
+  padding: 0.65rem;
   text-align: left;
+  text-decoration: none;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--workspace-ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+}
+.header-actions :where(svg),
+.project-menu > :where(svg) {
+  flex: none;
+  color: var(--workspace-blue);
+}
+.header-actions small {
+  display: block;
+  font-weight: var(--weight-regular);
+  color: var(--workspace-muted);
+  font-size: var(--type-small);
+  margin-top: 0.15rem;
+}
+.header-actions :where(a):hover {
+  background: var(--workspace-hover);
+}
+.workspace .app-header .header-actions :is(button, a):last-child {
+  border-top: 1px solid var(--workspace-line);
 }
 .optional-transit {
   margin-bottom: 0.65rem;
@@ -187,9 +270,6 @@
   align-self: stretch;
   gap: 0.65rem;
   min-width: 0;
-}
-.workflow-step {
-  border-bottom: 1px solid var(--workspace-line);
 }
 .preview-limits {
   padding: 0.65rem 0.75rem;
@@ -228,7 +308,14 @@
   width: min(18rem, calc(100% - 24rem));
   z-index: var(--layer-map-search);
 }
+.map-search:has([aria-expanded="true"]) {
+  z-index: var(--layer-map-search-open);
+}
 .workspace-map-controls {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
   position: absolute;
   top: 1rem;
   right: 1rem;
@@ -280,12 +367,13 @@
 .map-feedback {
   position: absolute;
   top: 4rem;
-  left: 4.6rem;
+  /* Center on the map until the legend needs the space on the right. */
+  left: clamp(4.6rem, 100% - 45.5rem, 15.5rem);
   right: 15.5rem;
   bottom: calc(var(--map-attribution-height, 50px) + 1rem);
-  max-width: 34rem;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 0.4rem;
   overflow-y: auto;
   pointer-events: none;
@@ -294,28 +382,6 @@
 .map-feedback > * {
   flex: none;
   pointer-events: auto;
-}
-.stale-banner {
-  position: static;
-  max-width: 34rem;
-  padding: 0.7rem;
-  border: 1px solid var(--workspace-warning-line);
-  border-radius: var(--radius);
-  background: var(--workspace-warning-fill);
-  color: var(--workspace-warning-ink);
-  z-index: var(--layer-map-message);
-  font-size: var(--type-body);
-}
-.move-map-banner {
-  position: static;
-  max-width: 34rem;
-  padding: 0.7rem;
-  border: 1px solid var(--workspace-warning-line);
-  border-radius: var(--radius);
-  background: var(--workspace-warning-fill);
-  color: var(--workspace-warning-ink);
-  z-index: var(--layer-map-message);
-  font-size: var(--type-body);
 }
 .workspace-legend {
   /* The legend scrolls on its own when the map is short, so Layers below it stays visible. */
@@ -429,11 +495,6 @@
   font-size: var(--type-icon);
   line-height: 1;
 }
-.station-count span {
-  font-weight: var(--weight-regular);
-  color: var(--workspace-muted);
-  font-size: var(--type-small);
-}
 .preview-limits p {
   color: var(--workspace-muted);
   line-height: 1.5;
@@ -459,8 +520,12 @@
 .resize-handle--sidebar::after {
   width: 2px;
   height: 36px;
-  top: 45%;
+  top: calc(50% - 18px);
   left: 3px;
+  opacity: 0;
+}
+.resize-handle--sidebar:is(:hover, :focus-visible)::after {
+  opacity: 1;
 }
 .resize-handle--results::after {
   width: 36px;
@@ -551,8 +616,15 @@
 .workspace .workspace-legend .legend-toggle[aria-expanded="true"]::after {
   transform: translateY(2px) rotate(-135deg);
 }
+.project-menu .header-actions {
+  left: 0;
+  right: auto;
+}
 .header-menu {
-  display: contents;
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 0.6rem;
 }
 .workspace .app-header .header-menu-trigger {
   display: none;
@@ -667,8 +739,14 @@
   overflow-y: auto;
 }
 .workspace .locations {
-  padding: 0.55rem 0.75rem 0.7rem;
+  padding: 0.75rem 1rem;
 }
+:where(.workspace) .workflow-body > .locations,
+.workspace .walkshed.panel-content,
+.workspace .step-content {
+  padding: 1.25rem 1rem;
+}
+
 @media (min-width: 48.01rem) {
   .workspace .panel {
     display: flex;
@@ -685,8 +763,8 @@
     height: 100%;
   }
   .workflow-body {
-    flex: 1;
-    min-height: 0;
+    flex: 0 1 auto;
+    min-height: min(22.5rem, max(0px, 100% - 5.25rem));
     overflow-y: auto;
   }
   .workflow-footer {
@@ -810,23 +888,18 @@
   color: var(--workspace-dev-rejected);
 }
 
-.workspace .station-tools :where(button) {
+.workspace .station-tools button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  flex: 1 1 0;
-  padding: 5px 6px;
+  gap: 0.375rem;
+  padding: 0.3rem 0.375rem;
   font-size: var(--type-body);
-  min-height: 34px;
-}
-.workspace .station-tools :where(button):first-child {
-  font-weight: var(--weight-bold);
+  min-height: var(--size-row);
+  border-radius: var(--radius-large);
   border-color: var(--workspace-blue);
-}
-.workspace .station-tools :where(button):is([aria-pressed="true"], [aria-expanded="true"]) {
-  background: var(--workspace-blue);
-  color: white;
+  color: var(--workspace-blue-hover);
+  font-weight: var(--weight-bold);
 }
 .walkshed-section .advanced-settings {
   margin-top: 1.25rem;
@@ -876,7 +949,11 @@
 }
 .station-tools {
   display: grid;
+  gap: 0.75rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.station-tools:not(:last-child) {
+  margin-bottom: 1.25rem;
 }
 .upload-drop {
   border: 1px dashed var(--workspace-blue);
@@ -934,24 +1011,21 @@
 .upload-preview small {
   display: block;
 }
-.workspace .step-content {
-  padding: 0.55rem 0.75rem 0.7rem;
-}
-.workspace .station-count {
-  margin: 0.55rem 0;
-  font-weight: var(--weight-bold);
-}
+
 .workspace .station-filter {
   display: block;
   font-size: var(--type-body);
 }
 .workspace .location-list {
-  margin: 0.6rem 0;
+  margin: 0.75rem 0;
   padding: 0;
   max-height: 14rem;
   overflow-y: auto;
   border: 1px solid var(--workspace-line);
   border-radius: var(--radius);
+}
+.workspace .station-filter + .location-list {
+  margin-top: 0.5rem;
 }
 .workspace .location-row {
   width: 100%;
@@ -1003,24 +1077,47 @@
 .station-list-resize + .stop-history {
   margin-top: 0.4rem;
 }
-.step-navigation {
-  padding: 0.7rem 0.75rem;
+.workflow-footer {
+  padding: 1.25rem 1rem 1rem;
+  border-top: 1px solid var(--workspace-line);
 }
-.locations + .step-navigation {
-  padding-block-start: 1.05rem;
+.workspace .workflow-footer button {
+  border-radius: var(--radius-large);
+  width: 100%;
+  min-height: 2.75rem;
 }
 .workspace button.next-step {
   position: relative;
-  width: 100%;
   padding-inline: 2rem;
+  border-color: var(--workspace-export);
+  color: var(--workspace-export-hover);
+  background: var(--workspace-continue-fill);
+  font-weight: var(--weight-bold);
 }
-.workspace button.next-step,
+.workspace button.next-step:hover:not(:disabled) {
+  background: var(--workspace-continue-hover);
+}
+.walkshed-completion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0 1rem 0.75rem;
+  font-size: var(--type-small);
+  color: var(--workspace-success-ink);
+}
+.workspace .walkshed-completion button {
+  background: none;
+  border: none;
+  color: var(--workspace-blue-hover);
+  font-size: var(--type-small);
+  margin-left: auto;
+}
 .workspace .results-actions button.export-results {
   background: var(--workspace-export);
   border-color: var(--workspace-export);
   color: white;
 }
-.workspace button.next-step:hover:not(:disabled),
 .workspace .results-actions button.export-results:is(:hover, :focus-visible):not(:disabled) {
   color: white;
   background: var(--workspace-export-hover);
@@ -1058,7 +1155,10 @@
   margin-block-start: 0.25rem;
 }
 .walkshed.panel-content > .workflow-disclosure {
-  margin-block-start: 0.6rem;
+  margin-block-start: 1.25rem;
+}
+.walkshed.panel-content > .workflow-disclosure:not([hidden]) + .workflow-disclosure {
+  margin-block-start: 0.75rem;
 }
 .network-load-status {
   margin: 0.6rem 0;
@@ -1210,57 +1310,78 @@
   width: 100%;
   margin: 0;
 }
-.workspace .map-status,
-.map-feedback .network-display-status {
-  position: static;
-  margin: 0;
-  z-index: var(--layer-map-message);
-  background: white;
-  font-size: var(--type-body);
-  line-height: 1.4;
-  box-shadow: var(--workspace-shadow-card);
+.map-feedback [data-tone] {
+  --tone: var(--workspace-blue-hover);
+  --fill: var(--workspace-info-fill);
 }
-/* A map message is as wide as its text, with its action and dismiss button on the same line. */
-.workspace .map-status:not(.visually-hidden),
-.map-feedback .network-display-status {
+.map-feedback [data-tone="success"] {
+  --tone: var(--workspace-success-ink);
+  --fill: var(--surface);
+}
+.map-feedback [data-tone="warning"] {
+  --tone: var(--workspace-warning-text);
+  --fill: var(--workspace-warning-fill);
+}
+.map-feedback [data-tone="error"] {
+  --tone: var(--workspace-error-ink);
+  --fill: var(--workspace-error-fill);
+}
+.map-feedback [data-tone]:not(.visually-hidden) {
+  position: static;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
   width: fit-content;
-  max-width: 30rem;
-  padding: 0.3rem 0.4rem 0.3rem 0.7rem;
-}
-.map-feedback .network-display-status {
-  border: 1px solid var(--border);
-  border-left: 5px solid var(--accent);
-  border-radius: var(--radius);
-}
-.map-feedback .network-display-status[data-kind="error"] {
-  border-left-color: var(--workspace-warning-line);
-}
-.map-feedback :is(.map-status, .network-display-status) button {
-  flex: none;
+  max-width: min(100%, 30rem);
   margin: 0;
+  padding: 0.45rem 0.65rem;
+  background: var(--fill);
+  color: var(--workspace-ink);
+  border: 1px solid color-mix(in srgb, var(--tone) 36%, var(--surface));
+  border-radius: var(--radius);
+  box-shadow: var(--workspace-shadow-card);
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+.map-feedback [data-tone] > svg {
+  color: var(--tone);
+  flex: none;
+}
+.map-feedback [data-tone] > :is(span, strong) {
+  flex: 1 1 auto;
+  max-width: calc(100% - 26px);
+  overflow-wrap: anywhere;
+}
+.map-feedback kbd {
+  border: 1px solid var(--workspace-border-control);
+  border-bottom-width: 2px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 1px 4px;
+  font: inherit;
+  font-weight: var(--weight-bold);
+}
+.map-feedback [data-tone] button {
+  margin: 0;
+  color: var(--tone);
+  background: transparent;
+  border: 0;
+  padding: 0.15rem;
+  text-decoration: underline;
 }
 .map-feedback .message-dismiss.message-dismiss {
   float: none;
   margin: 0 0 0 auto;
+  text-decoration: none;
 }
 @media (min-width: 48.01rem) {
-  .map-feedback :is(.map-status, .network-display-status) button:not(.message-dismiss) {
-    min-height: 1.75rem;
-    padding: 0.15rem 0.6rem;
-  }
-}
-/* On a phone, a long message keeps the full width and its action wraps below it. */
-@media (max-width: 48rem) {
-  .workspace .map-status:not(.visually-hidden),
-  .map-feedback .network-display-status {
-    flex-wrap: wrap;
-    row-gap: 0.25rem;
+  .map-feedback [data-tone] button {
+    min-height: 26px;
   }
 }
 .workspace .street-inspector {
+  align-self: flex-start;
   top: 4rem;
   z-index: var(--layer-map-panel);
 }
@@ -1294,27 +1415,12 @@
 }
 .workspace .app-header nav {
   display: flex;
-  margin-inline-start: auto;
   align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-.workspace .app-header a,
-.workspace .app-header .help-link {
-  text-decoration: underline;
-  font: inherit;
-  color: var(--workspace-ink);
-  text-underline-offset: 4px;
 }
 .workspace .app-header button {
   color: var(--workspace-ink);
   border-color: var(--workspace-border-quiet);
   background: transparent;
-}
-.workspace .app-header .help-link {
-  border: none;
-  padding: 0;
-  min-width: 0;
 }
 .workspace .station-filter input {
   display: block;
@@ -1387,14 +1493,36 @@
 }
 .budget-mode {
   display: flex;
-  margin: 0 0 0.6rem;
-  padding: 0;
+  background: var(--workspace-selected);
   border: 0;
+  border-radius: var(--radius-large);
+  padding: 3px;
+  margin: 0 0 1.25rem;
   min-width: 0;
 }
 .workspace .budget-mode button {
   flex: 1;
-  border-radius: 0;
+  border-radius: var(--radius-large);
+  border-color: transparent;
+  background: transparent;
+  color: var(--workspace-muted);
+}
+.workspace .budget-mode button[aria-pressed="true"] {
+  background: white;
+  color: var(--workspace-blue-hover);
+  box-shadow: var(--workspace-shadow-switch);
+  font-weight: var(--weight-bold);
+}
+@media (forced-colors: active) {
+  .workspace .budget-mode button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}
+.workspace .station-tools button[aria-pressed="true"] {
+  background: var(--workspace-mode-fill);
+  color: var(--workspace-mode-ink);
+  border-color: var(--workspace-blue);
+  font-weight: var(--weight-bold);
 }
 .workspace .walkshed label {
   font-size: var(--type-body);
@@ -1430,6 +1558,7 @@
 .workspace .walkshed button:has(+ button) {
   min-height: var(--size-control-large);
 }
+.workspace .step-content > .hint:where(:first-child),
 .workspace .locations .hint {
   margin-top: 0;
 }
@@ -1451,7 +1580,8 @@
   padding: 0;
   border: 0;
 }
-.workspace button:not(:where(.maplibregl-ctrl-attrib-button)):hover:not(:disabled) {
+.workspace
+  button:not(:where(.maplibregl-ctrl-attrib-button, .budget-mode button)):hover:not(:disabled) {
   background: var(--workspace-hover);
 }
 .workspace button:not(:where(.maplibregl-ctrl-attrib-button)).primary:disabled {
@@ -1476,14 +1606,6 @@
 }
 .workspace .app-header button:hover:not(:disabled) {
   background: var(--workspace-hover-header);
-}
-.workspace .walkshed-section .button-row button:first-child {
-  background: var(--accent);
-  color: white;
-}
-.workspace .walkshed-section .button-row button:disabled {
-  background: var(--workspace-fill-disabled-primary);
-  color: var(--workspace-text-disabled);
 }
 #geometry-results {
   height: var(--workspace-results);
@@ -1540,9 +1662,13 @@
   .workspace .app-header h1 {
     font-size: var(--type-large);
   }
+  .app-brand {
+    flex: 1;
+    min-width: 0;
+  }
   .brand-mark {
     /* Leaves room for the 16px title on one line at 390px. */
-    width: min(7.5rem, 34vw);
+    width: min(7.5rem, 29vw);
   }
   .workspace .app-header nav {
     margin: 0;
@@ -1551,23 +1677,34 @@
     font-size: var(--type-body);
   }
   .project-controls {
-    align-items: flex-start;
     width: 100%;
+    flex-wrap: wrap;
   }
   .project-menu {
-    flex-direction: column-reverse;
-    align-items: flex-end;
-    gap: 0.15rem;
+    flex: 1 1 12.5rem;
   }
   .project-label {
-    align-items: flex-start;
     flex: 1;
-    flex-direction: column;
-    gap: 0.3rem;
   }
   .workspace .project-name {
     width: 100%;
+  }
+  .workspace .app-header .header-disclosure > :where(button) {
     min-height: var(--size-touch);
+  }
+  .header-disclosure {
+    width: 100%;
+  }
+  .project-menu .header-disclosure {
+    width: auto;
+  }
+  .header-actions {
+    right: auto;
+    left: 0;
+  }
+  .workspace .app-header .save-project {
+    flex: auto;
+    justify-content: center;
   }
   .workspace .app-body {
     display: flex;
@@ -1602,6 +1739,9 @@
   .workspace summary:not(:where(.maplibregl-ctrl-attrib-button)) {
     min-height: var(--size-touch);
   }
+  .workspace .station-tools button {
+    min-height: calc(var(--size-touch) + 6px);
+  }
   .workspace summary:not(:where(.maplibregl-ctrl-attrib-button)) {
     align-content: center;
   }
@@ -1614,28 +1754,25 @@
     left: 4.25rem;
     width: calc(100% - 5rem);
   }
+  /* Stack notices below the actual legend height and leave the zoom stack clear. */
+  .workspace .map-area {
+    display: flex;
+    flex-direction: column;
+  }
   .workspace-map-controls {
-    top: 4rem;
-    /* Leave a clear column for the zoom stack on narrow maps. */
+    position: relative;
+    top: auto;
     right: calc(50px + 0.5rem);
     width: min(12.5rem, calc(100% - 9.5rem));
-    max-height: calc(100% - var(--map-attribution-height, 50px) - 4.75rem);
-  }
-  .map-search[hidden] + .workspace-map-controls {
-    top: 0.75rem;
-    max-height: calc(100% - var(--map-attribution-height, 50px) - 1.5rem);
-  }
-  /* Messages sit at the bottom left, clear of the zoom stack, so the legend and Layers
-     column at the top never squeezes them. */
-  .map-feedback {
-    top: auto;
-    left: 0.75rem;
-    right: calc(50px + 1rem);
+    margin: 4rem 0 0 auto;
+    flex: none;
     max-height: 45%;
   }
-  .workspace .stale-banner {
-    left: 0.75rem;
-    right: 7rem;
+  .map-feedback {
+    position: relative;
+    inset: auto;
+    margin: 0.5rem 3.75rem calc(var(--map-attribution-height, 50px) + 0.5rem);
+    min-height: 0;
   }
   .stale-banner-above-map {
     margin: 0.5rem 0.75rem;
@@ -1682,7 +1819,8 @@
     gap: 0.75rem;
     width: 100%;
   }
-  .header-menu[data-open="true"] {
+  .header-menu[data-open="true"],
+  .header-menu:has(dialog[open]) {
     display: flex;
   }
 }
@@ -1708,12 +1846,6 @@
   }
 }
 
-.workspace-map-controls {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
 .workspace-layers {
   margin: 0;
   min-width: 0;
@@ -1774,23 +1906,6 @@
 }
 .workspace .message-dismiss:hover {
   color: var(--workspace-ink);
-}
-.budget-mode {
-  display: flex;
-  gap: 0.4rem;
-  border: 0;
-  padding: 0;
-  margin: 0 0 0.6rem;
-  min-width: 0;
-}
-.budget-mode :where(button) {
-  flex: 1;
-}
-.workspace .budget-mode button[aria-pressed="true"] {
-  background: var(--workspace-heading);
-  color: var(--workspace-ink);
-  border-color: var(--workspace-blue);
-  font-weight: var(--weight-bold);
 }
 .results-actions {
   grid-area: 1 / 3;
@@ -2124,14 +2239,17 @@
   z-index: var(--layer-sidebar-toggle);
 }
 
-.workspace .examples-footer {
-  padding: 0.55rem 0.75rem 0.7rem;
+.workspace .examples-footer small {
+  color: var(--workspace-muted);
+  font-weight: var(--weight-regular);
+  margin-left: 0.4rem;
 }
 .workspace .examples-footer .test-stations {
   margin-top: 0;
+  padding-bottom: 0.75rem;
 }
 .workspace .workflow-disclosure.optional-transit {
-  margin: 0;
+  margin: 1.25rem 0 0;
   border-radius: 0;
   border-inline: 0;
   border-bottom: 0;
@@ -2204,29 +2322,63 @@
   padding-block: 0.5rem;
 }
 
-.optional-settings-description {
-  display: block;
-  margin-inline-start: 0.875rem;
-  color: var(--workspace-muted);
-  font-size: inherit;
-  font-weight: var(--weight-regular);
-}
 @media (min-width: 48.01rem) {
   .workspace .panel {
     position: relative;
+    overflow: visible;
   }
-  /* Centred on the first row of controls (Add on Map, Upload File). */
+  .workspace .panel:has(> .sidebar-toggle[aria-expanded="false"]) {
+    margin-left: calc(-1 * var(--workspace-sidebar));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .workspace .panel {
+      transition: margin-left var(--sidebar-slide) ease-in-out;
+    }
+    /* Keep the contents visible until the panel finishes sliding out. */
+    .workspace .panel > :is(#sidebar-content, .developer-footer) {
+      transition: display var(--sidebar-slide) allow-discrete;
+    }
+  }
+  /* Keep the resize strip free for dragging beside the map-side tab. */
   .workspace .panel > .sidebar-toggle {
     position: absolute;
-    inset: 0.6rem 0.6rem auto auto;
+    inset: 50% auto auto calc(100% + 8px);
+    transform: translateY(-50%);
     margin: 0;
-    /* A bare caret, drawn larger than the other icon glyphs. */
-    scale: 1.4;
+    width: 16px;
+    min-height: 44px;
+    border: 1px solid var(--workspace-line);
+    border-left: 0;
+    --radius-sidebar-tab: 0 var(--radius) var(--radius) 0;
+    border-radius: var(--radius-sidebar-tab);
+    background: var(--surface);
+    color: var(--workspace-muted);
+    cursor: pointer;
+    outline-offset: var(--focus-offset-inset);
   }
-  /* The first row of each step leaves room for the collapse button above it. */
-  .workspace .station-tools,
-  .workspace .budget-mode {
-    margin-inline-end: 2.4rem;
+  .workspace .panel > .sidebar-toggle[aria-expanded="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 0 -8px 0 0;
+  }
+  .workspace .panel > .sidebar-toggle[aria-expanded="false"] {
+    left: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 28px;
+    padding-block: 12px 8px;
+    background: var(--workspace-mode-fill);
+    color: var(--workspace-mode-ink);
+    box-shadow: var(--workspace-shadow-card);
+    font-weight: var(--weight-bold);
+  }
+  .sidebar-toggle-label {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    font-size: var(--type-small);
   }
 }
 .help-shortcuts {
@@ -2255,7 +2407,7 @@
 .workspace .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib {
   margin: 0 4px 0 0;
 }
-.workspace .panel > .sidebar-toggle:hover:not(:disabled) {
-  background: transparent;
+.workspace .panel > .sidebar-toggle[aria-expanded="true"]:hover:not(:disabled) {
+  background: var(--workspace-soft);
   color: var(--workspace-blue);
 }

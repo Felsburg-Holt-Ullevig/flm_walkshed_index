@@ -2,7 +2,12 @@ import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { WorkspaceDocument } from '../application/workspace-document';
 import { DEFAULT_WORKSPACE_SETTINGS, geometryInputs } from '../domain/walkshed/input-mode';
-import { parseProject, projectFingerprint, serializeProject } from './project-file';
+import {
+  parseProject,
+  prepareProjectSave,
+  projectFingerprint,
+  serializeProject,
+} from './project-file';
 import { buildResultArtifact, exportRows } from './results-export';
 import { readStationFile } from './station-file';
 import { readTransitFile } from './transit-file';
@@ -64,12 +69,32 @@ describe('concept workspace contracts', () => {
           },
         }),
       ),
-    ).toThrow('stop IDs');
+    ).toThrow('invalid stop data');
     const changed = structuredClone(project);
     changed.view.mappedIndex = 'component-1';
     expect(projectFingerprint(changed)).toBe(projectFingerprint(project));
     changed.settings.minutes = 20;
     expect(projectFingerprint(changed)).not.toBe(projectFingerprint(project));
+  });
+  it('offers a reopenable copy when results exceed project limits', () => {
+    const project = fixture();
+    project.transit.existing = { name: 'counts.csv', records: [{ id: '001', value: 12 }] };
+    expect(prepareProjectSave(project).inputsOnly).toBe(false);
+    if (!project.index) throw Error('Missing test index');
+    project.index.signature = 'a'.repeat(10001);
+    const copy = prepareProjectSave(project);
+    expect(copy.inputsOnly).toBe(true);
+    expect(parseProject(copy.text)).toMatchObject({
+      locations: project.locations,
+      settings: project.settings,
+      transit: project.transit,
+      run: null,
+      index: null,
+      view: { resultsOpen: false, exportIds: [] },
+    });
+    expect(project.index.rows).toHaveLength(2);
+    project.locations.nextNumber = 1;
+    expect(() => prepareProjectSave(project)).toThrow();
   });
   it('distance geometry ignores time-only speed and crossing assumptions', () => {
     const settings = {

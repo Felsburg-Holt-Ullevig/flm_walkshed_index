@@ -26,15 +26,15 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
     .map(Number);
   expect(bounds?.[0]).toBeLessThan(-109);
   expect(bounds?.[2]).toBeGreaterThan(-102);
-  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('tab', { name: '2 Walksheds' }).click();
   await expect(page.getByRole('button', { name: 'Create Walksheds' })).toBeDisabled();
-  await page.getByRole('tab', { name: '3 Run Index Analysis' }).click();
+  await page.getByRole('tab', { name: '3 Index Analysis' }).click();
   const runIndex = page.getByRole('button', { name: 'Run Walkshed Index' });
   await expect(runIndex).toBeDisabled();
   await expect(runIndex).toHaveAccessibleDescription(
     'Create walksheds in Step 2 before running the index.',
   );
-  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  await page.getByRole('tab', { name: '1 Stops' }).click();
   const sidebar = page.getByRole('separator', { name: 'Resize stop controls' });
   await sidebar.focus();
   const before = Number(await sidebar.getAttribute('aria-valuenow'));
@@ -51,11 +51,11 @@ test('opens statewide with separate unavailable index and keyboard-resizable pan
   await expect(page.getByRole('button', { name: 'Add on Map' })).toBeHidden();
   const expand = page.getByRole('button', { name: 'Expand Sidebar' });
   await expect(expand).toHaveAttribute('title', 'Expand Sidebar');
-  const walksheds = page.getByRole('tab', { name: '2 Create Walksheds' });
+  const walksheds = page.getByRole('tab', { name: '2 Walksheds' });
   await expect(walksheds).toBeInViewport();
   await walksheds.click();
-  await expect(page.getByRole('tabpanel', { name: '2 Create Walksheds' })).toBeVisible();
-  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  await expect(page.getByRole('tabpanel', { name: '2 Walksheds' })).toBeVisible();
+  await page.getByRole('tab', { name: '1 Stops' }).click();
   await expect(page.getByRole('button', { name: 'Add on Map' })).toBeVisible();
 });
 
@@ -151,19 +151,29 @@ test('layer controls and fit-to-all do not change analysis inputs or filter scop
   expect(layersBeforeOpen.y + layersBeforeOpen.height).toBeLessThan(layerOptions.y);
   await page.getByRole('checkbox', { name: 'Stops', exact: true }).uncheck();
   await expect(page.locator('.map-area')).toHaveAttribute('data-stations-visible', 'false');
-  await expect(page.locator('.station-count')).toHaveText('1 of 2 shown');
+  await expect(filter).toHaveValue('Union');
+  await expect(page.locator('.location-list li')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(layers).toBeFocused();
 
-  await page.setViewportSize({ width: 390, height: 845 });
-  await expect(layers).toBeInViewport({ ratio: 0.95 });
-  const narrowLegend = await legend.boundingBox();
-  if (!narrowLegend) throw new Error('Legend is missing on the narrow map');
-  await layers.press('Enter');
-  await expect(page.getByRole('group', { name: 'Map layers' })).toBeVisible();
-  const narrowLegendOpen = await legend.boundingBox();
-  if (!narrowLegendOpen) throw new Error('Legend is missing with Layers open');
-  expect(narrowLegendOpen.y).toBeCloseTo(narrowLegend.y, 0);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 845 });
+    await expect(layers).toBeInViewport({ ratio: 0.99 });
+    const [narrowLegend, search] = await Promise.all([
+      legend.boundingBox(),
+      page.locator('.map-search').boundingBox(),
+    ]);
+    if (!narrowLegend || !search) throw new Error('Legend or map search is missing');
+    expect(narrowLegend.y).toBeGreaterThanOrEqual(search.y + search.height);
+    await layers.press('Enter');
+    await expect(page.getByRole('group', { name: 'Map layers' })).toBeVisible();
+    const narrowLegendOpen = await legend.boundingBox();
+    if (!narrowLegendOpen) throw new Error('Legend is missing with Layers open');
+    expect(narrowLegendOpen.y).toBeCloseTo(narrowLegend.y, 0);
+    await page.keyboard.press('Escape');
+    await expect(layers).toHaveAttribute('aria-expanded', 'false');
+    await expect(layers).toBeFocused();
+  }
 });
 
 test('the Project menu fits on a phone and closes with Escape or Tab', async ({ page }) => {
@@ -173,30 +183,35 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   const controlsBox = await page.locator('.project-controls').boundingBox();
   const guidanceBox = await page.getByRole('navigation', { name: 'Guidance' }).boundingBox();
   if (!brandBox || !controlsBox || !guidanceBox) throw Error('Header controls are missing');
-  expect(controlsBox.x - (brandBox.x + brandBox.width)).toBeLessThan(30);
+  expect(controlsBox.x).toBeGreaterThanOrEqual(brandBox.x + brandBox.width);
   expect(guidanceBox.x + guidanceBox.width).toBeGreaterThan(1400);
   await page.screenshot({ path: 'test-results/project-header-desktop.png' });
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(projectName).toBeHidden();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(projectName).toHaveValue('');
-  await expect(projectName).toHaveAttribute('placeholder', 'Add project name');
+  await expect(projectName).toHaveAttribute('placeholder', 'Untitled Project');
+  await expect(page.locator('.save-project')).toBeDisabled();
   await expect(page.locator('.project-save-status')).toBeEmpty();
   await projectName.fill('Downtown station comparison');
   const projectStatus = page.locator('.project-save-status');
   await expect(projectStatus).toHaveText('Unsaved changes');
   const nameBox = await projectName.boundingBox();
-  const statusBox = await projectStatus.boundingBox();
+  const statusBox = await page.locator('.project-dirty-dot').boundingBox();
   const projectBox = await trigger.boundingBox();
   if (!nameBox || !statusBox || !projectBox) throw Error('Project controls have no visible bounds');
   expect(nameBox.x + nameBox.width).toBeLessThan(projectBox.x);
-  expect(statusBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
+  expect(statusBox.x + statusBox.width).toBeLessThan(nameBox.x);
+  expect(statusBox.y + statusBox.height / 2).toBeCloseTo(nameBox.y + nameBox.height / 2, 0);
+  await expect(projectName).toHaveAccessibleDescription('Unsaved changes');
+  await expect(projectStatus).toHaveCSS('clip-path', 'none');
   await page.screenshot({ path: 'test-results/project-header-narrow.png' });
   await trigger.focus();
   await page.keyboard.press('Enter');
   const actions = page.getByRole('group', { name: 'Project actions' });
   await expect(actions).toBeVisible();
-  await expect(actions.getByRole('button')).toHaveText(['Save', 'Open', 'Start Over']);
+  await expect(actions.getByRole('button')).toHaveCount(3);
+  await expect(actions.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
   const bounds = await actions.boundingBox();
   if (!bounds) throw Error('Project menu has no visible bounds');
   expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -206,10 +221,11 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   await expect(actions).toHaveCount(0);
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Rename', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
+  await expect(page.locator('.save-project')).toBeFocused();
   await expect(actions).toHaveCount(0);
 
   await trigger.press('Enter');
@@ -234,14 +250,14 @@ test('Start Over protects unsaved work and returns to an empty Add Stops', async
   await addStation(page);
   const projectName = page.getByRole('textbox', { name: 'Project Name' });
   await projectName.fill('Review project');
-  const indexTab = page.getByRole('tab', { name: '3 Run Index Analysis' });
+  const indexTab = page.getByRole('tab', { name: '3 Index Analysis' });
   await indexTab.click();
 
   const project = page.getByRole('button', { name: 'Project', exact: true });
   const confirmation = page.getByRole('dialog', { name: 'Start over?' });
   const requestReset = async () => {
     await project.press('Enter');
-    await page.getByRole('button', { name: 'Start Over', exact: true }).press('Enter');
+    await page.getByRole('button', { name: 'New', exact: true }).press('Enter');
     await expect(confirmation).toContainText('You have unsaved changes.');
     await expect(confirmation.getByRole('button', { name: /^Close/ })).toHaveCount(0);
     await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -257,7 +273,7 @@ test('Start Over protects unsaved work and returns to an empty Add Stops', async
   const download = page.waitForEvent('download');
   await confirmation.getByRole('button', { name: 'Save and Continue' }).press('Enter');
   expect((await download).suggestedFilename()).toBe('Review project.flm.json');
-  const addStops = page.getByRole('tab', { name: '1 Add Stops' });
+  const addStops = page.getByRole('tab', { name: '1 Stops' });
   await expect(addStops).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.location-list li')).toHaveCount(0);
   await expect(projectName).toHaveValue('');
@@ -290,6 +306,7 @@ test('a phone shows a header menu, a dismissible notice and a collapsed legend',
   await expect(methodology).toBeHidden();
   await menu.click();
   await expect(projectName).toBeVisible();
+  await page.getByRole('button', { name: 'Help & Resources' }).click();
   await expect(methodology).toBeInViewport();
   await projectName.press('Escape');
   await expect(menu).toBeFocused();
@@ -319,12 +336,13 @@ test('a phone shows a header menu, a dismissible notice and a collapsed legend',
 });
 
 test('Help returns focus and the workspace reflows at zoom-equivalent widths', async ({ page }) => {
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Help' })).toContainText(
+  await page.getByRole('button', { name: 'Help & Resources', exact: true }).click();
+  await page.getByRole('button', { name: 'About This Tool' }).click();
+  await expect(page.getByRole('dialog', { name: 'About This Tool' })).toContainText(
     'Street requests send analysis-area rectangles',
   );
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Help & Resources', exact: true })).toBeFocused();
   for (const width of [1280, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(

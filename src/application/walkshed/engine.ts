@@ -17,6 +17,7 @@ import {
   type StreetFeature,
   toStreetFeatures,
 } from '../../adapters/featureserver/layer';
+import { clipNetwork } from '../../adapters/featureserver/network-scope';
 import {
   browserTransferMeter,
   type TransferMeter,
@@ -238,6 +239,22 @@ export class WalkshedEngine {
           streets: this.reachableStreets(message.runId, message.locationIds),
         });
         return;
+      case 'network': {
+        const run = this.lastRun;
+        const streets = run?.runId === message.runId ? run.streets : null;
+        const network =
+          streets && streets === this.loaded && streets.url === this.sourceUrl
+            ? {
+                bounds: streets.rects,
+                collection: clipNetwork(
+                  { type: 'FeatureCollection', features: streets.features },
+                  message.scope,
+                ),
+              }
+            : null;
+        this.post({ type: 'networkReady', requestId: message.requestId, network });
+        return;
+      }
       case 'downloaded':
         this.post({
           type: 'downloadedReady',

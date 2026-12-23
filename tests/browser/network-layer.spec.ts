@@ -6,8 +6,21 @@ import { stubServices } from './stubs';
 let server: FeatureServer | null = null;
 const area = (page: Page) => page.locator('.map-area');
 async function generate(page: Page) {
-  await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+  await page.getByRole('tab', { name: '2 Walksheds' }).click();
   await page.getByRole('button', { name: 'Create Walksheds', exact: true }).click();
+}
+// Project files store polygons, so reopening exercises the display-only retrieval path.
+async function reopenGenerated(page: Page) {
+  await generate(page);
+  await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
+  const download = page.waitForEvent('download');
+  await page.locator('.save-project').click();
+  const path = await (await download).path();
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByLabel('Choose project JSON').setInputFiles(path);
+  await page.getByRole('dialog').getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('tab', { name: '2 Walksheds' }).click();
 }
 function isDisplayQuery(request: Request): boolean {
   const url = new URL(request.url());
@@ -66,7 +79,7 @@ test('starts a solid status bar with generation and shows no numeric worker prog
   try {
     await page.goto('/');
     await addAtFixture(page);
-    await page.getByRole('tab', { name: '2 Create Walksheds' }).click();
+    await page.getByRole('tab', { name: '2 Walksheds' }).click();
     const editStops = page
       .locator('#analysis-panel-walksheds summary')
       .filter({ hasText: /^Edit Stops$/ });
@@ -77,45 +90,35 @@ test('starts a solid status bar with generation and shows no numeric worker prog
       return edit.y - body.y + (await panel.evaluate((element) => element.scrollTop));
     };
     const desktopOffset = await editStopsOffset();
-    const [clearWalksheds, editBeforeBuild] = await Promise.all([
-      panel.getByRole('button', { name: 'Clear Walksheds', exact: true }).boundingBox(),
-      editStops.boundingBox(),
-    ]);
-    if (!clearWalksheds || !editBeforeBuild) throw new Error('Clear or Edit Stops is missing');
-    expect(editBeforeBuild.y - (clearWalksheds.y + clearWalksheds.height)).toBeLessThan(16);
+    await expect(page.getByRole('button', { name: 'Clear Walksheds' })).toHaveCount(0);
     await generate(page);
     const status = page.locator('#analysis-panel-walksheds .network-load-status');
-    const progress = status.getByRole('progressbar', { name: 'Developing pedestrian network' });
+    const progress = status.getByRole('progressbar', { name: 'Preparing the pedestrian network…' });
     await expect(progress).toBeVisible();
     await expect.poll(() => analysisQueries).toBeGreaterThan(0);
     await expect(area(page)).toHaveAttribute('data-walkshed-count', '0');
-    await expect(status).toHaveText('Developing pedestrian network');
+    await expect(status).toHaveText('Preparing the pedestrian network…');
     await expect(
       page.locator('#analysis-panel-walksheds .walkshed-status[data-kind="running"]'),
     ).toHaveCount(0);
     await expect(progress.locator('span')).toHaveCSS('background-image', 'none');
     await expect(progress.locator('span')).toHaveCSS('background-color', 'rgb(65, 105, 132)');
-    const indicator = await progress.elementHandle();
     expect(await editStopsOffset()).toBeCloseTo(desktopOffset, 0);
     await page.screenshot({ path: 'output/generation-progress-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await progress.scrollIntoViewIfNeeded();
     await expect(progress).toBeVisible();
     await page.screenshot({ path: 'output/generation-progress-narrow.png', fullPage: true });
+    const narrowOffset = await editStopsOffset();
     releaseAnalysis?.();
-    await expect.poll(() => displayQueries).toBeGreaterThan(0);
     await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
-    await expect(progress).toBeVisible();
-    expect(await indicator?.evaluate((element) => element.isConnected)).toBe(true);
-    await expect(status).toHaveText('Developing pedestrian network');
-    const next = page.getByRole('button', { name: 'Next Step: Run Index Analysis' });
-    await expect(next).toHaveCount(0);
-    const loadingOffset = await editStopsOffset();
-    releaseDisplay?.();
-    await expect(status).toHaveText('Walkshed pedestrian network ready');
+    await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+    expect(displayQueries).toBe(0);
+    const next = page.getByRole('button', { name: 'Continue to Index Analysis' });
+    await expect(status).toHaveCount(0);
     await expect(next).toBeVisible();
     await expect(progress).toHaveCount(0);
-    expect(await editStopsOffset()).toBeCloseTo(loadingOffset, 0);
+    expect(await editStopsOffset()).toBeCloseTo(narrowOffset, 0);
     const [button, edit] = await Promise.all([next.boundingBox(), editStops.boundingBox()]);
     if (!button || !edit) throw new Error('Next Step or Edit Stops is missing');
     expect(edit.y + edit.height).toBeLessThan(button.y);
@@ -179,7 +182,7 @@ test('retains analytical geometry while navigating and toggling the display', as
   await addAtFixture(page);
   await generate(page);
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
-  expect(boxes.size).toBeGreaterThan(0);
+  expect(boxes.size).toBe(0);
   await page.getByRole('button', { name: 'Zoom Out', exact: true }).click();
 
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
@@ -203,7 +206,7 @@ test('keeps streets visible while panning and while a wider display request is p
     await zoomIn.click();
     await expect.poll(zoom).toBe(target);
   }
-  await generate(page);
+  await reopenGenerated(page);
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   const count = Number(await area(page).getAttribute('data-network-count'));
   expect(count).toBeGreaterThan(0);
@@ -251,11 +254,9 @@ test('keeps streets visible while panning and while a wider display request is p
     await expect.poll(() => heldRequests).toBeGreaterThan(0);
     await expect(area(page)).toHaveAttribute('data-network-count', String(count));
     await expect(page.getByText('Loading pedestrian network…')).toHaveCount(0);
-    await expect(page.locator('.network-load-status')).toHaveText(
-      'Walkshed pedestrian network ready',
-    );
+    await expect(page.locator('.network-load-status')).toHaveCount(0);
     await expect(
-      page.getByRole('progressbar', { name: 'Developing pedestrian network' }),
+      page.getByRole('progressbar', { name: 'Preparing the pedestrian network…' }),
     ).toHaveCount(0);
   } finally {
     release?.();
@@ -269,7 +270,7 @@ test('keeps streets visible while panning and while a wider display request is p
 });
 
 for (const action of ['Zoom In', 'Zoom Out', 'keyboard pan', 'drag pan']) {
-  test(`dismisses initial progress on ${action} even before the first display response`, async ({
+  test(`dismisses initial progress on ${action} while analysis streets are loading`, async ({
     page,
   }) => {
     let release: (() => void) | undefined;
@@ -280,7 +281,7 @@ for (const action of ['Zoom In', 'Zoom Out', 'keyboard pan', 'drag pan']) {
     await page.route(
       (url) => url.pathname.endsWith('/FeatureServer/0/query'),
       async (route) => {
-        if (isDisplayQuery(route.request())) {
+        if (!isDisplayQuery(route.request())) {
           queries++;
           await held;
         }
@@ -291,7 +292,7 @@ for (const action of ['Zoom In', 'Zoom Out', 'keyboard pan', 'drag pan']) {
       await page.goto('/');
       await addAtFixture(page);
       await generate(page);
-      const progress = page.getByRole('progressbar', { name: 'Developing pedestrian network' });
+      const progress = page.getByRole('progressbar', { name: 'Preparing the pedestrian network…' });
       await expect(progress).toBeVisible();
       if (action.startsWith('Zoom')) {
         await page.getByRole('button', { name: action, exact: true }).click();
@@ -325,17 +326,13 @@ for (const action of ['Zoom In', 'Zoom Out', 'keyboard pan', 'drag pan']) {
       await expect(progress).toHaveCount(0);
       release?.();
       await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
-      await expect(page.locator('.network-load-status')).toHaveText(
-        'Walkshed pedestrian network ready',
-      );
+      await expect(page.locator('.network-load-status')).toHaveCount(0);
       expect(await reappeared.jsonValue()).toEqual([]);
       if (action === 'Zoom In') {
         await page.getByRole('button', { name: 'Clear Walksheds', exact: true }).click();
         await generate(page);
         await expect(progress).toBeVisible();
-        await expect(page.locator('.network-load-status')).toHaveText(
-          'Walkshed pedestrian network ready',
-        );
+        await expect(page.locator('.network-load-status')).toHaveCount(0);
       }
     } finally {
       release?.();
@@ -356,14 +353,66 @@ test('display retrieval failure does not block walkshed generation and has a wor
   );
   await page.goto('/');
   await addAtFixture(page);
-  await generate(page);
+  await reopenGenerated(page);
   await expect(area(page)).toHaveAttribute('data-walkshed-state', 'done');
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
   await expect(area(page)).toHaveAttribute('data-network-state', 'error');
-  await expect(page.locator('.network-display-status')).toContainText('HTTP 503');
-  await expect(page.getByRole('button', { name: 'Retry Network Layer' })).toBeVisible();
-  await page.getByRole('button', { name: 'Retry Network Layer' }).click();
+  await expect(page.locator('.network-display-status')).toContainText(
+    'Pedestrian streets could not be loaded for this view. Your walksheds are still available.',
+  );
+  await expect(page.getByRole('button', { name: 'Retry Loading Streets' })).toBeVisible();
+  await page.getByRole('button', { name: /^Dismiss Message: Pedestrian streets/ }).press('Enter');
+  await expect(page.locator('.network-display-status')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Zoom In', exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Retry Loading Streets' })).toBeVisible();
   failDisplay = false;
+  await page.getByRole('button', { name: 'Retry Loading Streets' }).click();
+  await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+});
+
+test('keeps a limited preview for dense restored projects and restores detail on a new view', async ({
+  page,
+}) => {
+  await page.route(
+    (url) => url.pathname.endsWith('/FeatureServer/0/query'),
+    (route) => {
+      if (!isDisplayQuery(route.request())) return route.continue();
+      if (!dense) return route.continue();
+      const id = Number(new URL(route.request().url()).searchParams.get('resultOffset')) + 1;
+      return route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: {
+          type: 'FeatureCollection',
+          exceededTransferLimit: true,
+          features: [
+            {
+              type: 'Feature',
+              properties: { fid: id, highway: 'residential' },
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [-105, 40],
+                  [-104.99, 40],
+                ],
+              },
+            },
+          ],
+        },
+      });
+    },
+  );
+  let dense = true;
+  await page.goto('/');
+  await addAtFixture(page);
+  await reopenGenerated(page);
+  await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+  await expect(area(page)).toHaveAttribute('data-network-state', 'limited');
+  await expect(area(page)).toHaveAttribute('data-network-count', '16');
+  await expect(page.locator('.network-display-status')).toHaveCount(0);
+  await expect(page.getByText('Pedestrian Network (partial coverage)')).toBeVisible();
+  dense = false;
+  await page.getByRole('button', { name: 'Zoom In', exact: true }).press('Enter');
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
 });
@@ -399,7 +448,7 @@ test('a delayed response cannot restore a layer that was turned off', async ({ p
   );
   await page.goto('/');
   await addAtFixture(page);
-  await generate(page);
+  await reopenGenerated(page);
   await pending;
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Pedestrian Network', exact: true }).uncheck();
@@ -451,12 +500,12 @@ test('shows one developing status with a rightward looping bar until ready, with
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
       return stages;
     });
-    await generate(page);
+    await reopenGenerated(page);
     const status = page.locator('.network-load-status');
-    const progress = page.getByRole('progressbar', { name: 'Developing pedestrian network' });
+    const progress = page.getByRole('progressbar', { name: 'Preparing the pedestrian network…' });
     await expect(progress).toBeVisible();
     await expect(progress).not.toHaveAttribute('aria-valuenow');
-    await expect(status).toHaveText('Developing pedestrian network');
+    await expect(status).toHaveText('Preparing the pedestrian network…');
     const indicator = progress.locator('.network-progress-indicator');
     const positions = await indicator.evaluate((element) => {
       const animation = element.getAnimations()[0];
@@ -475,13 +524,11 @@ test('shows one developing status with a rightward looping bar until ready, with
     expect(positions.positions[1]?.x).toBeGreaterThan(positions.positions[0]?.x ?? Infinity);
     expect(positions.positions[2]?.x).toBeGreaterThanOrEqual(positions.right - 2);
     expect(positions.positions[3]?.right).toBeLessThanOrEqual(positions.left + 1);
-    const button = await page
-      .getByRole('button', { name: 'Create Walksheds', exact: true })
-      .boundingBox();
+    const button = await page.locator('#analysis-panel-walksheds .workflow-footer').boundingBox();
     const box = await status.boundingBox();
-    expect(box?.y).toBeGreaterThan((button?.y ?? 0) + (button?.height ?? 0));
+    expect(box?.y).toBeLessThan(button?.y ?? 0);
     releaseFirst?.();
-    await expect(status).toHaveText('Developing pedestrian network');
+    await expect(status).toHaveText('Preparing the pedestrian network…');
     await expect(status.locator('p')).toHaveCount(1);
     await page.screenshot({ path: 'output/network-loading-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -495,18 +542,15 @@ test('shows one developing status with a rightward looping bar until ready, with
     await expect(indicator).toHaveCSS('animation-name', 'none');
     releaseSecond?.();
     await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
-    await expect(status).toHaveText('Walkshed pedestrian network ready');
+    await expect(status).toHaveCount(0);
     await expect(status.getByRole('progressbar')).toHaveCount(0);
     await expect(progress).toHaveCount(0);
-    expect(await stages.jsonValue()).toEqual([
-      'Developing pedestrian network',
-      'Walkshed pedestrian network ready',
-    ]);
+    expect(await stages.jsonValue()).toEqual(['Preparing the pedestrian network…']);
     // A newly generated walkshed starts a new initial-load lifecycle, even with cached streets.
     await page.getByRole('button', { name: 'Clear Walksheds', exact: true }).click();
     await generate(page);
     await expect(progress).toBeVisible();
-    await expect(status).toHaveText('Walkshed pedestrian network ready');
+    await expect(status).toHaveCount(0);
     await expect(progress).toHaveCount(0);
   } finally {
     releaseFirst?.();
@@ -536,11 +580,8 @@ test('shows both station areas at the fitted station extent below zoom 13 withou
   await expect
     .poll(async () => Number(await area(page).getAttribute('data-network-count')))
     .toBeGreaterThan(1);
-  expect(queries.length).toBeGreaterThanOrEqual(2);
-  expect(queries.every((box) => (box[2] ?? Infinity) - (box[0] ?? 0) < 0.1)).toBe(true);
-  await expect(page.locator('.network-load-status')).toHaveText(
-    'Walkshed pedestrian network ready',
-  );
+  expect(queries).toHaveLength(0);
+  await expect(page.locator('.network-load-status')).toHaveCount(0);
   await page.screenshot({ path: 'output/network-fitted-extent.png' });
 });
 
@@ -561,12 +602,12 @@ test('retains streets for both walksheds and returns to loaded areas without dis
     .getByRole('button', { name: /^Actions for / })
     .click();
   await page.getByRole('button', { name: 'Zoom To', exact: true }).click();
-  await generate(page);
+  await reopenGenerated(page);
   await expect(area(page)).toHaveAttribute('data-walkshed-count', '2');
   await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
   const firstCount = Number(await area(page).getAttribute('data-network-count'));
   expect(firstCount).toBeGreaterThan(0);
-  await page.getByRole('tab', { name: '1 Add Stops' }).click();
+  await page.getByRole('tab', { name: '1 Stops' }).click();
   const far = page.locator('.location-row').filter({ hasText: 'Far station' });
   await far.click();
   await page

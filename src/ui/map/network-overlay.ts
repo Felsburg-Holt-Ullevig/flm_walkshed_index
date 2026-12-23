@@ -10,6 +10,9 @@ export function networkOverlay(): OverlayStyle {
     sources: {
       [NETWORK_SOURCE_ID]: {
         type: 'geojson',
+        // MapLibre simplifies each tile in its workers. Above z14 reuse the detailed tiles.
+        maxzoom: 14,
+        tolerance: 0.25,
         data: { type: 'FeatureCollection', features: [] },
         attribution: 'Street network: configured source',
       },
@@ -22,8 +25,8 @@ export function networkOverlay(): OverlayStyle {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': MAP_COLORS.network,
-          'line-width': 1,
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0, 12, 0.12, 13, 0.35, 14, 1],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.75, 12, 0.85, 14, 1],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.48, 12, 0.58, 13, 0.72, 14, 1],
         },
       },
     ],

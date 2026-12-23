@@ -19,7 +19,6 @@ import {
   placeLabelsUrl,
   prefetchBasemap,
 } from '../../adapters/basemaps/registry';
-import { WALKING_TRAIL_COLOR } from '../../adapters/basemaps/variants';
 import { loadPlaceIndex } from '../../adapters/places-index';
 import { PROJECT_NAME_MAX_LENGTH, projectFingerprint } from '../../adapters/project-file';
 import { loadLocations, saveLocations } from '../../adapters/storage/locations-store';
@@ -43,7 +42,7 @@ import { DEFAULT_WORKSPACE_SETTINGS } from '../../domain/walkshed/input-mode';
 import { locationsOverlay } from '../locations/overlay';
 import { StationInputs } from '../locations/StationInputs';
 import { TestStationInputs } from '../locations/TestStationInputs';
-import { mergeOverlays } from '../map/compose-style';
+import { MUTED_TRAIL_COLOR, mergeOverlays } from '../map/compose-style';
 import type { BasemapState, LocationInteraction, MapController, MapViewport } from '../map/MapView';
 import { NetworkDisplayStatus } from '../map/NetworkDisplayStatus';
 import { networkOverlay } from '../map/network-overlay';
@@ -66,25 +65,50 @@ import {
 } from '../walkshed/overlay';
 import { StreetInspector } from '../walkshed/StreetInspector';
 import { useWalkshed } from '../walkshed/use-walkshed';
-import { WalkshedOptionalSettings, WalkshedPanel } from '../walkshed/WalkshedPanel';
+import { WalkshedAction, WalkshedPanel } from '../walkshed/WalkshedPanel';
+import { HeaderIcon, HeaderMenu } from '../workspace/HeaderMenu';
 import { Modal } from '../workspace/Modal';
 import { ProjectMenu } from '../workspace/ProjectMenu';
 import { ResizeHandle } from '../workspace/ResizeHandle';
 import './workspace.css';
 import { isNarrow } from '../breakpoints';
+import { NOTICE_DURATION_MS, SIDEBAR_SLIDE_MS } from '../timing';
 
 const NARROW_NOTICE_DISMISSED = 'flm-walkshed-index:narrow-notice-dismissed';
 
 const MapView = lazy(() =>
   import('../map/MapView').then((module) => ({ default: module.MapView })),
 );
+const messagePaths = {
+  mode: 'M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  success: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM7 12l3 3 7-7',
+  warning: 'M12 3 1 21h22L12 3Zm0 6v5m0 3v.1',
+  error: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 7v6m0 4v.1',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 17v-6m0-4v.1',
+};
+
+function MessageIcon({ tone }: { tone: keyof typeof messagePaths }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={messagePaths[tone]} />
+    </svg>
+  );
+}
+
 interface Notice {
   text: string;
-  /**
-   * A message about a stop change: 'undo' offers Undo. Either kind clears at the next stop
-   * change, so Undo always reverses the change the message describes.
-   */
-  stops?: 'undo' | 'track';
+  /** Timed confirmations clear on the next stop change. Search results stay until dismissed. */
+  stops?: keyof typeof NOTICE_DURATION_MS;
   /** The stops the message describes, recorded once its change has applied. */
   present?: LocationSet;
   /** A search result not yet a stop: the message offers to add a stop there. */
@@ -96,9 +120,9 @@ const DEFAULT_SIDEBAR_WIDTH = 304;
 const DEFAULT_RESULTS_HEIGHT = 220;
 const DEFAULT_PROJECT_NAME = 'Untitled project';
 const analysisTabs = [
-  { id: 'stations', label: 'Add Stops' },
-  { id: 'walksheds', label: 'Create Walksheds' },
-  { id: 'index', label: 'Run Index Analysis' },
+  { id: 'stations', label: 'Stops' },
+  { id: 'walksheds', label: 'Walksheds' },
+  { id: 'index', label: 'Index Analysis' },
 ] as const;
 type AnalysisTab = (typeof analysisTabs)[number]['id'];
 
@@ -106,7 +130,7 @@ function NextStep({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <div className="step-navigation">
       <button type="button" className="next-step" onClick={onClick}>
-        Next Step: {label}
+        Continue to {label}
         <span aria-hidden="true">→</span>
       </button>
     </div>
@@ -150,6 +174,41 @@ export function AppShell() {
   const [addMode, setAddMode] = useState(false);
   const [moving, setMoving] = useState<Location | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeElement = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = noticeElement.current;
+    if (!element || !notice?.stops || addMode) return;
+    let remaining = NOTICE_DURATION_MS[notice.stops];
+    let started = 0;
+    let timer: number | undefined;
+    const pause = () => {
+      if (timer === undefined) return;
+      window.clearTimeout(timer);
+      timer = undefined;
+      remaining -= performance.now() - started;
+    };
+    const resume = () => {
+      if (timer !== undefined || document.hidden || element.matches(':focus-within, :hover'))
+        return;
+      started = performance.now();
+      timer = window.setTimeout(() => {
+        setNotice((current) => (current === notice ? null : current));
+      }, remaining);
+    };
+    const visibility = () => (document.hidden ? pause() : resume());
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    element.addEventListener('mouseenter', pause, options);
+    element.addEventListener('mouseleave', resume, options);
+    element.addEventListener('focusin', pause, options);
+    element.addEventListener('focusout', resume, options);
+    document.addEventListener('visibilitychange', visibility, options);
+    resume();
+    return () => {
+      controller.abort();
+      pause();
+    };
+  }, [notice, addMode]);
   useEffect(() => {
     setNotice((current) => {
       if (!current?.stops) return current;
@@ -158,7 +217,10 @@ export function AppShell() {
     });
   }, [history.present]);
   const [sampleIndex, setSampleIndex] = useState(true);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState<
+    'Getting Started' | 'Keyboard Shortcuts' | 'About This Tool' | null
+  >(null);
+  const projectInput = useRef<HTMLInputElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [analysisTab, setAnalysisTab] = useState<AnalysisTab>('stations');
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -227,10 +289,12 @@ export function AppShell() {
     return () => document.removeEventListener('pointerdown', outside);
   }, [headerMenu]);
   const [legendOpen, setLegendOpen] = useState(() => !isNarrow());
-  // Map messages the user dismissed, by text; a message with new text appears again.
-  const [dismissedMessages, setDismissedMessages] = useState<ReadonlySet<string>>(new Set());
-  const dismissMessage = (text: string) =>
-    setDismissedMessages((current) => new Set(current).add(text));
+  const [dismissedMap, setDismissedMap] = useState<{
+    state: BasemapState;
+    viewport: MapViewport | null;
+  } | null>(null);
+  const [dismissedNetwork, setDismissedNetwork] = useState<{ message: string } | null>(null);
+  const [basemapAttempt, setBasemapAttempt] = useState(0);
   const [projectName, setProjectName] = useState('');
   useEffect(() => {
     const name = projectName.trim();
@@ -247,6 +311,10 @@ export function AppShell() {
   const layersTrigger = useRef<HTMLButtonElement>(null);
 
   const controller = useRef<MapController | null>(null);
+  const zoomWithWheel = useCallback((event: WheelEvent) => {
+    controller.current?.zoomWithWheel(event);
+  }, []);
+  const middlePan = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const pendingNavigation = useRef<((map: MapController) => void) | null>(null);
   const navigate = useCallback((action: (map: MapController) => void) => {
     if (controller.current) action(controller.current);
@@ -307,7 +375,7 @@ export function AppShell() {
     !concept.running &&
     !moving;
   const indexBlockedReason = !sampleIndex
-    ? 'Enable Use Sample Index Values in Developer Settings to run the sample analysis.'
+    ? 'Only sample scores are available. Enable them to preview the index with your walksheds.'
     : readyIds.length === 0
       ? 'Create walksheds in Step 2 before running the index.'
       : walkshed.panel.stale
@@ -375,7 +443,7 @@ export function AppShell() {
     setAddMode(false);
     setNotice({
       text: `Opened ${document.name}: ${stopCount(document.locations.locations.length)}.`,
-      stops: 'track',
+      stops: 'project',
     });
     setSavedFingerprint(projectFingerprint(document));
     requestAnimationFrame(() => {
@@ -423,6 +491,7 @@ export function AppShell() {
     mapViewport,
     walkshed.fill,
     walkshed.generation,
+    walkshed.readNetwork,
     walkshed.sourceToken,
   );
   const showNetwork = network.collection !== null;
@@ -452,7 +521,7 @@ export function AppShell() {
       setSelectedId(id);
       setLayers((layers) => ({ ...layers, stations: true }));
       const stop = { number: nextNumber, name: name?.trim() || defaultStopName(nextNumber) };
-      setNotice({ text: `Added ${stopReference(stop)}.`, stops: 'undo' });
+      setNotice({ text: `Added ${stopReference(stop)}.`, stops: 'single' });
     },
     [history.present],
   );
@@ -653,7 +722,7 @@ export function AppShell() {
     ],
   );
   const [places, setPlaces] = useState<Place[]>([]);
-  const [placesError, setPlacesError] = useState<string | null>(null);
+  const [placesUnavailable, setPlacesUnavailable] = useState(false);
   const searchable = useMemo<Place[]>(
     () => [
       ...locations.map((station) => ({
@@ -667,12 +736,13 @@ export function AppShell() {
     [locations, places],
   );
   const loadPlaces = () => {
+    setPlacesUnavailable(false);
     loadPlaceIndex(placeLabelsUrl()).then(
       (loaded) => {
         setPlaces(loaded);
-        setPlacesError(null);
+        setPlacesUnavailable(false);
       },
-      (error: unknown) => setPlacesError(error instanceof Error ? error.message : String(error)),
+      () => setPlacesUnavailable(true),
     );
   };
   const choosePlace = (place: Place) => {
@@ -683,28 +753,34 @@ export function AppShell() {
       setNotice(null);
       return;
     }
-    setNotice({ text: `Showing ${place.name}.`, place: { lng: place.lng, lat: place.lat } });
+    const area = place.kind === 'zip' || place.kind === 'city' || place.kind === 'street';
+    setNotice({
+      text: `Showing ${place.name}.`,
+      ...(!area && { place: { lng: place.lng, lat: place.lat } }),
+    });
   };
   const activeBasemap = layers.basemap ? basemapId : 'none';
   const basemapText =
     basemapState.kind === 'ready'
       ? activeBasemap === 'none'
         ? 'No basemap selected.'
-        : `Basemap style loaded: ${basemapById(activeBasemap).label}.`
+        : `${basemapById(activeBasemap).label} background map loaded.`
       : basemapState.kind === 'partial'
-        ? `${basemapState.failedTiles} basemap tiles did not load. Stops still display.`
+        ? 'Part of the background map did not load. You can still view your stops and walksheds.'
         : basemapState.kind === 'unavailable'
-          ? `Basemap unavailable (${basemapState.reason}). Stops still display.`
-          : 'Loading basemap.';
+          ? 'The background map did not load. You can still view your stops and walksheds.'
+          : 'Loading background map…';
   const noticePlace = notice?.place;
+  const narrow = isNarrow();
+  const showMapExit = narrow || !sidebarOpen || analysisTab !== 'stations';
   const shownNotice: { text: string; action?: { label: string; run: () => void } } | null = addMode
     ? {
         text: 'Click the map to add a stop.',
-        action: { label: 'Done Adding', run: () => setAddMode(false) },
+        ...(showMapExit ? { action: { label: 'Done Adding', run: () => setAddMode(false) } } : {}),
       }
     : notice && {
         text: notice.text,
-        ...(notice.stops === 'undo' && undoChange(history) && !moving
+        ...(notice.stops && notice.stops !== 'project' && undoChange(history) && !moving
           ? { action: { label: 'Undo', run: undo } }
           : noticePlace && locations.length < MAX_LOCATIONS && !moving
             ? {
@@ -716,9 +792,23 @@ export function AppShell() {
             : {}),
       };
   const mapStatusText = shownNotice?.text ?? basemapText;
+  const tone = addMode
+    ? 'mode'
+    : notice
+      ? notice.place
+        ? 'info'
+        : 'success'
+      : basemapState.kind === 'unavailable'
+        ? 'error'
+        : basemapState.kind === 'partial'
+          ? 'warning'
+          : 'info';
+  const networkTone = network.kind === 'error' ? 'error' : 'warning';
   const mapStatusHidden =
     (!shownNotice && basemapState.kind === 'ready') ||
-    (!shownNotice && dismissedMessages.has(basemapText));
+    (!shownNotice &&
+      dismissedMap?.state === basemapState &&
+      (basemapState.kind !== 'partial' || dismissedMap.viewport === mapViewport));
   const sidebarToggleLabel = sidebarOpen ? 'Collapse Sidebar' : 'Expand Sidebar';
   const sidebarMax = Math.max(280, Math.min(540, Math.floor(viewport.width * 0.45)));
   const resultsStatus = concept.running
@@ -735,7 +825,6 @@ export function AppShell() {
     !locations.length && analysisTab === 'stations'
       ? 'Reset to Statewide View'
       : 'Fit Map to Stops';
-  const narrow = isNarrow();
   const availableResultsHeight = Math.max(150, viewport.height - 288);
   const resultsMax = Math.min(
     availableResultsHeight,
@@ -762,6 +851,12 @@ export function AppShell() {
         !moving,
     },
   };
+  const currentWalksheds =
+    readyIds.length > 0 &&
+    panelProps.canBuild &&
+    !panelProps.stale &&
+    !panelProps.status.retry &&
+    panelProps.status.kind !== 'error';
   const eligibleExportIds =
     moving || panelProps.running
       ? []
@@ -769,7 +864,8 @@ export function AppShell() {
   const bufferEligibleIds = moving ? [] : walkshed.bufferEligibleIds;
   const style = {
     ...mapColorProperties(),
-    '--workspace-sidebar': sidebarOpen ? `${Math.min(sidebarWidth, sidebarMax)}px` : '3.25rem',
+    '--workspace-sidebar': `${Math.min(sidebarWidth, sidebarMax)}px`,
+    '--sidebar-slide': `${SIDEBAR_SLIDE_MS}ms`,
     '--workspace-results': `${narrow ? resultsHeight : Math.min(resultsHeight, resultsMax)}px`,
     '--workspace-results-max': `${availableResultsHeight}px`,
   } as CSSProperties;
@@ -791,7 +887,7 @@ export function AppShell() {
       const stop = locations.find((item) => item.id === id);
       if (!stop) return;
       dispatch({ type: 'remove', id });
-      setNotice({ text: `Deleted ${stopReference(stop)}.`, stops: 'undo' });
+      setNotice({ text: `Deleted ${stopReference(stop)}.`, stops: 'single' });
     },
     onStartMove: (stop: Location) => {
       setBoxSelecting(false);
@@ -867,42 +963,70 @@ export function AppShell() {
         </button>
         <div className="header-menu" id="header-menu" data-open={headerMenu}>
           <div className="project-controls">
-            <div className="project-label">
-              <input
-                className="project-name"
-                aria-label="Project Name"
-                placeholder="Add project name"
-                maxLength={PROJECT_NAME_MAX_LENGTH}
-                value={projectName}
-                onChange={(event) => setProjectName(event.currentTarget.value)}
-              />
-            </div>
             <ProjectMenu
               dirty={dirty}
+              rename={() => {
+                projectInput.current?.focus();
+                projectInput.current?.select();
+              }}
               getProject={getProject}
               onSaved={() => setSavedFingerprint(fingerprint)}
               onStartOver={startOver}
               onOpen={openProject}
-            />
+            >
+              <input
+                ref={projectInput}
+                className="project-name"
+                aria-label="Project Name"
+                aria-describedby={dirty ? 'project-save-status' : undefined}
+                placeholder="Untitled Project"
+                title={projectName || 'Untitled Project'}
+                maxLength={PROJECT_NAME_MAX_LENGTH}
+                value={projectName}
+                onChange={(event) => setProjectName(event.currentTarget.value)}
+              />
+            </ProjectMenu>
           </div>
           <nav aria-label="Guidance">
-            <a
-              href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/methodology.md"
-              target="_blank"
-              rel="noopener"
+            <HeaderMenu
+              label="Help & Resources"
+              id="help-actions"
+              items={[
+                {
+                  label: 'Getting Started',
+                  detail: 'Add stops, create walksheds and run the index',
+                  icon: 'start',
+                  run: () => setHelpOpen('Getting Started'),
+                },
+                {
+                  label: 'User Guide',
+                  detail: 'Explore the prototype and its features',
+                  icon: 'guide',
+                  url: 'https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/prototype-overview.md',
+                },
+                {
+                  label: 'Methodology',
+                  detail: 'Review the draft methods and limitations',
+                  icon: 'method',
+                  url: 'https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/methodology.md',
+                },
+                {
+                  label: 'Keyboard Shortcuts',
+                  detail: 'Find shortcuts for editing and navigation',
+                  icon: 'keys',
+                  run: () => setHelpOpen('Keyboard Shortcuts'),
+                },
+                {
+                  label: 'About This Tool',
+                  detail: 'Check the version and data sources',
+                  icon: 'about',
+                  run: () => setHelpOpen('About This Tool'),
+                },
+              ]}
             >
-              Methodology<span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-            <a
-              href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/blob/main/docs/prototype-overview.md"
-              target="_blank"
-              rel="noopener"
-            >
-              User Guide<span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-            <button className="help-link" type="button" onClick={() => setHelpOpen(true)}>
-              Help
-            </button>
+              <HeaderIcon name="help" />
+              Help &amp; Resources
+            </HeaderMenu>
           </nav>
         </div>
       </header>
@@ -980,18 +1104,20 @@ export function AppShell() {
             aria-expanded={sidebarOpen}
             aria-controls="sidebar-content"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            aria-label={sidebarToggleLabel}
+            aria-label={
+              !sidebarOpen && !narrow ? 'Show Panel (Expand Sidebar)' : sidebarToggleLabel
+            }
             title={sidebarToggleLabel}
           >
+            {!sidebarOpen && !narrow && <span className="sidebar-toggle-label">Show Panel</span>}
             {sidebarOpen ? '‹' : '›'}
           </button>
-          <div id="sidebar-content" hidden={!sidebarOpen}>
+          <div id="sidebar-content" hidden={!sidebarOpen} inert={!sidebarOpen}>
             <div
               id="analysis-panel-stations"
               role="tabpanel"
               aria-labelledby="analysis-tab-stations"
               hidden={analysisTab !== 'stations'}
-              className="workflow-step"
             >
               <div className="workflow-body">
                 <StationInputs
@@ -1023,7 +1149,7 @@ export function AppShell() {
                     );
                     setNotice({
                       text: `${mode === 'replace' && locations.length ? 'Replaced stops with' : 'Added'} ${stopCount(stations.length)} from ${fileName}.`,
-                      stops: 'undo',
+                      stops: 'bulk',
                     });
                   }}
                   onSelect={selectStation}
@@ -1037,31 +1163,36 @@ export function AppShell() {
                     const count = locations.length;
                     clearStopAnalysis();
                     dispatch({ type: 'clear' });
-                    setNotice({ text: `Cleared ${stopCount(count)}.`, stops: 'undo' });
+                    setNotice({ text: `Cleared ${stopCount(count)}.`, stops: 'bulk' });
                   }}
                 />
-                {locations.length > 0 && !moving && (
+                <details className="workflow-disclosure examples-footer">
+                  <summary>
+                    Example Stops <small>Beta</small>
+                  </summary>
+                  <TestStationInputs
+                    locations={locations}
+                    moving={!!moving}
+                    onReplace={(stations, presetIds, walkMinutes) => {
+                      dispatch({ type: 'replace-test-stations', locations: stations, presetIds });
+                      walkshed.panel.onMinutesText(String(walkMinutes));
+                      setExampleRevision((revision) => revision + 1);
+                      setSelectedId(null);
+                      setAddMode(false);
+                      setLayers((current) => ({ ...current, stations: true }));
+                      navigate((map) => map.fitLocations(stations));
+                    }}
+                  />
+                </details>
+              </div>
+              {locations.length > 0 && !moving && (
+                <div className="workflow-footer">
                   <NextStep
-                    label="Create Walksheds"
+                    label="Walkshed Settings"
                     onClick={() => revealAnalysisTab('walksheds')}
                   />
-                )}
-              </div>
-              <div className="workflow-footer examples-footer">
-                <TestStationInputs
-                  locations={locations}
-                  moving={!!moving}
-                  onReplace={(stations, presetIds, walkMinutes) => {
-                    dispatch({ type: 'replace-test-stations', locations: stations, presetIds });
-                    walkshed.panel.onMinutesText(String(walkMinutes));
-                    setExampleRevision((revision) => revision + 1);
-                    setSelectedId(null);
-                    setAddMode(false);
-                    setLayers((current) => ({ ...current, stations: true }));
-                    navigate((map) => map.fitLocations(stations));
-                  }}
-                />
-              </div>
+                </div>
+              )}
             </div>
             <div
               id="analysis-panel-walksheds"
@@ -1094,17 +1225,28 @@ export function AppShell() {
                   }
                   bufferAction={{ ids: bufferEligibleIds, open: setBufferId }}
                 />
-                {canRunIndex &&
-                  network.kind === 'ready' &&
-                  !!network.collection?.features.length && (
-                    <NextStep
-                      label="Run Index Analysis"
-                      onClick={() => revealAnalysisTab('index')}
-                    />
-                  )}
+
+                {panelProps.hasResults && !panelProps.running && (
+                  <div className="walkshed-completion">
+                    {currentWalksheds && (
+                      <span role="status">
+                        {readyIds.length === locations.length
+                          ? `\u2713 ${readyIds.length} ${readyIds.length === 1 ? 'walkshed' : 'walksheds'} ready`
+                          : `Walksheds for ${readyIds.length} of ${locations.length} stops`}
+                      </span>
+                    )}
+                    <button type="button" onClick={panelProps.onClear}>
+                      Clear Walksheds
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="workflow-footer">
-                <WalkshedOptionalSettings {...panelProps} />
+                {currentWalksheds ? (
+                  <NextStep label="Index Analysis" onClick={() => revealAnalysisTab('index')} />
+                ) : (
+                  <WalkshedAction {...panelProps} />
+                )}
               </div>
             </div>
             <div
@@ -1112,9 +1254,34 @@ export function AppShell() {
               role="tabpanel"
               aria-labelledby="analysis-tab-index"
               hidden={analysisTab !== 'index'}
-              className="workflow-step"
             >
               <div className="step-content workflow-body">
+                <p className="hint">
+                  {readyIds.length} {readyIds.length === 1 ? 'walkshed' : 'walksheds'}
+                  {sampleIndex && ' – Sample scores'}
+                </p>
+                {indexBlockedReason && (
+                  <p id="index-run-guidance" className="hint">
+                    {indexBlockedReason}
+                  </p>
+                )}
+                {!sampleIndex && (
+                  <button type="button" onClick={() => setSampleIndex(true)}>
+                    Enable Sample Scores
+                  </button>
+                )}
+                {concept.running && (
+                  <p role="status">
+                    Running Walkshed Index…{' '}
+                    <button type="button" onClick={concept.cancel}>
+                      Cancel Index
+                    </button>
+                  </p>
+                )}
+                <TransitInputs state={concept} locations={locations} />
+              </div>
+              <div className="workflow-footer">
+                {' '}
                 <button
                   type="button"
                   className="primary"
@@ -1128,26 +1295,10 @@ export function AppShell() {
                 >
                   {concept.index ? 'Update Walkshed Index' : 'Run Walkshed Index'}
                 </button>
-                {indexBlockedReason && (
-                  <p id="index-run-guidance" className="hint">
-                    {indexBlockedReason}
-                  </p>
-                )}
-                {concept.running && (
-                  <p role="status">
-                    Running Walkshed Index…{' '}
-                    <button type="button" onClick={concept.cancel}>
-                      Cancel Index
-                    </button>
-                  </p>
-                )}
-              </div>
-              <div className="workflow-footer">
-                <TransitInputs state={concept} locations={locations} />
               </div>
             </div>
           </div>
-          <div className="developer-footer" hidden={!sidebarOpen}>
+          <div className="developer-footer" hidden={!sidebarOpen} inert={!sidebarOpen}>
             <DeveloperSettings
               {...panelProps}
               sampleIndex={sampleIndex}
@@ -1169,6 +1320,39 @@ export function AppShell() {
         <div className="map-and-results">
           <div
             className="map-area"
+            onPointerDown={(event) => {
+              if (
+                event.pointerType !== 'mouse' ||
+                event.button !== 1 ||
+                !(event.target instanceof Element) ||
+                !event.target.matches('.maplibregl-canvas, .station-selection-box')
+              )
+                return;
+              // Capture above both surfaces so the gesture works in every map mode.
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              middlePan.current = {
+                pointerId: event.pointerId,
+                x: event.clientX,
+                y: event.clientY,
+              };
+            }}
+            onPointerMove={(event) => {
+              const drag = middlePan.current;
+              if (drag?.pointerId !== event.pointerId) return;
+              if (!(event.buttons & 4)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+                return;
+              }
+              const x = drag.x - event.clientX;
+              const y = drag.y - event.clientY;
+              drag.x = event.clientX;
+              drag.y = event.clientY;
+              if (x || y) controller.current?.panBy(x, y, event.nativeEvent);
+            }}
+            onLostPointerCapture={(event) => {
+              if (middlePan.current?.pointerId === event.pointerId) middlePan.current = null;
+            }}
             data-basemap={activeBasemap}
             data-basemap-state={basemapState.kind}
             data-stations-visible={layers.stations}
@@ -1182,6 +1366,7 @@ export function AppShell() {
           >
             <Suspense fallback={<p className="map-loading">Loading map…</p>}>
               <MapView
+                basemapAttempt={basemapAttempt}
                 basemapId={activeBasemap}
                 labels={labels}
                 overlays={overlays}
@@ -1201,6 +1386,7 @@ export function AppShell() {
             </Suspense>
             {boxSelecting && (
               <StationSelectionBox
+                onWheel={zoomWithWheel}
                 onFinish={(box) => {
                   setBoxSelecting(false);
                   if (!box) return;
@@ -1351,11 +1537,11 @@ export function AppShell() {
                 </button>
               )}
             </div>
-            <div className="map-search" hidden={analysisTab !== 'stations'}>
+            <div className="map-search">
               <PlaceSearch
                 key={projectRevision}
                 places={searchable}
-                error={placesError}
+                unavailable={placesUnavailable}
                 onFocus={loadPlaces}
                 onChoose={choosePlace}
               />
@@ -1412,14 +1598,15 @@ export function AppShell() {
                   {layers.network && walkshed.panel.sourceUrl && (
                     <p>
                       <span className="legend-network" aria-hidden="true" />
-                      Pedestrian Network
+                      Pedestrian Network{network.kind === 'limited' && ' (partial coverage)'}
+                      {network.kind === 'paused' && ' (hidden in this view)'}
                     </p>
                   )}
                   {layers.basemap && basemapId === 'oit-vector-walking' && (
                     <p>
                       <span
                         className="legend-trail"
-                        style={{ background: WALKING_TRAIL_COLOR }}
+                        style={{ background: MUTED_TRAIL_COLOR }}
                         aria-hidden="true"
                       />
                       Trails
@@ -1433,6 +1620,12 @@ export function AppShell() {
                 aria-expanded={layersOpen}
                 aria-controls="workspace-layers"
                 onClick={() => setLayersOpen(!layersOpen)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && layersOpen) {
+                    event.stopPropagation();
+                    setLayersOpen(false);
+                  }
+                }}
               >
                 <svg
                   aria-hidden="true"
@@ -1493,10 +1686,16 @@ export function AppShell() {
                     />
                     Pedestrian Network
                   </label>
-                  {!walkshed.panel.sourceUrl && (
+                  {network.kind === 'limited' && (
+                    <p className="hint">Some surrounding streets are unavailable in this view.</p>
+                  )}
+                  {network.kind === 'paused' && (
                     <p className="hint">
-                      Expand Developer Settings in the sidebar to connect a street source.
+                      Street detail is hidden in this view. It returns automatically when available.
                     </p>
+                  )}
+                  {!walkshed.panel.sourceUrl && (
+                    <p className="hint">Street detail is unavailable for this map.</p>
                   )}
                   <hr />
                   <label className="check">
@@ -1513,31 +1712,47 @@ export function AppShell() {
             <div className="map-feedback">
               {
                 <div
+                  ref={noticeElement}
                   className={`map-status${mapStatusHidden ? ' visually-hidden' : ''}`}
+                  data-tone={tone}
                   role="status"
                 >
-                  {shownNotice ? (
-                    <>
-                      {shownNotice.text}{' '}
-                      {shownNotice.action && (
-                        <button
-                          type="button"
-                          className="notice-action"
-                          onClick={shownNotice.action.run}
-                        >
-                          {shownNotice.action.label}
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    basemapText
+                  <MessageIcon tone={tone} />
+                  <span>
+                    {mapStatusText}
+                    {addMode && !showMapExit && (
+                      <>
+                        {' '}
+                        Press <kbd>Esc</kbd> to finish.
+                      </>
+                    )}
+                  </span>
+                  {!shownNotice &&
+                    !mapStatusHidden &&
+                    (basemapState.kind === 'unavailable' || basemapState.kind === 'partial') && (
+                      <button
+                        type="button"
+                        className="notice-action"
+                        onClick={() => setBasemapAttempt((attempt) => attempt + 1)}
+                      >
+                        Retry Map
+                      </button>
+                    )}
+                  {shownNotice?.action && (
+                    <button
+                      type="button"
+                      className="notice-action"
+                      onClick={shownNotice.action.run}
+                    >
+                      {shownNotice.action.label}
+                    </button>
                   )}
                   {!mapStatusHidden && !addMode && (
                     <DismissMessage
                       text={mapStatusText}
                       onDismiss={() => {
                         if (shownNotice) setNotice(null);
-                        else dismissMessage(mapStatusText);
+                        else setDismissedMap({ state: basemapState, viewport: mapViewport });
                       }}
                     />
                   )}
@@ -1548,31 +1763,39 @@ export function AppShell() {
                 walkshed.panel.sourceUrl &&
                 network.kind !== 'loading' &&
                 network.message &&
-                !dismissedMessages.has(network.message) && (
-                  <p className="network-display-status" role="status" data-kind={network.kind}>
-                    {network.message}
+                dismissedNetwork !== network.notice && (
+                  <p
+                    className="network-display-status"
+                    role="status"
+                    data-kind={network.kind}
+                    data-tone={networkTone}
+                  >
+                    <MessageIcon tone={networkTone} />
+                    <span>{network.message}</span>
                     {network.kind === 'error' && (
                       <button type="button" onClick={network.retry}>
-                        Retry Network Layer
+                        Retry Loading Streets
                       </button>
                     )}
                     <DismissMessage
                       text={network.message}
-                      onDismiss={() => network.message && dismissMessage(network.message)}
+                      onDismiss={() => setDismissedNetwork(network.notice)}
                     />
                   </p>
                 )}
               {!panelProps.stale && concept.stale && (
-                <div className="stale-banner">
+                <div className="stale-banner" data-tone="warning">
+                  <MessageIcon tone="warning" />
                   <strong>Index results are out of date.</strong>
                   <button type="button" onClick={() => revealAnalysisTab('index')}>
-                    Review Update Controls
+                    Go to Index Analysis
                   </button>
                 </div>
               )}
               {moving && (
-                <div className="move-map-banner">
-                  Moving {moving.name} · Save or cancel the move in the stop list.
+                <div className="move-map-banner" data-tone="mode">
+                  <MessageIcon tone="mode" />
+                  <span>Moving {moving.name} · Save or cancel the move in the stop list.</span>
                 </div>
               )}
               {walkshed.inspection && walkshed.inspectionContext && (
@@ -1746,62 +1969,76 @@ export function AppShell() {
         </div>
       </main>
       {helpOpen && (
-        <Modal title="Help" onClose={() => setHelpOpen(false)}>
-          <h3>Get Started</h3>
-          <ol>
-            <li>
-              Add stops on the map or by uploading a file. Use search to find places and stops.
-            </li>
-            <li>
-              {panelProps.sourceUrl
-                ? 'A pedestrian network is connected. View or change its source in Developer Settings in the sidebar.'
-                : 'For network-based geometry, connect a street layer in Developer Settings in the sidebar. Without a configured layer, the concept uses explicitly illustrative shapes.'}
-            </li>
-            <li>Choose a walking time and select Create Walksheds.</li>
-            <li>
-              Review geometry on the map and use Export Results or Download Walksheds (GeoJSON) to
-              download it. Run the index to open the results panel.
-            </li>
-          </ol>
-          <h3>Keyboard Shortcuts</h3>
-          <table className="help-shortcuts">
-            <caption className="visually-hidden">Keyboard shortcuts</caption>
-            <tbody>
-              <tr>
-                <th scope="row">Esc</th>
-                <td>Stop adding stops, cancel a move, or close a menu or dialog</td>
-              </tr>
-              <tr>
-                <th scope="row">Ctrl+Z (⌘Z on Mac)</th>
-                <td>Undo a stop change</td>
-              </tr>
-              <tr>
-                <th scope="row">Ctrl+Shift+Z or Ctrl+Y (⇧⌘Z on Mac)</th>
-                <td>Redo</td>
-              </tr>
-              <tr>
-                <th scope="row">Arrow Keys, Home, End</th>
-                <td>Resize a focused panel separator; Home and End choose its limits</td>
-              </tr>
-            </tbody>
-          </table>
-          <p>Upload File and Rename work without the map.</p>
-          <h3>Concept Data</h3>
-          <p>
-            Uploads and local project files work in this concept. With a configured street source,
-            generation uses the experimental network engine; otherwise shapes are illustrative.
-            Index values are generated samples for interface review. Time/distance and crossing
-            controls use provisional prototype ranges. Save Project downloads a JSON file; no
-            account or server-side project storage is used. Street requests send analysis-area
-            rectangles to the configured server.
-          </p>
-
-          <p>Build {__APP_COMMIT__}</p>
-          <p>
-            This product includes color specifications and designs developed by Cynthia Brewer (
-            <a href="https://colorbrewer.org/">colorbrewer.org</a>).{' '}
-            <a href={`${import.meta.env.BASE_URL}colorbrewer-license.txt`}>Palette license</a>
-          </p>
+        <Modal title={helpOpen} onClose={() => setHelpOpen(null)}>
+          {helpOpen === 'Getting Started' && (
+            <>
+              <ol>
+                <li>
+                  Add stops on the map or by uploading a file. Use search to find places and stops.
+                </li>
+                <li>
+                  {panelProps.sourceUrl
+                    ? 'A pedestrian network is connected. View or change its source in Developer Settings in the sidebar.'
+                    : 'For network-based geometry, connect a street layer in Developer Settings in the sidebar. Without a configured layer, the concept uses explicitly illustrative shapes.'}
+                </li>
+                <li>Choose a walking time and select Create Walksheds.</li>
+                <li>
+                  Review geometry on the map and use Export Results or Download Walksheds (GeoJSON)
+                  to download it. Run the index to open the results panel.
+                </li>
+              </ol>
+              <p>
+                Choose Save to download a project file to your device. To resume work, choose Open
+                from the dropdown beside the project name.
+              </p>
+            </>
+          )}{' '}
+          {helpOpen === 'Keyboard Shortcuts' && (
+            <>
+              <table className="help-shortcuts">
+                <caption className="visually-hidden">Keyboard shortcuts</caption>
+                <tbody>
+                  <tr>
+                    <th scope="row">Esc</th>
+                    <td>Stop adding stops, cancel a move, or close a menu or dialog</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Ctrl+Z (⌘Z on Mac)</th>
+                    <td>Undo a stop change</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Ctrl+Shift+Z or Ctrl+Y (⇧⌘Z on Mac)</th>
+                    <td>Redo</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Arrow Keys, Home, End</th>
+                    <td>Resize a focused panel separator; Home and End choose its limits</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p>Upload File and Rename work without the map.</p>
+            </>
+          )}{' '}
+          {helpOpen === 'About This Tool' && (
+            <>
+              {' '}
+              <h3>Concept Data</h3>
+              <p>
+                Uploads and local project files work in this concept. With a configured street
+                source, generation uses the experimental network engine; otherwise shapes are
+                illustrative. Index values are generated samples for interface review. Time/distance
+                and crossing controls use provisional prototype ranges. Saving downloads a JSON
+                file; no account or server-side project storage is used. Street requests send
+                analysis-area rectangles to the configured server.
+              </p>
+              <p>Build {__APP_COMMIT__}</p>
+              <p>
+                This product includes color specifications and designs developed by Cynthia Brewer (
+                <a href="https://colorbrewer.org/">colorbrewer.org</a>).{' '}
+                <a href={`${import.meta.env.BASE_URL}colorbrewer-license.txt`}>Palette license</a>
+              </p>
+            </>
+          )}{' '}
         </Modal>
       )}
       {exportOpen && (
