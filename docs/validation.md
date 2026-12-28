@@ -16,6 +16,7 @@ Read when: Choosing checks for a change, writing a verification report, or revie
 | `pnpm schema:check` | The generated package contract types match the schema |
 | `pnpm test` | The Vitest suite |
 | `pnpm test:browser` | The Playwright Chromium suite against the built application. Run `pnpm build:browser-test` first: a `pnpm build` points at the live ArcGIS Online pedestrian layer, which the tests block. If Chromium is missing, run `pnpm exec playwright install chromium`. |
+| `pnpm test:dev-search` | Chromium against the Vite dev server with stubbed basemap and geocoding services. Covers remote suggestions and local search fallback. |
 | `python -m pytest pipeline/tests pipeline/tools/tests -q` | The offline pipeline suites. Use the locked Windows environment's Python; see [the environment guide](../pipeline/environment-win-py312.md). |
 
 CI runs these on pull requests; see "Automated checks and deployment" in [`DEVELOPER.md`](../DEVELOPER.md).

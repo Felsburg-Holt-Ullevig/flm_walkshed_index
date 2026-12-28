@@ -76,6 +76,9 @@ describe('Colorado address locator', () => {
   it('supports partial ZIP and city queries and requests postal suggestions for digits', async () => {
     expect(isAreaQuery('8045')).toBe(true);
     expect(isAreaQuery('Jame')).toBe(true);
+    expect(isAreaQuery('1st Ave')).toBe(true);
+    expect(isAreaQuery('16th St Denver')).toBe(true);
+    expect(isAreaQuery('80455 Jamestown')).toBe(true);
     expect(isAreaQuery('200 E Colfax')).toBe(false);
     const fetch = respond({
       suggestions: [
@@ -83,10 +86,11 @@ describe('Colorado address locator', () => {
         { text: '80501, Longmont, CO, USA', magicKey: 'other', isCollection: false },
       ],
     });
-    await expect(suggestAreas('8045', new AbortController().signal)).resolves.toEqual([
+    await expect(suggestAreas('80455 Jamestown', new AbortController().signal)).resolves.toEqual([
       { name: '80455, Jamestown, CO, USA', magicKey: 'zip', kind: 'zip' },
     ]);
     expect(new URL(fetch.mock.calls[0]?.[0] ?? '').searchParams.get('category')).toBe('Postal');
+    expect(new URL(fetch.mock.calls[1]?.[0] ?? '').hostname).toBe('gis.colorado.gov');
   });
 
   it('validates the area type and Colorado region before using a result', async () => {

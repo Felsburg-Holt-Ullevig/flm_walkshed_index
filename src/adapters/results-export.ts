@@ -88,9 +88,9 @@ export const RESULT_HEADERS = [
   'Latitude',
   'Overall rank (illustrative)',
   'Overall (illustrative)',
-  'Sub-index 1 (illustrative)',
-  'Sub-index 2 (illustrative)',
-  'Sub-index 3 (illustrative)',
+  'Population (illustrative)',
+  'Transit Ridership (illustrative)',
+  'Traffic Safety (illustrative)',
   'Geometry type',
   'Calculation status',
 ];

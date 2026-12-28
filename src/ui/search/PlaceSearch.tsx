@@ -43,8 +43,8 @@ export function PlaceSearch({ places, unavailable, onFocus, onChoose }: PlaceSea
       return { kind: 'intersection' as const, intersection };
     }
     if (!addressSearch) return null;
-    if (isAddressQuery(query)) return { kind: 'address' as const };
-    return isAreaQuery(query) ? { kind: 'area' as const } : null;
+    if (isAreaQuery(query)) return { kind: 'area' as const };
+    return isAddressQuery(query) ? { kind: 'address' as const } : null;
   }, [intersections, open, query]);
   const [response, setResponse] = useState<{
     query: string;
@@ -90,7 +90,13 @@ export function PlaceSearch({ places, unavailable, onFocus, onChoose }: PlaceSea
   }, [request, query]);
   const matches = request && response?.query === query ? response : null;
   const placeResults = useMemo(() => searchPlaces(places, query), [places, query]);
-  const results = [...placeResults, ...(matches?.items ?? [])].slice(0, MAX_RESULTS);
+  const remoteResults = matches?.items ?? [];
+  const reserved = request?.kind === 'area' ? (matches ? Math.min(remoteResults.length, 2) : 2) : 0;
+  const results = [...placeResults.slice(0, MAX_RESULTS - reserved), ...remoteResults].slice(
+    0,
+    MAX_RESULTS,
+  );
+  const showLocalRetry = unavailable && !placeResults.length;
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
   const expanded = open && searching;
   useEffect(() => {
@@ -167,7 +173,6 @@ export function PlaceSearch({ places, unavailable, onFocus, onChoose }: PlaceSea
   if (selectionStatus) summary = selectionStatus;
   else if (request && !results.length)
     summary = !matches ? 'Searching…' : (matches.error ?? 'No matches found.');
-  else if (unavailable && !results.length) summary = 'Place search is unavailable.';
   else if (searching && open)
     summary =
       results.length === 0
@@ -259,24 +264,27 @@ export function PlaceSearch({ places, unavailable, onFocus, onChoose }: PlaceSea
         </div>
         <p
           className={
-            selectionStatus || (!results.length && (unavailable || expanded))
+            selectionStatus || showLocalRetry || (!results.length && expanded)
               ? 'search-error'
               : 'visually-hidden'
           }
           aria-live="polite"
         >
           {summary}
-          {unavailable && !results.length && !request && (
-            <button
-              type="button"
-              onClick={() => {
-                const input = document.getElementById(`${id}-input`);
-                if (input === document.activeElement) onFocus();
-                else input?.focus();
-              }}
-            >
-              Retry Search
-            </button>
+          {showLocalRetry && (
+            <>
+              {summary && ' '}Place search is unavailable.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  const input = document.getElementById(`${id}-input`);
+                  if (input === document.activeElement) onFocus();
+                  else input?.focus();
+                }}
+              >
+                Retry Search
+              </button>
+            </>
           )}
         </p>
       </div>

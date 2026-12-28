@@ -142,13 +142,34 @@ export class DisplayNetworkLoader {
       queries.push(...(missing.length > 8 ? [queryBounds] : missing));
     }
     const additions: CachedView[] = [];
-    // A display preview is never stored as complete coverage.
+    const completedCache = () => {
+      const touched = available.filter((entry) =>
+        views.some((bounds) => overlaps(entry.bounds, bounds)),
+      );
+      const next = [
+        ...this.cache.filter((entry) => !touched.includes(entry)),
+        ...touched,
+        ...additions,
+      ];
+      while (
+        next.length > CACHE_VIEWS ||
+        next.reduce((total, entry) => total + entry.collection.features.length, 0) > CACHE_FEATURES
+      )
+        next.shift();
+      return next;
+    };
+    const keep = (next: CachedView[]) => {
+      this.cache = next;
+      this.merged = null;
+    };
+    // Cache complete rectangles only. Part of a paginated rectangle is display-only.
     const limit = (partial?: StreetCollection) => {
       const features = new Map<number, StreetCollection['features'][number]>();
       for (const entry of [...available, ...additions])
         for (const street of entry.collection.features)
           features.set(street.properties.fsId, street);
       for (const street of partial?.features ?? []) features.set(street.properties.fsId, street);
+      keep(completedCache());
       return new NetworkDisplayLimitError({
         type: 'FeatureCollection',
         features: [...features.values()],
@@ -183,31 +204,10 @@ export class DisplayNetworkLoader {
       additions.push({ source: parsed.base, bounds: query, collection });
     }
     if (signal.aborted) throw new Error('Network display request cancelled.');
-    const touched = available.filter((entry) =>
-      views.some((bounds) => overlaps(entry.bounds, bounds)),
-    );
-    const next = [
-      ...this.cache.filter((entry) => !touched.includes(entry)),
-      ...touched,
-      ...additions,
-    ];
-    while (
-      next.length > CACHE_VIEWS ||
-      next.reduce((total, entry) => total + entry.collection.features.length, 0) > CACHE_FEATURES
-    )
-      next.shift();
-    if (
-      views.some(
-        (bounds) =>
-          uncovered(
-            bounds,
-            next.filter((entry) => entry.source === parsed.base),
-          ).length,
-      )
-    )
-      throw limit();
-    this.cache = next;
-    this.merged = null;
+    const next = completedCache();
+    const retained = next.filter((entry) => entry.source === parsed.base);
+    if (views.some((bounds) => uncovered(bounds, retained).length)) throw limit();
+    keep(next);
     return this.collection(parsed.base);
   }
 

@@ -161,6 +161,7 @@ export function MapView({
   const lastReport = useRef('');
   // The basemap most recently requested; an older one still on screen must not report ready.
   const requested = useRef(basemapId);
+  const lastBasemapAttempt = useRef(basemapAttempt);
 
   useEffect(() => {
     report.current = onBasemapState;
@@ -477,7 +478,10 @@ export function MapView({
   useEffect(() => {
     const controller = new AbortController();
     requested.current = basemapId;
-    if (basemapAttempt) setLoaded(null);
+    if (lastBasemapAttempt.current !== basemapAttempt) {
+      lastBasemapAttempt.current = basemapAttempt;
+      setLoaded(null);
+    }
     lastReport.current = '';
     emit({ kind: 'loading' });
     basemapById(basemapId)

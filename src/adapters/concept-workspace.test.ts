@@ -122,6 +122,9 @@ describe('concept workspace contracts', () => {
     const csv = await buildResultArtifact('csv', project, ['a'], ['a'], 'test');
     expect(strFromU8(csv.bytes)).toContain("' =Station".replace(' ', ''));
     expect(strFromU8(csv.bytes)).not.toContain('Station B');
+    expect(strFromU8(csv.bytes).split('\r\n')[0]).toContain(
+      '"Population (illustrative)","Transit Ridership (illustrative)","Traffic Safety (illustrative)"',
+    );
   });
   it('writes a four-sheet XLSX with string cells and numeric scores', async () => {
     const file = await buildResultArtifact('xlsx', fixture(), ['a'], ['a'], 'test');

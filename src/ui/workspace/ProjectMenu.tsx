@@ -137,7 +137,7 @@ export function ProjectMenu({
           {null}
         </HeaderMenu>
       </div>
-      <button type="button" className="save-project" disabled={!dirty} onClick={save}>
+      <button type="button" className="save-project" onClick={save}>
         <HeaderIcon name="save" />
         Save
       </button>

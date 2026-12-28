@@ -191,7 +191,7 @@ test('the Project menu fits on a phone and closes with Escape or Tab', async ({ 
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(projectName).toHaveValue('');
   await expect(projectName).toHaveAttribute('placeholder', 'Untitled Project');
-  await expect(page.locator('.save-project')).toBeDisabled();
+  await expect(page.locator('.save-project')).toBeEnabled();
   await expect(page.locator('.project-save-status')).toBeEmpty();
   await projectName.fill('Downtown station comparison');
   const projectStatus = page.locator('.project-save-status');

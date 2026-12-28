@@ -141,6 +141,28 @@ test('retries the background map and place search without resetting the workspac
   services.style = 'ok';
   await page.getByRole('button', { name: 'Retry Map' }).press('Enter');
   await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
+  let releaseStyle!: () => void;
+  const heldStyle = new Promise<void>((resolve) => {
+    releaseStyle = resolve;
+  });
+  await page.route('**/resources/styles/root.json', async (route) => {
+    await heldStyle;
+    await route.fallback();
+  });
+  try {
+    const styleRequest = page.waitForRequest('**/resources/styles/root.json');
+    await page.getByRole('button', { name: 'Layers', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Simplified Basemap Labels' }).press('Space');
+    await styleRequest;
+    await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'loading');
+    await expect(
+      page.locator('.maplibregl-ctrl-attrib').getByRole('link', { name: /State of Colorado/ }),
+    ).toBeVisible();
+  } finally {
+    releaseStyle();
+  }
+  await expect(mapArea(page)).toHaveAttribute('data-basemap-state', 'ready');
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
   let unavailable = true;
   await page.route('**/data/place-labels.geojson', (route) =>
     unavailable ? route.fulfill({ status: 503 }) : route.continue(),

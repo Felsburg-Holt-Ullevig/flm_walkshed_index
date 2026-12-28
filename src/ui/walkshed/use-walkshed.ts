@@ -41,7 +41,13 @@ import type { Inspection, InspectionContext } from './StreetInspector';
 import type { DebugLocationRow, WalkshedPanelProps } from './WalkshedPanel';
 
 type OkReply = Extract<BuildReply, { ok: true }>;
-function buildFailure(error: string, repeated: boolean): WalkshedPanelProps['status'] {
+export function buildFailure(error: string, repeated: boolean): WalkshedPanelProps['status'] {
+  if (error.endsWith('the area is too large.')) {
+    return {
+      kind: 'error',
+      text: 'This area has too many streets to process. Try a shorter walk time or distance. If that still fails, choose a different stop location.',
+    };
+  }
   const temporary =
     /could not reach|browser could not complete|timed out|HTTP (408|429|5\d\d)|server error (429|5\d\d)/i.test(
       error,

@@ -66,6 +66,7 @@ jobs:
           pnpm build:browser-test
           pnpm exec playwright install chromium
           pnpm test:browser
+          pnpm test:dev-search
 
   verify:
     name: Verify foundation

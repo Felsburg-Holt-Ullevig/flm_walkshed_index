@@ -26,9 +26,16 @@ export function isAddressQuery(text: string) {
   return /^\d+(?:-\d+)?[a-z]?\s+\S\s*\S/i.test(text.trim());
 }
 
+function zipPrefix(text: string) {
+  return text.match(/^(\d{3,5})$/)?.[1] ?? text.match(/^(8(?:0\d|1[0-6])\d{2})[ ,]+\p{L}/u)?.[1];
+}
+
 export function isAreaQuery(text: string) {
   const query = text.trim();
-  return /^\d{3,5}$/.test(query) || (/^\p{L}/u.test(query) && query.length >= 3);
+  return (
+    !!zipPrefix(query) ||
+    ((/^\p{L}/u.test(query) || /^\d+(?:st|nd|rd|th)\s+\p{L}/iu.test(query)) && query.length >= 3)
+  );
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -89,39 +96,41 @@ export async function suggestAreas(
   signal: AbortSignal,
 ): Promise<AddressSuggestion[]> {
   const query = text.trim();
-  const kinds: readonly AreaKind[] = /^\d/.test(query) ? ['zip'] : ['city', 'street'];
-  const lists = await Promise.allSettled(
-    kinds.map(async (kind) => {
-      const { suggestions } = await lookup(
-        'suggest',
-        {
-          text: query,
-          category: AREA_CATEGORIES[kind],
-          searchExtent: AREA_EXTENT,
-          maxSuggestions: '4',
-        },
-        signal,
-        WORLD_LOCATOR,
-      );
-      if (!Array.isArray(suggestions)) throw new Error('Invalid area suggestions');
-      const matches = new Map<string, AddressSuggestion>();
-      for (const row of suggestions) {
-        const item = record(row);
-        if (
-          item?.isCollection === false &&
-          typeof item.text === 'string' &&
-          /, CO(?:,|$)/i.test(item.text) &&
-          (kind !== 'zip' || item.text.startsWith(query)) &&
-          typeof item.magicKey === 'string' &&
-          item.magicKey &&
-          !matches.has(item.text)
-        ) {
-          matches.set(item.text, { name: item.text, magicKey: item.magicKey, kind });
-        }
+  const zip = zipPrefix(query);
+  const kinds: readonly AreaKind[] = zip ? ['zip'] : ['city', 'street'];
+  const lookups = kinds.map(async (kind) => {
+    const { suggestions } = await lookup(
+      'suggest',
+      {
+        text: query,
+        category: AREA_CATEGORIES[kind],
+        searchExtent: AREA_EXTENT,
+        maxSuggestions: '4',
+      },
+      signal,
+      WORLD_LOCATOR,
+    );
+    if (!Array.isArray(suggestions)) throw new Error('Invalid area suggestions');
+    const matches = new Map<string, AddressSuggestion>();
+    for (const row of suggestions) {
+      const item = record(row);
+      if (
+        item?.isCollection === false &&
+        typeof item.text === 'string' &&
+        /, CO(?:,|$)/i.test(item.text) &&
+        (kind !== 'zip' || (!!zip && item.text.startsWith(zip))) &&
+        typeof item.magicKey === 'string' &&
+        item.magicKey &&
+        !matches.has(item.text)
+      ) {
+        matches.set(item.text, { name: item.text, magicKey: item.magicKey, kind });
       }
-      return [...matches.values()].slice(0, 4);
-    }),
-  );
+    }
+    return [...matches.values()].slice(0, 4);
+  });
+  // A Colorado ZIP followed by text can also be a street address with a five-digit house number.
+  if (zip && isAddressQuery(query)) lookups.push(suggestAddresses(query, signal));
+  const lists = await Promise.allSettled(lookups);
   if (lists.every((list) => list.status === 'rejected')) throw new Error('Area search unavailable');
   return lists.flatMap((list) => (list.status === 'fulfilled' ? list.value : []));
 }
