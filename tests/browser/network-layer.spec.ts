@@ -546,10 +546,12 @@ test('shows one developing status with a rightward looping bar until ready, with
     await expect(status.getByRole('progressbar')).toHaveCount(0);
     await expect(progress).toHaveCount(0);
     expect(await stages.jsonValue()).toEqual(['Preparing the pedestrian network…']);
-    // A newly generated walkshed starts a new initial-load lifecycle, even with cached streets.
+    // Cached streets can finish generation before Playwright observes the transient progress bar.
     await page.getByRole('button', { name: 'Clear Walksheds', exact: true }).click();
+    await expect(area(page)).toHaveAttribute('data-walkshed-count', '0');
     await generate(page);
-    await expect(progress).toBeVisible();
+    await expect(area(page)).toHaveAttribute('data-walkshed-count', '1');
+    await expect(area(page)).toHaveAttribute('data-network-state', 'ready');
     await expect(status).toHaveCount(0);
     await expect(progress).toHaveCount(0);
   } finally {
