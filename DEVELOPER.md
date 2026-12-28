@@ -141,8 +141,9 @@ Reviewers check that they can complete the intended workflow and that the exampl
 The `CI` workflow runs on pull requests, pushes to `main` and manual dispatch.
 
 - **Verify foundation**: documentation conventions, schemas, unit tests, lint, typecheck and build.
-- **Verify offline pipeline**: the locked Windows Python suites, synthetic package builds and Chromium browser tests.
-- **Deploy GitHub Pages** (on `main` only): deploys the verified build. A failed verification stops it.
+- **Verify web in Chromium** runs on every PR and main build. It generates and validates the synthetic network fixture, then runs both built-app and development search browser tests.
+- **Verify offline pipeline** runs the full Windows Python suites and checks that two synthetic builds agree. It runs for changes to pipeline code or locks, shared contracts and allocation code, or build dependencies. Manual dispatch runs the full suite.
+- **Deploy GitHub Pages** (on `main` only) requires passing foundation and browser jobs. It also requires the offline job to pass when that job applies.
 
 Passing CI does not establish GIS accuracy, accessibility conformance or test coverage. See [validation](docs/validation.md).
 

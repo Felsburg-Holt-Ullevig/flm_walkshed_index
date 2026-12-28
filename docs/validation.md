@@ -23,7 +23,7 @@ CI runs these on pull requests; see "Automated checks and deployment" in [`DEVEL
 
 ## Before pushing
 
-Run the checks that apply to the whole change being pushed, in this order. They match the CI jobs **Verify foundation** and **Verify offline pipeline**.
+Run the checks that apply to the whole change being pushed, in this order. They match the **Verify foundation**, **Verify web in Chromium**, and conditional **Verify offline pipeline** jobs.
 
 | Change | Commands |
 |---|---|

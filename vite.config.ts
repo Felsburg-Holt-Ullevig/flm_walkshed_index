@@ -111,9 +111,12 @@ export default defineConfig(({ command, mode, isPreview }): UserConfig => {
       __LOCAL_WALKSHED_SOURCE__: JSON.stringify(file ? networkUrl : null),
       __PUBLIC_WALKSHED_SOURCE__: JSON.stringify(publicSource),
     },
-    // MapLibre's published ESM renders labels correctly when served directly in development.
-    // Vite's dev pre-bundle crashes in label placement with MapLibre 6.20.0.
-    optimizeDeps: { exclude: ['maplibre-gl'] },
+    optimizeDeps: {
+      // Scan worker imports up front so first use cannot reload an active dev session.
+      entries: ['index.html', 'src/workers/walkshed.ts', 'src/workers/reachability.ts'],
+      // Pre-bundling MapLibre 6.20.0 crashes during label placement.
+      exclude: ['maplibre-gl'],
+    },
     server: { host: '127.0.0.1', port: 5173, strictPort: true },
     preview: { host: '127.0.0.1', port: 4173, strictPort: true },
     build: {

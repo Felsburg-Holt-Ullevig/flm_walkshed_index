@@ -51,7 +51,12 @@ test('shows remote result types alongside local results and adds stops only from
       },
     }),
   );
+  const navigations: string[] = [];
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) navigations.push(frame.url());
+  });
   await page.goto('/');
+  await expect(page.locator('.map-area')).toHaveAttribute('data-basemap-state', 'ready');
   const search = input(page);
   const results = page.getByRole('listbox', { name: 'Places' });
   const add = page.getByRole('button', { name: 'Add Stop Here', exact: true });
@@ -59,6 +64,7 @@ test('shows remote result types alongside local results and adds stops only from
   await expect(results.getByRole('option', { name: /Park 0 Community/ })).toBeVisible();
   await results.getByRole('option', { name: /Park City.* City$/ }).click();
   await expect(page.getByText(/Showing Park City/)).toBeVisible();
+  await expect(page.getByTestId('map')).toHaveAttribute('data-zoom', '12.00');
   await expect(add).toHaveCount(0);
   await search.fill('16th St Denver');
   await results.getByRole('option', { name: /16th St.* Street$/ }).click();
@@ -78,6 +84,7 @@ test('shows remote result types alongside local results and adds stops only from
   await add.click();
   await search.fill('Stop 1');
   await expect(results.getByRole('option', { name: /Stop 1 Your stop/ })).toBeVisible();
+  expect(navigations).toEqual([page.url()]);
 });
 
 test('can retry loading local places while remote search is enabled', async ({ page }) => {
