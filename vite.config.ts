@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin, type UserConfig } from 'vite';
 
 // GITHUB_SHA is set by GitHub Actions; local builds are labeled 'local'.
 const commit = (process.env.GITHUB_SHA ?? 'local').slice(0, 7);
@@ -43,7 +43,7 @@ function localPedestrianNetwork(file: string, python: string): Plugin {
   };
 }
 
-export default defineConfig(({ command, mode, isPreview }) => {
+export default defineConfig(({ command, mode, isPreview }): UserConfig => {
   // Only production builds default to the public layer. `pnpm build:browser-test` builds in
   // another mode, so the browser tests use stubbed or local sources instead of the live service.
   const publicSource =
@@ -111,6 +111,9 @@ export default defineConfig(({ command, mode, isPreview }) => {
       __LOCAL_WALKSHED_SOURCE__: JSON.stringify(file ? networkUrl : null),
       __PUBLIC_WALKSHED_SOURCE__: JSON.stringify(publicSource),
     },
+    // MapLibre's published ESM renders labels correctly when served directly in development.
+    // Vite's dev pre-bundle crashes in label placement with MapLibre 6.20.0.
+    optimizeDeps: { exclude: ['maplibre-gl'] },
     server: { host: '127.0.0.1', port: 5173, strictPort: true },
     preview: { host: '127.0.0.1', port: 4173, strictPort: true },
     build: {
