@@ -70,7 +70,8 @@ export function clipNetwork(collection: StreetCollection, scope: NetworkScope): 
           ? [feature.geometry.coordinates]
           : feature.geometry.coordinates;
       const clipped: Position[][] = [];
-      for (const line of lines)
+      for (const line of lines) {
+        let path: Position[] | undefined;
         for (let i = 1; i < line.length; i++) {
           const a = line[i - 1] as Position;
           const b = line[i] as Position;
@@ -106,9 +107,19 @@ export function clipNetwork(collection: StreetCollection, scope: NetworkScope): 
           for (let j = 1; j < cuts.length; j++) {
             const lo = cuts[j - 1] as number,
               hi = cuts[j] as number;
-            if (hi - lo > 1e-10 && inside(at((lo + hi) / 2), scope)) clipped.push([at(lo), at(hi)]);
+            if (hi - lo <= 1e-10 || !inside(at((lo + hi) / 2), scope)) continue;
+            // Preserve continuous paths so the tile worker can simplify interior vertices.
+            const start = lo === 0 ? a : at(lo);
+            const end = hi === 1 ? b : at(hi);
+            const last = path?.at(-1);
+            if (path && last && last[0] === start[0] && last[1] === start[1]) path.push(end);
+            else {
+              path = [start, end];
+              clipped.push(path);
+            }
           }
         }
+      }
       return clipped.length
         ? [{ ...feature, geometry: { type: 'MultiLineString' as const, coordinates: clipped } }]
         : [];

@@ -99,15 +99,14 @@ export function ExportResults({
         setSuccessful([...files]);
       } catch (cause) {
         failedFormats.current.push(format);
-        failed.push(
-          `${format.toUpperCase()}: ${cause instanceof Error ? cause.message : 'Export failed'}`,
-        );
+        console.warn('Results export failed', format, cause);
+        failed.push(`Could not prepare the ${format.toUpperCase()} file.`);
       }
     }
     if (sequence.current !== request) return;
     setRunning(false);
     setErrors(failed);
-    setProgress(failed.length ? 'Some formats need retry.' : 'Download prepared.');
+    setProgress(failed.length ? 'Select Retry Failed Formats to try again.' : 'Download prepared.');
     if (!failed.length) download(files);
   };
   return (
@@ -170,12 +169,14 @@ export function ExportResults({
           PDF (.pdf)
         </label>
         <p id="export-pdf-reason" className="hint">
-          PDF export is unavailable until its scope is approved.
+          PDF export is unavailable.
         </p>
       </fieldset>
-      {!indexEligible && <p className="hint">Tabular exports require current index results.</p>}
+      {!indexEligible && (
+        <p className="hint">Run the Walkshed Index to export XLSX or CSV files.</p>
+      )}
       <p>
-        {complete} valid geometries · {ids.length - complete} incomplete or outdated
+        {complete} current walksheds · {ids.length - complete} incomplete or outdated
       </p>
       {project.index && <p className="hint">Index values are illustrative concept samples.</p>}
       <label>

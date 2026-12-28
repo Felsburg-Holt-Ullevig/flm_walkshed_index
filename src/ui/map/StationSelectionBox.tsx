@@ -1,4 +1,4 @@
-import { type PointerEvent, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 
 type Point = { x: number; y: number };
 type Box = { left: number; top: number; width: number; height: number };
@@ -20,11 +20,30 @@ function position(event: PointerEvent<HTMLDivElement>): Point {
   };
 }
 
-export function StationSelectionBox({ onFinish }: { onFinish: (box: Box | null) => void }) {
+export function StationSelectionBox({
+  onFinish,
+  onWheel,
+}: {
+  onFinish: (box: Box | null) => void;
+  onWheel: (event: WheelEvent) => void;
+}) {
+  const surface = useRef<HTMLDivElement>(null);
   const start = useRef<Point | null>(null);
   const [box, setBox] = useState<Box | null>(null);
+  useEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      // Keep the selection box anchored to the map while a box is being drawn.
+      if (!start.current) onWheel(event);
+    };
+    element.addEventListener('wheel', wheel, { passive: false });
+    return () => element.removeEventListener('wheel', wheel);
+  }, [onWheel]);
   return (
     <div
+      ref={surface}
       className="station-selection-box"
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button !== 0) return;

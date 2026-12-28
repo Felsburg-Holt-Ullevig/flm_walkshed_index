@@ -1,38 +1,70 @@
-import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type AddressSuggestion,
+  isAddressQuery,
+  isAreaQuery,
+  resolveAddress,
+  suggestAddresses,
+  suggestAreas,
+} from '../../adapters/colorado-address';
 import { localMatches, localQuery } from '../../adapters/local-search';
-import { kindLabel, MIN_QUERY_LENGTH, type Place, searchPlaces } from '../../domain/place-search';
+import {
+  kindLabel,
+  MAX_RESULTS,
+  MIN_QUERY_LENGTH,
+  type Place,
+  searchPlaces,
+} from '../../domain/place-search';
 import { PLACE_SEARCH_DELAY_MS } from '../timing';
+
+type SearchOption = Place | AddressSuggestion;
 
 interface PlaceSearchProps {
   places: readonly Place[];
   /** Set when the place names could not be loaded. */
-  error: string | null;
+  unavailable: boolean;
   onFocus: () => void;
   onChoose: (place: Place) => void;
 }
 
 /** ARIA 1.2 combobox with a list box of results. */
-export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchProps) {
+export function PlaceSearch({ places, unavailable, onFocus, onChoose }: PlaceSearchProps) {
   const id = useId();
   const listId = `${id}-list`;
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const localSearch = import.meta.env.DEV && !!__LOCAL_WALKSHED_SOURCE__;
-  const request = useMemo(
-    () => (localSearch && open ? localQuery(query) : null),
-    [localSearch, open, query],
-  );
+  const addressSearch = import.meta.env.DEV;
+  const intersections = import.meta.env.DEV && !!__LOCAL_WALKSHED_SOURCE__;
+  const request = useMemo(() => {
+    if (!open) return null;
+    const intersection = intersections ? localQuery(query) : null;
+    if (intersection?.first && intersection.second) {
+      return { kind: 'intersection' as const, intersection };
+    }
+    if (!addressSearch) return null;
+    if (isAreaQuery(query)) return { kind: 'area' as const };
+    return isAddressQuery(query) ? { kind: 'address' as const } : null;
+  }, [intersections, open, query]);
   const [response, setResponse] = useState<{
     query: string;
-    items: Place[];
+    items: SearchOption[];
     error?: string;
   } | null>(null);
+  const pendingAddress = useRef<AbortController | null>(null);
+  const [selectionStatus, setSelectionStatus] = useState('');
+  useEffect(() => () => pendingAddress.current?.abort(), []);
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      localMatches(request, controller.signal).then(
+      const matches =
+        request.kind === 'address'
+          ? suggestAddresses(query, controller.signal)
+          : request.kind === 'area'
+            ? suggestAreas(query, controller.signal)
+            : localMatches(request.intersection, controller.signal);
+      matches.then(
         (items) => {
           if (!controller.signal.aborted) setResponse({ query, items });
         },
@@ -41,9 +73,12 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
             setResponse({
               query,
               items: [],
-              error: request.address
-                ? 'House-number lookup needs a local address index. Try two streets separated by &.'
-                : 'Intersection index unavailable.',
+              error:
+                request.kind === 'address'
+                  ? 'Address search is unavailable.'
+                  : request.kind === 'area'
+                    ? 'Map search is unavailable.'
+                    : 'Intersection search is unavailable.',
             });
         },
       );
@@ -53,9 +88,15 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
       controller.abort();
     };
   }, [request, query]);
-  const local = request && response?.query === query ? response : null;
+  const matches = request && response?.query === query ? response : null;
   const placeResults = useMemo(() => searchPlaces(places, query), [places, query]);
-  const results = local?.items.length ? local.items : placeResults;
+  const remoteResults = matches?.items ?? [];
+  const reserved = request?.kind === 'area' ? (matches ? Math.min(remoteResults.length, 2) : 2) : 0;
+  const results = [...placeResults.slice(0, MAX_RESULTS - reserved), ...remoteResults].slice(
+    0,
+    MAX_RESULTS,
+  );
+  const showLocalRetry = unavailable && !placeResults.length;
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
   const expanded = open && searching;
   useEffect(() => {
@@ -64,10 +105,39 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
     }
   }, [active, expanded, id]);
 
-  const choose = (place: Place) => {
+  const cancelAddress = () => {
+    pendingAddress.current?.abort();
+    pendingAddress.current = null;
+    setSelectionStatus('');
+  };
+
+  const choosePlace = (place: Place) => {
+    cancelAddress();
     setQuery(place.name);
     setOpen(false);
     onChoose(place);
+  };
+
+  const choose = async (option: SearchOption) => {
+    if (!('magicKey' in option)) {
+      choosePlace(option);
+      return;
+    }
+    if (pendingAddress.current) return;
+    const controller = new AbortController();
+    pendingAddress.current = controller;
+    setSelectionStatus('Finding location…');
+    try {
+      const place = await resolveAddress(option, controller.signal);
+      if (controller.signal.aborted) return;
+      if (place) choosePlace(place);
+      else setSelectionStatus('That result could not be located. Try another match.');
+    } catch {
+      if (!controller.signal.aborted)
+        setSelectionStatus('Could not locate that result. Try again.');
+    } finally {
+      if (pendingAddress.current === controller) pendingAddress.current = null;
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -89,6 +159,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
         choose(place);
       }
     } else if (event.key === 'Escape') {
+      cancelAddress();
       if (expanded) {
         event.stopPropagation();
         setOpen(false);
@@ -99,9 +170,9 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
   };
 
   let summary = '';
-  if (request && !results.length)
-    summary = !local ? 'Searching…' : (local.error ?? 'No local matches.');
-  else if (error && !results.length) summary = `Place search unavailable (${error}).`;
+  if (selectionStatus) summary = selectionStatus;
+  else if (request && !results.length)
+    summary = !matches ? 'Searching…' : (matches.error ?? 'No matches found.');
   else if (searching && open)
     summary =
       results.length === 0
@@ -135,7 +206,7 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
         role="combobox"
         autoComplete="off"
         spellCheck={false}
-        placeholder={localSearch ? 'Search addresses, places or stops' : 'Search places or stops'}
+        placeholder={addressSearch ? 'Search addresses, places or stops' : 'Search places or stops'}
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={listId}
@@ -145,47 +216,78 @@ export function PlaceSearch({ places, error, onFocus, onChoose }: PlaceSearchPro
           onFocus();
           setOpen(true);
         }}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          cancelAddress();
+          setOpen(false);
+        }}
         onChange={(event) => {
+          cancelAddress();
           setQuery(event.currentTarget.value);
           setActive(-1);
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
       />
-      <div
-        id={listId}
-        role="listbox"
-        aria-label="Places"
-        hidden={!expanded || results.length === 0}
-      >
-        {results.map((place, index) => (
-          // biome-ignore lint/a11y/useKeyWithClickEvents: chosen from the input with arrow keys and Enter.
-          // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the input (aria-activedescendant).
-          <div
-            key={`${place.kind}:${place.locationId ?? place.name}:${place.lng}:${place.lat}`}
-            id={`${id}-option-${index}`}
-            role="option"
-            aria-selected={index === active}
-            // Keeps focus in the input so the list does not close before the click lands.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => choose(place)}
-          >
-            <span className="option-name">{place.name}</span>
-            <span className="option-kind">
-              {place.kind === 'intersection'
-                ? `${place.lat.toFixed(4)}, ${place.lng.toFixed(4)}`
-                : kindLabel(place.kind)}
-            </span>
-          </div>
-        ))}
+      <div className="place-search__popup">
+        <div
+          id={listId}
+          role="listbox"
+          aria-label="Places"
+          hidden={!expanded || results.length === 0}
+        >
+          {results.map((place, index) => (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: chosen from the input with arrow keys and Enter.
+            // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the input (aria-activedescendant).
+            <div
+              key={
+                'magicKey' in place
+                  ? place.magicKey
+                  : `${place.kind}:${place.locationId ?? place.name}:${place.lng}:${place.lat}`
+              }
+              id={`${id}-option-${index}`}
+              role="option"
+              aria-selected={index === active}
+              // Keeps focus in the input so the list does not close before the click lands.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(place)}
+            >
+              <span className="option-name">{place.name}</span>
+              <span className="option-kind">
+                {'magicKey' in place
+                  ? kindLabel(place.kind ?? 'address')
+                  : place.kind === 'intersection'
+                    ? `${place.lat.toFixed(4)}, ${place.lng.toFixed(4)}`
+                    : kindLabel(place.kind)}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p
+          className={
+            selectionStatus || showLocalRetry || (!results.length && expanded)
+              ? 'search-error'
+              : 'visually-hidden'
+          }
+          aria-live="polite"
+        >
+          {summary}
+          {showLocalRetry && (
+            <>
+              {summary && ' '}Place search is unavailable.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  const input = document.getElementById(`${id}-input`);
+                  if (input === document.activeElement) onFocus();
+                  else input?.focus();
+                }}
+              >
+                Retry Search
+              </button>
+            </>
+          )}
+        </p>
       </div>
-      <p
-        className={error || (expanded && !results.length) ? 'search-error' : 'visually-hidden'}
-        aria-live="polite"
-      >
-        {summary}
-      </p>
     </div>
   );
 }

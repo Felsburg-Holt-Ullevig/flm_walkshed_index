@@ -54,6 +54,23 @@ describe('composeStyle', () => {
     expect(Object.keys(style.sources)).toEqual(['basemap-v', 's']);
   });
 
+  it('keeps Walking roads light before and after network display without changing other basemaps', () => {
+    const road: LayerSpecification = {
+      id: 'basemap/local',
+      type: 'line',
+      source: 'basemap-v',
+      'source-layer': 'Local Roads',
+      paint: { 'line-width': 2 },
+    };
+    const base = { ...vectorBasemap, layers: [road] };
+    for (const mode of ['walking', 'network'] as const) {
+      expect(composeStyle(base, NO_OVERLAYS, mode).layers[1]).toEqual({
+        ...road,
+        paint: { 'line-width': 2, 'line-opacity': 0.35 },
+      });
+    }
+    expect(composeStyle(base, NO_OVERLAYS).layers[1]).toEqual(road);
+  });
   it('softens basemap trail lines while keeping other features and the original style', () => {
     const trail: LayerSpecification = {
       id: 'basemap/trail',
@@ -63,7 +80,7 @@ describe('composeStyle', () => {
       paint: { 'line-color': '#5faf70', 'line-width': 1.8 },
     };
     const basemap = { ...vectorBasemap, layers: [trail, ...vectorBasemap.layers] };
-    const style = composeStyle(basemap, overlays, true);
+    const style = composeStyle(basemap, overlays, 'network');
     expect(style.layers[1]).toEqual({
       ...trail,
       paint: { 'line-color': '#81957b', 'line-width': 1.1, 'line-opacity': 0.66 },
@@ -71,6 +88,7 @@ describe('composeStyle', () => {
     expect(style.layers.find((layer) => layer.id === 'basemap/roads')).toBe(
       vectorBasemap.layers[1],
     );
+    expect(composeStyle(basemap, NO_OVERLAYS, 'walking').layers[1]).toEqual(style.layers[1]);
     expect(composeStyle(basemap, overlays).layers[1]).toEqual(trail);
   });
 

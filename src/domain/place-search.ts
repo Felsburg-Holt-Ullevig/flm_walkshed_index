@@ -6,7 +6,10 @@ export type PlaceKind =
   | 'neighborhood'
   | 'location'
   | 'intersection'
-  | 'address';
+  | 'address'
+  | 'street'
+  | 'city'
+  | 'zip';
 
 export interface Place {
   name: string;
@@ -29,6 +32,9 @@ const KIND_LABELS: Record<PlaceKind, string> = {
   location: 'Your stop',
   intersection: 'Intersection',
   address: 'Address',
+  street: 'Street',
+  city: 'City',
+  zip: 'ZIP code',
 };
 export const kindLabel = (kind: PlaceKind) => KIND_LABELS[kind];
 
@@ -36,6 +42,8 @@ export const kindLabel = (kind: PlaceKind) => KIND_LABELS[kind];
 export function zoomFor(place: Place): number {
   if (place.kind === 'location' || place.kind === 'intersection' || place.kind === 'address')
     return 16;
+  if (place.kind === 'street') return 14;
+  if (place.kind === 'city' || place.kind === 'zip') return 12;
   if (place.kind === 'neighborhood') return 14;
   if (place.kind === 'community') return 13;
   return place.tier === 1 ? 11 : place.tier === 2 ? 12 : 13;

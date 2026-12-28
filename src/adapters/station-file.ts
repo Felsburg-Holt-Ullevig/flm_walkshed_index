@@ -77,11 +77,14 @@ export function parseStationCsv(csvText: string): StationCandidate[] {
   const rows = parseCsvRows(csvText);
   const header = rows.shift()?.cells.map((value) => value.trim().toLowerCase());
   if (!header) return [];
-  if (new Set(header).size !== header.length) throw Error('CSV needs unique column headings.');
+  if (new Set(header).size !== header.length)
+    throw Error('Give each column a different heading, then upload the CSV again.');
   const lng = header.findIndex((value) => ['longitude', 'lng', 'lon', 'x'].includes(value));
   const lat = header.findIndex((value) => ['latitude', 'lat', 'y'].includes(value));
   if (lng < 0 || lat < 0)
-    throw Error('CSV needs latitude and longitude columns in WGS 84 decimal degrees.');
+    throw Error(
+      'Add latitude and longitude columns in decimal degrees, or select Download CSV Template.',
+    );
   return rows.map(({ cells: row, line }) => {
     if (row.length !== header.length)
       throw Error(
@@ -114,9 +117,9 @@ function isWgs84(crs: unknown): boolean {
 
 export function parseStationGeoJson(value: unknown): StationCandidate[] {
   if (!record(value) || value.type !== 'FeatureCollection' || !Array.isArray(value.features))
-    throw Error('Choose a GeoJSON FeatureCollection of points.');
+    throw Error('Choose a GeoJSON file that contains point locations.');
   if (value.crs !== undefined && !isWgs84(value.crs))
-    throw Error('Convert the GeoJSON coordinates to WGS 84 (EPSG:4326) before uploading.');
+    throw Error('Choose a GeoJSON file with latitude and longitude in WGS 84.');
   checkRecordLimit(value.features.length);
   return value.features.map((feature: unknown, index: number) => {
     const properties = record(feature) && record(feature.properties) ? feature.properties : {};
@@ -135,7 +138,7 @@ export function parseStationGeoJson(value: unknown): StationCandidate[] {
       name: text(field(properties, NAME_FIELDS)),
       lng: point ? number(point[0]) : null,
       lat: point ? number(point[1]) : null,
-      issue: point ? null : 'One point per record is required.',
+      issue: point ? null : 'Use one point for each stop.',
     };
   });
 }
@@ -149,7 +152,7 @@ function checkShapefileZip(bytes: ArrayBuffer): string {
       end = i;
       break;
     }
-  if (end < 0) throw Error('Unreadable ZIP archive.');
+  if (end < 0) throw Error('Choose a ZIP file that contains a stop shapefile.');
   const count = view.getUint16(end + 10, true);
   let offset = view.getUint32(end + 16, true);
   let size = 0;
@@ -158,7 +161,7 @@ function checkShapefileZip(bytes: ArrayBuffer): string {
     throw Error('ZIP must contain a single stop shapefile and its companion files.');
   for (let i = 0; i < count; i++) {
     if (offset + 46 > view.byteLength || view.getUint32(offset, true) !== 0x02014b50)
-      throw Error('Invalid ZIP directory.');
+      throw Error('This ZIP file could not be read. Choose another ZIP file.');
     if (view.getUint16(offset + 8, true) & 1) throw Error('Encrypted ZIP files are not supported.');
     const expanded = view.getUint32(offset + 24, true);
     const nameLength = view.getUint16(offset + 28, true);
@@ -169,7 +172,7 @@ function checkShapefileZip(bytes: ArrayBuffer): string {
       view.getUint16(offset + 30, true) +
       view.getUint16(offset + 32, true);
     if (next > view.byteLength || expanded === 0xffffffff)
-      throw Error('Unsupported ZIP structure.');
+      throw Error('This ZIP file could not be read. Choose another ZIP file.');
     size += expanded;
     files.push(
       new TextDecoder().decode(new Uint8Array(bytes, offset + 46, nameLength)).toLowerCase(),
@@ -211,7 +214,7 @@ export function parseStationKml(fileText: string): StationCandidate[] {
       name: place.getElementsByTagNameNS('*', 'name')[0]?.textContent?.trim() ?? '',
       lng: number(parts?.[0]),
       lat: number(parts?.[1]),
-      issue: singlePoint ? null : 'One point per record is required.',
+      issue: singlePoint ? null : 'Use one point for each stop.',
     };
   });
 }
@@ -220,13 +223,17 @@ export async function readStationFile(file: File): Promise<StationCandidate[]> {
   if (file.size > MAX_STATION_FILE_BYTES) throw Error('Files must be 5 MB or smaller.');
   const extension = /\.([^.]+)$/.exec(file.name)?.[1]?.toLowerCase();
   if (!['zip', 'csv', 'json', 'geojson', 'kml'].includes(extension ?? ''))
-    throw Error('Choose a zipped shapefile, CSV, GeoJSON or KML file.');
+    throw Error('Choose a CSV, GeoJSON, KML, or ZIP file containing a stop shapefile.');
   let rows: StationCandidate[];
   if (extension === 'zip') {
-    const bytes = await file.arrayBuffer();
+    const bytes = await file.arrayBuffer().catch(() => {
+      throw Error('This file could not be read. Choose the stop file again.');
+    });
     const base = checkShapefileZip(bytes);
     const { default: shp } = await import('shpjs');
-    const decoded = await shp(bytes);
+    const decoded = await shp(bytes).catch(() => {
+      throw Error('This shapefile could not be read. Choose another stop file.');
+    });
     const layer = Array.isArray(decoded)
       ? decoded.find(
           (value) =>
@@ -255,7 +262,8 @@ export async function readStationFile(file: File): Promise<StationCandidate[]> {
       rows = parseStationGeoJson(value);
     }
   }
-  if (!rows.length) throw Error('No stop records were found in this file.');
+  if (!rows.length)
+    throw Error('This file contains no stops. Choose a file with at least one stop.');
   checkRecordLimit(rows.length);
   return rows;
 }

@@ -259,8 +259,9 @@ export function StationUpload({
       )}
       {total > MAX_LOCATIONS && (
         <p role="alert" className="field-error">
-          Select at most {MAX_LOCATIONS - (mode === 'append' ? locations.length : 0)} records, or
-          choose Replace. The limit is {MAX_LOCATIONS} stops.
+          Select at most {MAX_LOCATIONS - (mode === 'append' ? locations.length : 0)} stops.
+          {mode === 'append' &&
+            ' To remove the current stops during import, choose Replace Existing Stops.'}
         </p>
       )}
       <div className="button-row">

@@ -1,6 +1,6 @@
 # 0036. Walking basemap overview emphasis
 
-Status: Accepted for the prototype
+Status: Accepted for the prototype; trail treatment superseded by [0038](0038-consistent-walking-basemap-styling.md)
 Date: 2026-12-17
 
 ## Context

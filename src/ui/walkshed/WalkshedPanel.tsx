@@ -58,7 +58,12 @@ export interface WalkshedPanelProps {
   stopEditor?: ReactNode;
   networkStatus?: ReactNode;
   bufferAction?: { ids: readonly string[]; open: (id: string) => void };
-  status: { kind: 'idle' | 'running' | 'done' | 'error'; text: string };
+  status: {
+    kind: 'idle' | 'running' | 'done' | 'error';
+    text: string;
+    retry?: boolean;
+    report?: boolean;
+  };
   debug: Omit<DeveloperProps['debug'], 'locations'> & { locations: readonly DebugLocationRow[] };
 }
 
@@ -135,7 +140,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
     </p>
   );
   return (
-    <div className="workflow-step walkshed-section">
+    <div className="walkshed-section">
       <div className="walkshed panel-content">
         <fieldset className="budget-mode" aria-label="Walking budget mode">
           <button
@@ -217,37 +222,20 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
           )}
         </div>
 
-        <div className="button-row">
-          {props.running ? (
-            <button type="button" onClick={props.onCancel}>
-              Cancel
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={!props.canBuild}
-              aria-describedby={
-                !props.canBuild && props.buildBlockedReason ? 'build-blocked-reason' : undefined
-              }
-              onClick={props.onBuild}
+        {status.kind === 'error' && statusMessage}
+        {status.report && (
+          <p className="hint">
+            If the problem continues,{' '}
+            <a
+              href="https://github.com/Felsburg-Holt-Ullevig/flm_walkshed_index/issues/new/choose"
+              target="_blank"
+              rel="noreferrer"
             >
-              {props.hasResults && props.stale ? 'Update Walksheds' : 'Create Walksheds'}
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={!props.hasResults || props.running}
-            onClick={props.onClear}
-          >
-            Clear Walksheds
-          </button>
-        </div>
-        {!props.running && !props.canBuild && props.buildBlockedReason && (
-          <p id="build-blocked-reason" className="hint">
-            {props.buildBlockedReason}
+              report it to the project team on GitHub
+            </a>
+            .
           </p>
         )}
-        {status.kind === 'error' && statusMessage}
         {rejected.length > 0 && (
           <ul className="walkshed-rejections" aria-label="Stops without walksheds">
             {rejected.map((row) => (
@@ -268,6 +256,7 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
             Use Local Pedestrian Network
           </button>
         )}
+        <WalkshedOptionalSettings {...props} />
         {props.stopEditor}
         {props.networkStatus}
         {status.kind !== 'error' && statusMessage}
@@ -276,17 +265,46 @@ export function WalkshedPanel(props: WalkshedPanelProps) {
   );
 }
 
-export function WalkshedOptionalSettings(props: WalkshedPanelProps) {
+export function WalkshedAction(props: WalkshedPanelProps) {
+  const { status } = props;
+  return (
+    <>
+      {' '}
+      {props.running ? (
+        <button type="button" onClick={props.onCancel}>
+          Cancel
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="primary"
+          disabled={!props.canBuild}
+          aria-describedby={
+            !props.canBuild && props.buildBlockedReason ? 'build-blocked-reason' : undefined
+          }
+          onClick={props.onBuild}
+        >
+          {status.retry
+            ? 'Retry Walksheds'
+            : props.hasResults && props.stale
+              ? 'Update Walksheds'
+              : 'Create Walksheds'}
+        </button>
+      )}
+      {!props.running && !props.canBuild && props.buildBlockedReason && (
+        <p id="build-blocked-reason" className="hint">
+          {props.buildBlockedReason}
+        </p>
+      )}
+    </>
+  );
+}
+function WalkshedOptionalSettings(props: WalkshedPanelProps) {
   const ids = useId();
   const speedErrorId = `${ids}-speed-error`;
   return (
     <details className="workflow-disclosure walkshed" hidden={props.mode !== 'time'}>
-      <summary>
-        {'Optional Settings '}
-        <small className="optional-settings-description">
-          Walking Speed and Street Crossing Delay
-        </small>
-      </summary>
+      <summary>Optional Settings</summary>
       <div className="advanced-fields">
         <div className="assumption-group">
           <label className="walkshed-field">

@@ -66,6 +66,8 @@ Both servers bind to the local computer on fixed ports. If a port is taken, find
 
 - The default basemap loads from the State of Colorado OIT service at `ti-cooit.img.arcgis.com`. The image basemap loads from `gis.colorado.gov`.
 - `VITE_OIT_VECTOR_BASEMAP_URL` and `VITE_OIT_RASTER_BASEMAP_URL` replace those addresses at build time. They hold public addresses, never credentials.
+- Development map search sends qualifying numbered address text to Colorado OIT and qualifying ZIP code, street and city text to Esri World Geocoding as you type, including text that also matches a saved stop name. Use public examples during testing. Production builds search the local place list and stops. Run `pnpm test:dev-search` for Chromium coverage against stubbed geocoders on the development server.
+- Before enabling remote search in a published build, confirm permitted public app use, attribution and storage of stop coordinates with [Colorado OIT](https://geodata.colorado.gov/pages/about-us) for the [state locator](https://gis.colorado.gov/gp/rest/services/Geocoders/PA_Composite_Pro/GeocodeServer). The public address dataset and the hosted locator have separate terms to verify. For Esri, review the [service terms](https://developers.arcgis.com/maplibre-gl-js/terms-of-use/) and include [Esri and data attribution](https://developers.arcgis.com/terms/attribution/). The prototype uses Esri results for temporary map navigation.
 - Production builds register a service worker (`public/sw.js`) that caches basemap responses. `pnpm dev` does not. To clear the cache, clear the site's data in the browser or change `CACHE_NAME` in `sw.js`.
 - `node scripts/build-place-labels.mjs` rebuilds `public/data/place-labels.geojson` from public Census, USGS and OpenStreetMap services; see `public/data/README.md`. Set `OVERPASS_URL` to use another Overpass API instance.
 
@@ -96,7 +98,7 @@ To try it with a local file by hand:
 1. Start the local server for a street GeoPackage by following [`tools/featureserver/README.md`](tools/featureserver/README.md). Keep it running.
 2. Run `pnpm dev` and open `http://127.0.0.1:5173/`.
 3. Add stops. Open **Developer Settings** at the foot of the side panel, choose **Set Street Source…**, paste the layer address ending in `/FeatureServer/0` and save.
-4. In **Create Walksheds**, set the walk time or distance (speed and crossing delay are under **Optional Settings**) and select **Create Walksheds**. With automatic updates on, later changes regenerate the walksheds.
+4. In **Walksheds**, set the walk time or distance (speed and crossing delay are under **Optional Settings**) and select **Create Walksheds**. With automatic updates on, later changes regenerate the walksheds.
 
 For a secured ArcGIS Online test layer, enter the HTTPS layer address without query parameters. Paste a current token into **ArcGIS Access Token (optional)**. The app keeps the token in memory until reload, replacement or clearing; saving an empty field clears it. Remove authorization headers from any network capture before sharing it. [Decision 0023](docs/decisions/0023-session-only-arcgis-street-source-tokens.md) sets the credential policy.
 
@@ -139,12 +141,13 @@ Reviewers check that they can complete the intended workflow and that the exampl
 The `CI` workflow runs on pull requests, pushes to `main` and manual dispatch.
 
 - **Verify foundation**: documentation conventions, schemas, unit tests, lint, typecheck and build.
-- **Verify offline pipeline**: the locked Windows Python suites, synthetic package builds and Chromium browser tests.
-- **Deploy GitHub Pages** (on `main` only): deploys the verified build. A failed verification stops it.
+- **Verify web in Chromium** runs on every PR and main build. It generates and validates the synthetic network fixture, then runs both built-app and development search browser tests.
+- **Verify offline pipeline** runs the full Windows Python suites and checks that two synthetic builds agree. It runs for changes to pipeline code or locks, shared contracts and allocation code, or build dependencies. Manual dispatch runs the full suite.
+- **Deploy GitHub Pages** (on `main` only) requires passing foundation and browser jobs. It also requires the offline job to pass when that job applies.
 
 Passing CI does not establish GIS accuracy, accessibility conformance or test coverage. See [validation](docs/validation.md).
 
-GitHub Pages must have **Settings → Pages → Build and deployment → Source** set to **GitHub Actions**. Each deployment reports the site URL in the Actions run and the `github-pages` environment. The build uses relative asset paths, so it works at the Pages project URL or in a subdirectory. The **Help** dialog shows the deployed build's short commit identifier. The Pages site is a public development preview, not a CDOT environment.
+GitHub Pages must have **Settings → Pages → Build and deployment → Source** set to **GitHub Actions**. Each deployment reports the site URL in the Actions run and the `github-pages` environment. The build uses relative asset paths, so it works at the Pages project URL or in a subdirectory. **Help & Resources → About This Tool** shows the deployed build's short commit identifier. The Pages site is a public development preview, not a CDOT environment.
 
 Dependabot proposes monthly, grouped updates for application and Actions dependencies. It ignores `@types/node` major versions, which follow `.node-version`. Review and test each update; nothing merges or deploys automatically.
 

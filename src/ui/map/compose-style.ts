@@ -38,6 +38,8 @@ export function mergeOverlays(...overlays: OverlayStyle[]): OverlayStyle {
   return merged;
 }
 
+export const MUTED_TRAIL_COLOR = '#81957b';
+export type BasemapMode = 'original' | 'walking' | 'network';
 export const BACKGROUND_LAYER_ID = 'app/background';
 
 /**
@@ -48,7 +50,7 @@ export const BACKGROUND_LAYER_ID = 'app/background';
 export function composeStyle(
   basemap: BasemapStyle | null,
   overlays: OverlayStyle,
-  quietBasemapTrails = false,
+  mode: BasemapMode = 'original',
 ): StyleSpecification {
   for (const id of Object.keys(overlays.sources))
     if (id.startsWith('basemap')) throw Error(`Overlay source ID is reserved: ${id}`);
@@ -57,7 +59,7 @@ export function composeStyle(
       throw Error(`Overlay layer ID is reserved: ${layer.id}`);
 
   const baseLayers = (basemap?.layers ?? []).map((layer) => {
-    if (!quietBasemapTrails || layer.type !== 'line') return layer;
+    if (mode === 'original' || layer.type !== 'line') return layer;
     if (
       /^(Local Roads|Major Roads|Highways for Large Scale|State Highways|US Highways|Interstates)$/.test(
         layer['source-layer'] ?? '',
@@ -70,7 +72,7 @@ export function composeStyle(
       ...layer,
       paint: {
         ...layer.paint,
-        'line-color': '#81957b',
+        'line-color': MUTED_TRAIL_COLOR,
         'line-width': 1.1,
         'line-opacity': 0.66,
       },
@@ -87,11 +89,11 @@ export function composeStyle(
         type: 'background',
         paint: { 'background-color': MAP_COLORS.background },
       },
-      ...(quietBasemapTrails
+      ...(mode === 'network'
         ? baseLayers.filter((layer) => layer.type !== 'symbol')
         : baseLayers.slice(0, split)),
       ...overlays.belowLabels,
-      ...(quietBasemapTrails
+      ...(mode === 'network'
         ? baseLayers.filter((layer) => layer.type === 'symbol')
         : baseLayers.slice(split)),
       ...overlays.onTop,

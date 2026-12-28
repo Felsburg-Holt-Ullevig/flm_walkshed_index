@@ -81,7 +81,6 @@ export function TestStationInputs({
           </select>
         </label>
         <button
-          className="primary"
           type="button"
           disabled={
             moving ||

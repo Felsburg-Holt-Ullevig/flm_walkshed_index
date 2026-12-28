@@ -5,6 +5,7 @@
 import type {
   BuildReply,
   BuildRequest,
+  DisplayStreets,
   FillFeature,
   FromWorker,
   LineFeature,
@@ -31,6 +32,10 @@ export interface WalkshedClient {
   cancel(runId: number): void;
   display(runId: number, locationIds: string[]): Promise<FillFeature[]>;
   streets(runId: number, locationIds: string[]): Promise<LineFeature[]>;
+  network(
+    runId: number,
+    scope: import('../../adapters/featureserver/network-scope').NetworkScope,
+  ): Promise<DisplayStreets | null>;
   downloaded(runId: number): Promise<LineFeature[]>;
   inspect(runId: number, fsId: number): Promise<StreetDetail | null>;
   onEvent(listener: (event: WalkshedEvent) => void): () => void;
@@ -81,6 +86,9 @@ export function createWalkshedClient(makeWorker: () => WorkerLike = defaultWorke
         return;
       case 'sourceChecked':
         settle(requests, message.requestId, message.result);
+        return;
+      case 'networkReady':
+        settle(requests, message.requestId, message.network);
         return;
       case 'displayed':
         settle(requests, message.requestId, message.fill);
@@ -175,6 +183,14 @@ export function createWalkshedClient(makeWorker: () => WorkerLike = defaultWorke
         requestId,
         runId,
         locationIds,
+      }));
+    },
+    network(runId, scope) {
+      return request<DisplayStreets | null>((requestId) => ({
+        type: 'network',
+        requestId,
+        runId,
+        scope,
       }));
     },
     downloaded(runId) {

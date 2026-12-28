@@ -53,8 +53,9 @@ export function TransitInputs({
                 </p>
                 {unmatched.length > 0 && (
                   <p className="field-error">
-                    Unmatched stop IDs: {unmatched.map((row) => row.id).join(', ')}. Correct and
-                    replace the file.
+                    These stop IDs are not in this project:{' '}
+                    {unmatched.map((row) => row.id).join(', ')}. Use an ID or name from your stop
+                    list, then upload the corrected file.
                   </p>
                 )}
                 <button type="button" onClick={() => state.setTransit(kind, null)}>

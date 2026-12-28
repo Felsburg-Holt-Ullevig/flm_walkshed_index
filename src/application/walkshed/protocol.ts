@@ -125,7 +125,18 @@ export type SourceCheck =
   | { ok: true; objectIdField: string; maxRecordCount: number; missingOptional: string[] }
   | { ok: false; error: string };
 
+export interface DisplayStreets {
+  bounds: import('../../domain/prefetch-grid').Box[];
+  collection: import('../../adapters/featureserver/layer').StreetCollection;
+}
+
 export type ToWorker =
+  | {
+      type: 'network';
+      requestId: number;
+      runId: number;
+      scope: import('../../adapters/featureserver/network-scope').NetworkScope;
+    }
   | { type: 'configure'; url: string | null; token?: string }
   | { type: 'setPoints'; points: { lng: number; lat: number }[]; reachKm: number }
   | { type: 'setHidden'; hidden: boolean }
@@ -138,6 +149,7 @@ export type ToWorker =
   | { type: 'inspect'; requestId: number; runId: number; fsId: number };
 
 export type FromWorker =
+  | { type: 'networkReady'; requestId: number; network: DisplayStreets | null }
   | BuildReply
   | { type: 'progress'; runId: number; text: string }
   | { type: 'sourceChecked'; requestId: number; result: SourceCheck }

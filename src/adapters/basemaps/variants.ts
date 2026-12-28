@@ -43,7 +43,7 @@ const OTHER_PUBLIC_LANDS =
 const PARK_GREEN = '#C3ECB2';
 const WATER_BLUE = '#AADAFF';
 const LAND_GREY = '#F5F5F5';
-/** Trail green at overview zooms, also used by the legend; trails lighten when zoomed in. */
+/** Source trail green before the workspace applies its muted line style. */
 export const WALKING_TRAIL_COLOR = '#5FAF70';
 const TRAIL_GREEN = parseColor(WALKING_TRAIL_COLOR) as Rgba;
 const RAIL_LIGHTEN = 0.82;

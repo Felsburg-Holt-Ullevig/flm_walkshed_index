@@ -91,6 +91,9 @@ describe('independent viewport network loading', () => {
     );
     await expect(loader.loadViews(SOURCE, many, signal)).rejects.toThrow('Too many streets');
     expect(count).toBe(17); // one initial cached query plus the 16-page batch limit
+    const result = await loader.loadViews(SOURCE, many, signal);
+    expect(count).toBe(18); // only the remaining rectangle needed a request
+    expect(result.features).toHaveLength(18);
   });
   it('rejects empty line geometry rather than counting it as visible network', async () => {
     const loader = new DisplayNetworkLoader(async (url) =>

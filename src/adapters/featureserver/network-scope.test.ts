@@ -29,6 +29,29 @@ const streets = (coordinates: [number, number][]): StreetCollection => ({
 });
 
 describe('walkshed network display boundary', () => {
+  it('keeps joined paths for tile simplification and never bridges a clipped hole', () => {
+    const input = streets([
+      [1, 5],
+      [2, 5],
+      [5, 5],
+      [8, 5],
+      [9, 5],
+    ]);
+    expect(clipNetwork(input, scope).features[0]?.geometry.coordinates).toEqual([
+      [
+        [1, 5],
+        [2, 5],
+        [4, 5],
+      ],
+      [
+        [6, 5],
+        [8, 5],
+        [9, 5],
+      ],
+    ]);
+    expect(input.features[0]?.geometry.coordinates).toHaveLength(5);
+  });
+
   it('combines connected local envelopes without changing the clipped display boundary', () => {
     const local: NetworkScope = {
       bounds: [0, 0, 20, 2],

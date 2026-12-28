@@ -144,6 +144,7 @@ const run = object({
 });
 /** Longest project name the version 1 schema accepts. */
 export const PROJECT_NAME_MAX_LENGTH = 100;
+export const MAX_PROJECT_BYTES = 20 * 1024 * 1024;
 
 const schema = object({
   format: { const: 'flm-concept-project' },
@@ -211,29 +212,55 @@ const validate = new Ajv({ allErrors: false }).compile<WorkspaceDocument>(schema
  * checked with the same validation as Open, so a saved file can always be reopened.
  */
 export function serializeProject(data: WorkspaceDocument): string {
-  let text = JSON.stringify(data);
+  let output: object = data;
   if (data.run) {
     const { reply } = data.run;
     const { bytes: _bytes, transferBytes: _transferBytes, ...streets } = reply.streets;
-    text = JSON.stringify({ ...data, run: { ...data.run, reply: { ...reply, streets } } });
+    output = { ...data, run: { ...data.run, reply: { ...reply, streets } } };
   }
+  const text = JSON.stringify(output);
   parseProject(text);
   return text;
 }
 
+/** Validate a smaller, reopenable copy before offering it in the Save dialog. */
+export function prepareProjectSave(project: WorkspaceDocument) {
+  try {
+    return { inputsOnly: false, text: serializeProject(project) };
+  } catch (error) {
+    if (!project.run && !project.index) throw error;
+    const text = serializeProject({
+      ...project,
+      run: null,
+      index: null,
+      view: {
+        ...project.view,
+        resultsOpen: false,
+        detailId: null,
+        exportIds: [],
+        mappedIndex: 'overall',
+      },
+    });
+    return { inputsOnly: true, text };
+  }
+}
+
 export function parseProject(text: string): WorkspaceDocument {
-  if (text.length > 20 * 1024 * 1024)
-    throw Error('Project file exceeds the 20 MB prototype limit.');
+  if (
+    text.length > MAX_PROJECT_BYTES ||
+    new TextEncoder().encode(text).byteLength > MAX_PROJECT_BYTES
+  )
+    throw Error('Choose a project file that is 20 MB or smaller.');
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    throw Error('Invalid JSON. The current workspace has not changed.');
+    throw Error(
+      'This project file could not be read. Choose another .flm.json file saved from the app.',
+    );
   }
   if (!validate(value))
-    throw Error(
-      'Invalid or incompatible FLM concept project. The current workspace has not changed.',
-    );
+    throw Error('This file is incompatible. Choose a .flm.json project file saved from the app.');
   const unique = <T>(values: T[]) => new Set(values).size === values.length;
   const stops = value.locations;
   if (
@@ -241,11 +268,13 @@ export function parseProject(text: string): WorkspaceDocument {
     !unique(stops.locations.map((row) => row.number)) ||
     stops.locations.some((row) => !inBounds(row.lng, row.lat) || row.number >= stops.nextNumber)
   )
-    throw Error('Invalid stop IDs or coordinates in project.');
+    throw Error('This project contains invalid stop data. Choose another saved project file.');
   if (value.run) {
     const saved = value.run;
     if (saved.sourceUrl !== 'concept:illustrative' && !parseLayerUrl(saved.sourceUrl).ok)
-      throw Error('Invalid source identity in saved geometry.');
+      throw Error(
+        'This project contains invalid walkshed data. Choose another saved project file.',
+      );
     const ids = new Set(saved.request.locations.map((row) => row.id));
     const excluded = new Set(saved.record.excludedIds);
     if (
@@ -261,7 +290,7 @@ export function parseProject(text: string): WorkspaceDocument {
           (!ids.has(row.properties.locationId) || excluded.has(row.properties.locationId)),
       )
     )
-      throw Error('Saved geometry does not match its stop identities.');
+      throw Error('The saved walksheds do not match the stops. Choose another saved project file.');
     let points = 0;
     for (const feature of saved.reply.fill) {
       const polygons =
@@ -281,7 +310,9 @@ export function parseProject(text: string): WorkspaceDocument {
             start[1] !== end[1] ||
             ring.some((position) => Math.abs(position[1] ?? 999) > 90)
           )
-            throw Error('Invalid or oversized saved geometry.');
+            throw Error(
+              'This project contains walkshed shapes that cannot be opened. Choose another saved project file.',
+            );
         }
     }
   }

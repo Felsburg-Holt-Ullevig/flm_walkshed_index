@@ -59,6 +59,7 @@
   --layer-map-controls: 5;
   --layer-search-list: 5;
   --layer-map-panel: 6;
+  --layer-map-search-open: 6;
   --layer-map-tools: 7;
   --layer-workflow-bar: 7;
   --layer-sidebar-toggle: 8;
@@ -214,11 +215,13 @@ input[type="checkbox"] {
 .place-search input:focus-visible {
   outline-color: var(--on-accent);
 }
-.place-search [role="listbox"] {
+.place-search__popup {
   position: absolute;
   z-index: var(--layer-search-list);
   left: 0;
   right: 0;
+}
+.place-search [role="listbox"] {
   margin: 0.25rem 0 0;
   padding: 0.25rem 0;
   max-height: min(15rem, 40dvh);
@@ -230,9 +233,6 @@ input[type="checkbox"] {
   box-shadow: var(--shadow-menu);
 }
 .search-error {
-  position: absolute;
-  left: 0;
-  right: 0;
   margin: 0.25rem 0 0;
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--control-border);
