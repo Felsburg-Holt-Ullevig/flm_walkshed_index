@@ -385,7 +385,7 @@ test('explains why Create Walksheds is unavailable and names the project in the 
   await addOnMap(page, 400, 300);
   await page.getByRole('tab', { name: '2 Walksheds' }).click();
   await expect(page.getByText('Add at least one stop in Step 1.')).toHaveCount(0);
-  await page.getByPlaceholder('Add project name').fill('Colfax corridor');
+  await page.getByRole('textbox', { name: 'Project Name' }).fill('Colfax corridor');
   await expect(page).toHaveTitle('Colfax corridor – First/Last Mile Walkshed Index');
 });
 

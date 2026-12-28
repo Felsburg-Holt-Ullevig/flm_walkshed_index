@@ -799,7 +799,7 @@ test('VAR02 optional transit files expose status, unmatched IDs, remove and temp
   const runBox = await runIndex.boundingBox();
   const advancedBox = await advanced.boundingBox();
   if (!runBox || !advancedBox) throw new Error('Missing Index Analysis controls');
-  expect(runBox.y + runBox.height).toBeLessThan(advancedBox.y);
+  expect(advancedBox.y + advancedBox.height).toBeLessThan(runBox.y);
   await expect(indexPanel.getByLabel('Existing Ridership')).toBeHidden();
   await advanced.press('Enter');
   await expect(indexPanel.getByText('Optional Transit Data', { exact: true })).toBeVisible();

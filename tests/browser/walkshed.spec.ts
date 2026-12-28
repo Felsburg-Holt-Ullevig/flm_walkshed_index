@@ -409,7 +409,10 @@ test('rejects invalid inputs without saving them', async ({ page }) => {
   await openDeveloperSettings(page);
   await page.getByRole('button', { name: /Set Street Source/ }).click();
   await page.getByLabel('Street Layer Address').fill('http://x/foo');
-  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await page
+    .locator('form.walkshed-source-form')
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await expect(page.getByText(LAYER_ADDRESS_ERROR)).toBeVisible();
   const saved = await page.evaluate((key) => localStorage.getItem(key), SOURCE_KEY);
   expect(JSON.parse(saved ?? '{}').url).toBe(server.layerUrl);
