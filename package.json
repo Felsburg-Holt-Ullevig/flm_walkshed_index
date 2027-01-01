@@ -40,22 +40,22 @@
     "ajv": "8.20.0",
     "fflate": "0.8.4",
     "geographiclib-geodesic": "2.2.0",
-    "maplibre-gl": "6.20.0",
+    "maplibre-gl": "6.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shpjs": "6.2.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@playwright/test": "1.65.1",
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
     "@types/geojson": "7946.0.16",
-    "@types/node": "24.19.4",
-    "@types/react": "19.3.3",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.4.0",
     "json-schema-to-typescript": "16.0.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }
